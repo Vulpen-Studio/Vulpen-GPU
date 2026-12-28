@@ -430,8 +430,10 @@ void cases(Bench &bench) {
         }));
     // A link to a file, and one leading nowhere, copied: undo takes the link alone.
     // A file another program puts in the copied link's place since, by a save that
-    // renames over it, is a person's, and refuses the undo; a link inside a copied
-    // folder whose file is written since is still the copy's (F-361).
+    // renames over it, is a person's, and refuses the undo; Vulpen's own save writes
+    // through a link, so the link is still the copy's and the file it leads to keeps
+    // the text; a link inside a copied folder whose file is written since is still the
+    // copy's too (F-361).
     const auto linking =
         [](std::string target, std::string link, std::string from, std::string to) {
           return [=](FilePort &files, const std::filesystem::path &folder) {
@@ -447,6 +449,14 @@ void cases(Bench &bench) {
     rows.row("a link to nothing copied -> " +
              stepped(rows, {"a=1"}, linking("gone", "link", "link", "link2")));
     rows.row("a link to a file copied, then a file saved by rename in its place -> " +
+             stepped(rows,
+                     {"note=mine"},
+                     linking("note", "link", "link", "link2"),
+                     [](const std::filesystem::path &folder) {
+                       Files::remove(folder / "link2");
+                       Files::save(folder / "link2", "my text");
+                     }));
+    rows.row("a link to a file copied, then saved, which writes through it -> " +
              stepped(rows,
                      {"note=mine"},
                      linking("note", "link", "link", "link2"),

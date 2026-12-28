@@ -28,7 +28,8 @@ public:
   static std::string text(const std::filesystem::path &file);
   // Writes a temp file beside the file, then renames it over the file, so a killed run
   // leaves the old file or the new one, never half of one (RA04). Makes the file's
-  // folder first when it has none. Throws naming the file.
+  // folder first when it has none. The new file keeps the old one's permissions, a
+  // link is written through, and a read-only file is refused. Throws naming the file.
   static void save(const std::filesystem::path &file, std::string_view text);
   // Deletes a file, and its folder once nothing is left in it. Throws naming the file.
   static void remove(const std::filesystem::path &file);

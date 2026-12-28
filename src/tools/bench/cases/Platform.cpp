@@ -180,6 +180,60 @@ void cases(Bench &bench) {
                 return Files::text(folder / "f") == text;
               });
 
+  // What a save keeps of the file it replaces: its permissions, as a script's to run,
+  // and a file nobody may write, which it refuses.
+  bench.check("Platform.cpp/Files::save, the file's permissions", [](Rows &rows) {
+    using std::filesystem::perms;
+    const auto saved = [&](std::string_view said, perms before) {
+      const std::filesystem::path folder = planted(rows, {"a=1"});
+      std::filesystem::permissions(folder / "a", before);
+      const std::string then = after(folder, [&] { Files::save(folder / "a", "2"); });
+      const auto now =
+          static_cast<unsigned>(std::filesystem::status(folder / "a").permissions());
+      rows.row(std::format("{} -> {}; its permissions {:o}", said, then, now));
+      // So the sandbox can be cleared, whatever the row left.
+      std::filesystem::permissions(folder / "a", perms::owner_all);
+    };
+    saved("a script, 755",
+          perms::owner_all | perms::group_read | perms::group_exec | perms::others_read |
+              perms::others_exec);
+    saved("its owner's alone, 600", perms::owner_read | perms::owner_write);
+    saved("read-only, 444", perms::owner_read | perms::group_read | perms::others_read);
+    const std::filesystem::path folder = planted(rows, {});
+    Files::save(folder / "new", "1");
+    rows.row(std::format("a file not there before -> written {}",
+                         (std::filesystem::status(folder / "new").permissions() &
+                          perms::owner_write) != perms::none));
+  });
+
+  // A link is written through: it stays a link, and what it leads to takes the text, a
+  // link on, in another folder, or not there yet; a loop of links is refused.
+  bench.check("Platform.cpp/Files::save through a link", [](Rows &rows) {
+    if (!links(rows))
+      return;
+    struct Case {
+      std::string_view said;
+      std::vector<std::string> tree;
+      std::vector<std::pair<std::string, std::string>> linked; // a link, and where to
+    };
+    const std::vector<Case> cases{
+        {"a link to a file beside it", {"a=1"}, {{"l", "a"}}},
+        {"a link to a link", {"a=1"}, {{"l", "m"}, {"m", "a"}}},
+        {"a link into another folder", {"d/", "d/a=1"}, {{"l", "d/a"}}},
+        {"a link from a folder to a file above it", {"a=1", "d/"}, {{"d/l", "../a"}}},
+        {"a link to a file not there yet", {}, {{"l", "new"}}},
+        {"two links to each other", {}, {{"l", "m"}, {"m", "l"}}},
+    };
+    for (const Case &each : cases) {
+      const std::filesystem::path folder = planted(rows, each.tree);
+      for (const auto &[link, to] : each.linked)
+        std::filesystem::create_symlink(to, folder / link);
+      rows.row(std::format("{} -> {}", each.said, after(folder, [&] {
+                             Files::save(folder / each.linked.front().first, "2");
+                           })));
+    }
+  });
+
   // A file or a folder of a person's that is named as a save's or a copy's temp: what
   // each call leaves of it (9i).
   bench.check("Platform.cpp/Files beside a person's .tmp", [](Rows &rows) {
