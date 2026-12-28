@@ -4,8 +4,9 @@
 Ctrl+C and SIGTERM end a run as quit force does, by the same signal, and leave no mark
 of a crash; a kill leaves the mark, so the next start says the run did not end by
 itself; a fault leaves its report in the run's log too, so the next start says what
-crashed and names that log; and two runs at once in one folder both end well. Each run
-is the CLI, up once it wrote a log of its own, so the stop finds its frames running.
+crashed and names that log; and two runs at once in one folder both end well, the
+second having said that the first runs. Each run is the CLI, up once it wrote a log of
+its own, so the stop finds its frames running.
 
 Usage: python3 src/tools/tests/ends.py VULPEN
 """
@@ -25,6 +26,7 @@ UNENDED = "did not end by itself"
 # What the start after a fault says: the node whose code ran as the signal came, if any.
 CRASHED = re.compile(r"the last run of cli crashed(?: in node \S+)?: SIGSEGV, "
                      r"[^;]*sent by process \d+; ")
+BESIDE = "another vulpen runs cli already, as process "
 UP_S = 60  # for a run to start and save its log, and to end
 RUNS: list[subprocess.Popen] = []  # each run started, stopped at the end if it runs on
 
@@ -89,9 +91,16 @@ def main() -> None:
                 expect(f"{name} to end the run as quit force, by its signal",
                        code == -how and asked and UNENDED not in said, said)
             first, second = Run(folder, "first"), Run(folder, "second")
-            for name, (code, said) in (("first", first.end()), ("second", second.end())):
-                expect(f"the {name} of two runs at once to end 0", code == 0
-                       and UNENDED not in said, said)
+            code, said = first.end()
+            expect("the first of two runs at once to end 0, having named no other",
+                   code == 0 and UNENDED not in said and BESIDE not in said, said)
+            code, said = second.end()
+            named = [line for line in said.splitlines()
+                     if f"{BESIDE}{first.process.pid}:" in line]
+            if code != 0 or UNENDED in said or len(named) != 1 or problems(said):
+                sys.exit(f"ends: expected the second of two runs at once to end 0, "
+                         f"having said once that process {first.process.pid} runs, "
+                         f"got:\n{said}")
             killed = Run(folder, "killed")
             code, said = killed.end(signal.SIGKILL)
             expect("a run started after the others ended to end by the kill",

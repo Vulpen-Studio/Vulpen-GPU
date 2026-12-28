@@ -325,6 +325,8 @@ public:
                 trim(std::string_view(name.begin(), name.end()));
             !project.empty())
           _projects_before.emplace_back(project);
+    } else if (!_lock.alone()) {
+      _beside = process_in(before);
     }
     Files::save(_file, text());
   }
@@ -357,6 +359,16 @@ public:
     } catch (const std::exception &failure) {
       log.write(Level::warn, Tag::run, failure.what());
     }
+  }
+
+  // Whether another run of the view lives beside this one, as the lock says, and its
+  // process as the mark named it before this run took the mark over; none for a mark
+  // that named none.
+  bool beside() const {
+    return !_lock.alone();
+  }
+  std::optional<unsigned long> process_beside() const {
+    return _beside;
   }
 
   // The run ends by itself: its mark goes, unless a run of the same view took it over
@@ -432,6 +444,7 @@ private:
   bool _crashed = false;
   std::filesystem::path _log_before;
   std::vector<std::string> _projects_before;
+  std::optional<unsigned long> _beside;
 };
 
 // What ended the run before, as the report in its log says it: the log its mark named,
@@ -925,6 +938,25 @@ bool Runtime::start() {
                               "changed since each one's last view save, which no quit "
                               "force puts back now; ",
                               joined(_running->projects_before(), " and "))));
+  // A second run of a view writes the files the first writes, the view's and its
+  // projects' as each saves and the session's beside the mark, so it says so, as an
+  // error every level shows (A02), and runs on: which of the two ends is the person's
+  // to say (A00). The run a quit restart ends is no second one, though it may still
+  // live as the new one starts.
+  if (_running && _running->beside() && _options.restart.empty())
+    _log.write(
+        Level::error,
+        Tag::run,
+        std::format(
+            "another vulpen runs {} already{}: both write the same files, a project's as "
+            "each saves it and the session's in {}, so one may write over what the other "
+            "kept",
+            view.file.parent_path().filename().string(),
+            _running->process_beside()
+                ? std::format(", as process {}", *_running->process_beside())
+                : std::string(),
+            named_from(kept / session_folder, std::filesystem::current_path())
+                .generic_string()));
   // A crash is said where every level shows it, with the log that holds its report: the
   // run it ended printed none of it, and a part may leave a project out for it.
   if (crashed && (_crash = crash_before(_running->log_before(), _options.log_file, _log)))
