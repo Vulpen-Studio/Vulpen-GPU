@@ -647,9 +647,17 @@ class Library final : public VP::Operator {
         hosted && hosted->file.lexically_normal() == manifest.lexically_normal();
     const VP::View &view = runs ? *hosted : read;
     const VP::Node *const own = view.node(node);
+    // A folder not there is named whole, so a path counted from another folder than the
+    // person meant shows where it led.
     if (!own)
-      throw std::runtime_error(std::format(
-          "{} is no node's folder: {} names no node {}", word, manifest.string(), node));
+      throw std::runtime_error(
+          listed_folder(files, folder)
+              ? std::format("{} is no node's folder: {} names no node {}",
+                            word,
+                            manifest.string(),
+                            node)
+              : std::format(
+                    "{} is no node's folder: {} is not there", word, folder.string()));
     Source source{.copy = copy_of(view, node),
                   .recipe = own->recipe,
                   .top = at,

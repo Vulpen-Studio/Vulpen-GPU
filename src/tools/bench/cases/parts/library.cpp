@@ -639,6 +639,19 @@ void cases(Bench &bench) {
     rows.row("4 sync pair2.a -> " + frame.ran(synced, {"pair2.a"}, shown, rows));
   });
 
+  // A path in a view that leads to no node: a folder not there named whole, as the path
+  // was counted, and one there that the manifest names no node for by its manifest.
+  bench.check("Library.cpp/Library::source_of, a path to no node", [](Rows &rows) {
+    Framed frame(rows);
+    const std::filesystem::path project = frame.place / "projects" / "p";
+    rows.row(
+        "1 recipe drop <p's folder>/gone/far, not there -> " +
+        frame.ran(dropped, {(project / "gone" / "far").string()}, "projects/p", rows));
+    Files::save(project / "loose" / "one.txt", "one\n");
+    rows.row("2 recipe drop <p's folder>/loose, a folder of no node -> " +
+             frame.ran(dropped, {(project / "loose").string()}, "projects/p", rows));
+  });
+
   // A node inside a recipe that used another holds code of its own from the recipe's
   // next version: a sync takes the word it had away, as the load would check it against
   // a recipe it is no copy of.
