@@ -195,7 +195,7 @@ Now make your own, in the same terminal. <kbd>F2</kbd>, or a click on it, gives 
 3. **Change it while it runs.** Double-click `Sway.vert` in the graph, change `0.25` to `0.5` in its `main`, and save: the triangle sways twice as far.
 4. **Keep it.** `view save` writes the node into the project's `view.vlp`. Git ignores your projects in `projects/`, so they stay yours: to keep one's history, make its folder a repository of its own.
 
-Every other way data can go is already in your files, commented out and numbered alike in each: `[1]` a param from you, `[2]` a value from C++, `[3]` a buffer from C++, `[4]` a buffer from another node, `[5]` results back to C++, `[6]` and `[7]` images, `[8]` what a draw's stages hand on. Uncomment one number's lines in each file and save. `new wave/Wave.cpp wave/Wave.comp` starts a compute node instead, whose C++ prints what it computed.
+Every other way data can go is already in your files, commented out and numbered alike in each: `[1]` a param from you, `[2]` a value from C++, `[3]` a buffer from C++, `[4]` a buffer from another node, `[5]` results back to C++, `[6]` and `[7]` images, `[8]` what a draw's stages hand on. To use one, uncomment its lines as the header of each file says, and save. `new wave/Wave.cpp wave/Wave.comp` starts a compute node instead, whose C++ prints what it computed.
 
 </details>
 
