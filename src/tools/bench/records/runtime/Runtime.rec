@@ -434,6 +434,21 @@ wave, the mark of a run of this very process: 12 {out} probe: frame      0:
 wave, the mark of a run of this very process: 13 {run} ran 1 frames
 wave, the mark of a run of this very process: 14 exit 0
 wave, the mark of a run of this very process: 15 marks left: none
+wave, the mark of a run that hosted two projects: 01 {run} bench
+wave, the mark of a run that hosted two projects: 02 {run} <machine>
+wave, the mark of a run that hosted two projects: 03 {run} view wave from <here>/wave/view.vlp: no node draws into the window, so it runs headless
+wave, the mark of a run that hosted two projects: 04 { ! } the last run of wave did not end by itself (a crash, a kill or a lost GPU): the files of hello and rings are as it left them, with whatever it changed since each one's last view save, which no quit force puts back now; parts may bring back less of what they kept
+wave, the mark of a run that hosted two projects: 05 {nod} wave: pipeline from Wave.comp
+wave, the mark of a run that hosted two projects: 06 {nod} wave: new operator Wave
+wave, the mark of a run that hosted two projects: 07 {nod} probe: pipeline from Probe.comp
+wave, the mark of a run that hosted two projects: 08 {nod} probe: new operator Probe
+wave, the mark of a run that hosted two projects: 09 {mem} wave: values of 4096 bytes on the GPU
+wave, the mark of a run that hosted two projects: 10 {mem} probe: probe.samples of 32 bytes read back by the CPU
+wave, the mark of a run that hosted two projects: 11 {mod} live code: a save under <here>/wave swaps in
+wave, the mark of a run that hosted two projects: 12 {out} probe: frame      0:
+wave, the mark of a run that hosted two projects: 13 {run} ran 1 frames
+wave, the mark of a run that hosted two projects: 14 exit 0
+wave, the mark of a run that hosted two projects: 15 marks left: none
 wave, the mark of a run whose process is gone: 01 {run} bench
 wave, the mark of a run whose process is gone: 02 {run} <machine>
 wave, the mark of a run whose process is gone: 03 {run} view wave from <here>/wave/view.vlp: no node draws into the window, so it runs headless

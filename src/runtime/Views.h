@@ -125,6 +125,9 @@ public:
   // Throws, having moved none, for a text save_points did not write whole; one of a
   // project no longer hosted, as a line of the replay was refused, goes.
   void take_save_points(std::string_view text);
+  // The projects hosted beside the start view, each by the name a line addresses it
+  // with: the views whose files a view save keeps, which the run's mark names.
+  std::vector<std::string> projects();
   // A restart's, once a line of an app's view was refused: the view as its manifest
   // holds it, whole rather than replayed in part, as the log says; any other view keeps
   // the lines that ran before it, as its edits ran.

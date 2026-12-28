@@ -1482,6 +1482,14 @@ std::vector<std::string> Views::names() {
   return names;
 }
 
+std::vector<std::string> Views::projects() {
+  std::vector<std::string> names;
+  for (const std::unique_ptr<Hosted> &hosted : _hosted)
+    if (!hosted->removed && !hosted->name.empty() && project(hosted->current()))
+      names.push_back(hosted->name);
+  return names;
+}
+
 bool Views::played() {
   return std::ranges::all_of(_hosted, [](const std::unique_ptr<Hosted> &hosted) {
     return hosted->removed || project(hosted->current());

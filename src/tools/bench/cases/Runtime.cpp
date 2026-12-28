@@ -470,6 +470,11 @@ void cases(Bench &bench) {
          {"wave"},
          {"wave/.vulpen/running.ini=process = 4294967295\nlog = <here>/gone.log\n"},
          {"<here>/wave/view.vlp", "--frames", "1"}},
+        // The projects the run before hosted, which the start names as a warning.
+        {"wave, the mark of a run that hosted two projects",
+         {"wave"},
+         {"wave/.vulpen/running.ini=process = 4294967295\nprojects = hello, , rings\n"},
+         {"<here>/wave/view.vlp", "--frames", "1"}},
         // The run's own log, which it goes on in: the report is the run's before.
         {"wave, the mark naming this run's own log, a crash's report in it",
          {"wave"},

@@ -29,6 +29,7 @@
 #include <iterator>
 #include <memory>
 #include <optional>
+#include <ranges>
 #include <stdexcept>
 #include <string>
 #include <thread>
@@ -300,15 +301,16 @@ private:
 };
 
 // The mark a run leaves while it runs, in .vulpen/ beside the manifest vulpen starts
-// with: its process's number, and its log's file where it keeps one, in which a crash
-// leaves its report. The run takes it away as it ends by itself: by quit, as its frames
-// or its input run out, with a node in error as it starts, and by quit restart before
-// the new vulpen runs. Every run of the view also holds the lock beside it while it
-// lives, which the system lets go of however the run ends. So a mark found while no
-// other run holds the lock says the run before ended some other way: a crash, a kill, a
-// lost GPU or the power gone, whichever process holds its number since. A run of the
-// same view at once finds the lock held: the newer takes the mark over, and the older
-// then leaves it be.
+// with: its process's number, its log's file where it keeps one, in which a crash
+// leaves its report, and the projects it hosts, whose files hold each edit at once,
+// whether a view save kept it or not. The run takes it away as it ends by itself: by
+// quit, as its frames or its input run out, with a node in error as it starts, and by
+// quit restart before the new vulpen runs. Every run of the view also holds the lock
+// beside it while it lives, which the system lets go of however the run ends. So a mark
+// found while no other run holds the lock says the run before ended some other way: a
+// crash, a kill, a lost GPU or the power gone, whichever process holds its number since.
+// A run of the same view at once finds the lock held: the newer takes the mark over, and
+// the older then leaves it be.
 class Running final {
 public:
   // log: this run's, empty for none. Throws naming a file it cannot write.
@@ -316,8 +318,14 @@ public:
       : _file(std::move(file)), _lock(lock_beside(_file)), _log(log.string()) {
     const std::string before = Files::text(_file);
     _crashed = _lock.alone() && process_in(before);
-    if (_crashed)
+    if (_crashed) {
       _log_before = std::string(value_in(before, log_key));
+      for (const auto name : std::views::split(value_in(before, projects_key), ','))
+        if (const std::string_view project =
+                trim(std::string_view(name.begin(), name.end()));
+            !project.empty())
+          _projects_before.emplace_back(project);
+    }
     Files::save(_file, text());
   }
 
@@ -329,6 +337,26 @@ public:
   // The log of such a run, as its mark named it; empty where it kept none.
   const std::filesystem::path &log_before() const {
     return _log_before;
+  }
+
+  // The projects such a run hosted as it ended, as its mark named them.
+  const std::vector<std::string> &projects_before() const {
+    return _projects_before;
+  }
+
+  // The projects this run hosts, named in its mark where they changed since it last
+  // named them, while the mark is this run's still. A mark that cannot be written is
+  // said, and stays as it was.
+  void hosts(std::vector<std::string> projects, const Log &log) {
+    if (projects == _projects)
+      return;
+    _projects = std::move(projects);
+    try {
+      if (process_in(Files::text(_file)) == process_id())
+        Files::save(_file, text());
+    } catch (const std::exception &failure) {
+      log.write(Level::warn, Tag::run, failure.what());
+    }
   }
 
   // The run ends by itself: its mark goes, unless a run of the same view took it over
@@ -350,9 +378,11 @@ private:
   static constexpr std::string_view head =
       "# The process running this view, which takes this file away as it ends by\n"
       "# itself; a start that finds it while no run holds running.lock knows the run\n"
-      "# crashed, and reads the crash's report in the log named here.\n";
+      "# crashed, reads the crash's report in the log named here, and names the\n"
+      "# projects it hosted, whose files are as it left them.\n";
   static constexpr std::string_view key = "process";
   static constexpr std::string_view log_key = "log";
+  static constexpr std::string_view projects_key = "projects";
   static constexpr std::string_view lock_file = "running.lock";
 
   static std::filesystem::path lock_beside(const std::filesystem::path &mark) {
@@ -384,19 +414,24 @@ private:
     return {};
   }
 
-  // The mark as it stands: the process, and its log where it keeps one.
+  // The mark as it stands: the process, its log where it keeps one, and the projects
+  // it hosts where it hosts any.
   std::string text() const {
     std::string text = std::format("{}{} = {}\n", head, key, process_id());
     if (!_log.empty())
       text += std::format("{} = {}\n", log_key, _log);
+    if (!_projects.empty())
+      text += std::format("{} = {}\n", projects_key, joined(_projects));
     return text;
   }
 
   const std::filesystem::path _file;
   const SharedLock _lock; // held from before the mark is read till the run ends
   const std::string _log; // this run's, which its mark names
+  std::vector<std::string> _projects; // as the mark names them now
   bool _crashed = false;
   std::filesystem::path _log_before;
+  std::vector<std::string> _projects_before;
 };
 
 // What ended the run before, as the report in its log says it: the log its mark named,
@@ -872,13 +907,24 @@ bool Runtime::start() {
   } catch (const std::exception &failure) {
     _log.write(Level::warn, Tag::run, failure.what());
   }
+  // A hard end puts no project back as quit force does, and the run's save points went
+  // with it: so the start after names the projects it hosted, as a warning, whose files
+  // hold whatever it changed since each one's last view save.
   const bool crashed = _running && _running->crashed();
   if (crashed)
-    _log.write(Level::info,
-               Tag::run,
-               std::format("the last run of {} did not end by itself (a crash, a kill or "
-                           "a lost GPU): parts may bring back less of what they kept",
-                           view.file.parent_path().filename().string()));
+    _log.write(
+        _running->projects_before().empty() ? Level::info : Level::warn,
+        Tag::run,
+        std::format(
+            "the last run of {} did not end by itself (a crash, a kill or a lost GPU): "
+            "{}parts may bring back less of what they kept",
+            view.file.parent_path().filename().string(),
+            _running->projects_before().empty()
+                ? std::string()
+                : std::format("the files of {} are as it left them, with whatever it "
+                              "changed since each one's last view save, which no quit "
+                              "force puts back now; ",
+                              joined(_running->projects_before(), " and "))));
   // A crash is said where every level shows it, with the log that holds its report: the
   // run it ended printed none of it, and a part may leave a project out for it.
   if (crashed && (_crash = crash_before(_running->log_before(), _options.log_file, _log)))
@@ -1343,6 +1389,10 @@ void Runtime::gather() {
   _passes.clear();
   _views->gather(_passes);
   _pictured = _views->pictured();
+  // In the run's mark, for the start after a hard end: a run that plays projects alone
+  // edits none, so it names none.
+  if (ViewLookup &views = *_views; _running && !views.played())
+    _running->hosts(_views->projects(), _log);
   if (_live)
     _live->watch(_views->roots());
 }
