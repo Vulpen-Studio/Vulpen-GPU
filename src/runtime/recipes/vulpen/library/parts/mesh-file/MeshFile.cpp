@@ -28,6 +28,7 @@ namespace {
 
 #include <algorithm>
 #include <cstdint>
+#include <filesystem>
 #include <format>
 #include <optional>
 #include <span>
@@ -107,7 +108,13 @@ std::vector<VP_VIEW::Triangle> triangles_of(std::string_view text) {
 // until it parses, so no other file's triangles show under its name.
 class MeshFile final : public VP::Operator {
   void bind(VP::Bind &node) override {
-    const std::string file = node.param<std::string>("file", "");
+    // Named whole in the log, from the node's folder where the param's path is
+    // relative (RP02), so a file not found says where it was looked for.
+    const std::string named = node.param<std::string>("file", "");
+    const std::string file =
+        named.empty()
+            ? named
+            : (std::filesystem::path(node.folder()) / named).lexically_normal().string();
     // Each file counts its own versions, so the last parsed says nothing of another's.
     if (std::exchange(_file, file) != file) {
       _parsed.reset();
@@ -117,7 +124,7 @@ class MeshFile final : public VP::Operator {
     _name = node.name();
     _view = node.view_name();
     _triangles = node.upload<VP_VIEW::Triangle>("triangles", _most);
-    _watched = _file.empty() ? VP::File{} : node.file(_file);
+    _watched = _file.empty() ? VP::File{} : node.file(named);
     _written = false; // a rebuild may make the buffer anew
   }
 

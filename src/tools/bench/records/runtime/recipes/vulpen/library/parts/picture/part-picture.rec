@@ -3,10 +3,12 @@
 ## Picture.cpp/Picture::bind
 [("file", "/p/a.png"), ("mip_levels", "all")] -> ["texture picture of u8vec4", "file /p/a.png"]
 [("file", "/p/a.png"), ("mip_levels", "none")] -> throws runtime_error: "mip_levels = none is no count of levels, nor all"; asked []
+[("file", "art/a.png"), ("mip_levels", "1")] -> ["texture picture of u8vec4", "file art/a.png"]
 [("mip_levels", "1")] -> ["texture picture of u8vec4"]
 
 ## Picture.cpp/Picture::cook
 a file not there -> uploads []; logged ["error: <here>/gone.png is empty, or not there"]
+a file not there, its path from the node's folder -> uploads []; logged ["error: /node/art/gone.png is empty, or not there"]
 a.png's version as before -> uploads []; logged []
 a.png's version moved -> uploads ["image 0 2x1, 4294967295 levels, 8 bytes #8869e677"]; logged []
 a.png, every level -> uploads ["image 0 2x1, 4294967295 levels, 8 bytes #8869e677"]; logged []

@@ -4,6 +4,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
 #include <format>
 #include <optional>
 #include <stdexcept>
@@ -36,14 +37,20 @@ std::uint32_t mip_levels(std::string_view text) {
 // no other file's picture shows under its name.
 class Picture final : public VP::Operator {
   void bind(VP::Bind &node) override {
-    const std::string file = node.param<std::string>("file", "");
+    // Named whole in the log, from the node's folder where the param's path is
+    // relative (RP02), so a file not found says where it was looked for.
+    const std::string named = node.param<std::string>("file", "");
+    const std::string file =
+        named.empty()
+            ? named
+            : (std::filesystem::path(node.folder()) / named).lexically_normal().string();
     const std::uint32_t levels = mip_levels(node.param<std::string>("mip_levels"));
     // Each file counts its own versions, so the last decoded says nothing of another's.
     const bool renamed = std::exchange(_file, file) != file;
     if (std::exchange(_mip_levels, levels) != levels || renamed)
       _decoded.reset();
     _picture = node.texture<glm::u8vec4>("picture");
-    _watched = _file.empty() ? VP::File{} : node.file(_file);
+    _watched = _file.empty() ? VP::File{} : node.file(named);
   }
 
   void cook(VP::Cook &frame) override {

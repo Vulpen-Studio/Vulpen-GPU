@@ -84,11 +84,12 @@ void cases(Bench &bench) {
       [](const std::string &word) { return mip_levels(word); },
       domain::LevelsWord{});
 
-  // What the node asks for, its file only where the param names one; a mip_levels the
-  // part reads no count from refuses the bind.
+  // What the node asks for, its file only where the param names one, as the param names
+  // it; a mip_levels the part reads no count from refuses the bind.
   bench.check("Picture.cpp/Picture::bind", [](Rows &rows) {
     for (const Params &params : {Params{{"file", "/p/a.png"}, {"mip_levels", "all"}},
                                  Params{{"mip_levels", "1"}},
+                                 Params{{"file", "art/a.png"}, {"mip_levels", "1"}},
                                  Params{{"file", "/p/a.png"}, {"mip_levels", "none"}}}) {
       Running<Picture> node(params);
       std::string said;
@@ -103,7 +104,8 @@ void cases(Bench &bench) {
   });
 
   // A file decoded once per version: again only once its version moves; a file that does
-  // not decode, or is not there, named in the log, nothing uploaded.
+  // not decode, or is not there, named in the log, whole from the node's folder where
+  // the param's path is relative, nothing uploaded.
   bench.check("Picture.cpp/Picture::cook", [](Rows &rows) {
     const std::filesystem::path folder =
         planted(rows, {"a.png=" + png(), "b.png=no picture", "c.png=" + png()});
@@ -126,6 +128,8 @@ void cases(Bench &bench) {
          "b.png, no picture");
     step(*made({{"file", (folder / "gone.png").string()}, {"mip_levels", "1"}}),
          "a file not there");
+    step(*made({{"file", "art/gone.png"}, {"mip_levels", "1"}}),
+         "a file not there, its path from the node's folder");
     // Another file named while it runs, its version the same count as the one before's,
     // shows; one that does not decode, or none named, takes the picture before away once.
     const auto named = [&](std::string_view key, std::string value) {

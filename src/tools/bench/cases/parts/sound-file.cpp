@@ -91,6 +91,9 @@ void cases(Bench &bench) {
             {{"file", (folder / "gone.wav").string()}, {"loop", "yes"}, {"volume", "1"}}),
         2,
         "a file not there");
+    step(*made({{"file", "sounds/gone.wav"}, {"loop", "no"}, {"volume", "1"}}),
+         2,
+         "a file not there, its path from the node's folder");
     const auto none = made({{"loop", "no"}, {"volume", "1"}});
     none->cook.said.clear();
     none->cooked();

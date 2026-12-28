@@ -181,6 +181,11 @@ void cases(Bench &bench) {
     rows.row("no file -> " + none.cooked(rows));
     Framed gone(rows, "gone.obj");
     rows.row("a file not there -> " + gone.cooked(rows));
+    // Named whole, where the param's path counts from the node's folder.
+    Framed far(rows, "");
+    far.node.bind.params.emplace_back("file", "models/gone.obj");
+    far.node.bound();
+    rows.row("a file not there, its path from the node's folder -> " + far.cooked(rows));
   });
 
   // Another file named in its place, as a param set binds it: the file's version is its

@@ -6,6 +6,7 @@
 
 ## MeshFile.cpp/MeshFile::cook
 a file not there -> wrote 0 triangles; logged ["error: <here>/gone.obj: empty, or not there", "info: <here>/gone.obj: 0 triangles"]
+a file not there, its path from the node's folder -> wrote 0 triangles; logged ["error: /node/models/gone.obj: empty, or not there", "info: /node/models/gone.obj: 0 triangles"]
 and the frame after -> wrote none; logged []
 bound again, the same file -> wrote 1 triangles; (0 0 0)(1 0 0)(0 1 0) normals (0 0 1)(0 0 1)(0 0 1) color (1 1 1); logged ["info: <here>/one.obj: 1 triangles"]
 its version as before -> wrote none; logged []

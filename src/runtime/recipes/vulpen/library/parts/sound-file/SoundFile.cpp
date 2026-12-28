@@ -3,6 +3,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
 #include <format>
 #include <optional>
 #include <stdexcept>
@@ -23,7 +24,13 @@ namespace {
 // yes, scaled by volume. A file it cannot read is named in the log, and it plays nothing.
 class SoundFile final : public VP::Operator {
   void bind(VP::Bind &node) override {
-    const std::string file = node.param<std::string>("file", "");
+    // Named whole in the log, from the node's folder where the param's path is
+    // relative (RP02), so a file not found says where it was looked for.
+    const std::string named = node.param<std::string>("file", "");
+    const std::string file =
+        named.empty()
+            ? named
+            : (std::filesystem::path(node.folder()) / named).lexically_normal().string();
     if (std::exchange(_file, file) != file)
       _decoded.reset();
     const std::string loop = node.param<std::string>("loop");
@@ -31,7 +38,7 @@ class SoundFile final : public VP::Operator {
       throw std::runtime_error(std::format("loop = {} is not yes or no", loop));
     _loop = loop == "yes";
     _volume = node.param<float>("volume");
-    _watched = _file.empty() ? VP::File{} : node.file(_file);
+    _watched = _file.empty() ? VP::File{} : node.file(named);
   }
 
   void cook(VP::Cook &frame) override {
