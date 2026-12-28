@@ -245,7 +245,7 @@ The projects in [`projects/triangles/`](projects/triangles) draw the same turnin
 ![Animated: the terminal, help, then ls and info rays typed and answered on a project](docs/images/cli.png)
 *`./run.sh --cli`, or `.\run.ps1 --cli`, runs the same command line at a terminal, with no window: batch compute, tests, scripts and agents need no display.*
 
-- **Headless and scriptable.** Every action is a command: run with no window, script with `--source`, and replay a session saved with `log save` to the same graph.
+- **Headless and scriptable.** Every action is a command: run with no window, script with `--source`, and replay a session saved with `log save` to the same graph. The log holds the lines that changed the graph, not the files they name, so a replay wants the project's files beside it.
 - **Deterministic and measurable.** Time counts frames, not the clock, so a script draws the same frames on every run. `probe stats` shows each node's cost on the CPU and the GPU.
 - **Broad hardware support.** Vulkan 1.1 and up: x64 and ARM64 processors on Linux, x64 on Windows, NVIDIA and AMD graphics cards, and even the CPU alone, with no graphics card, through lavapipe.
 - **Exportable.** `view export` builds a project as a program of its own, for Linux or Windows; its players get none of its source code.
