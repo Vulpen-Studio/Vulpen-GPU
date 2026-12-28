@@ -62,6 +62,8 @@ class Hit final : public VP::Operator {
     _marks = &node.input<VP_VIEW::Rects>("marks");
     _strip = connected(node.view(), _name, "strip") ? &node.input<VP_VIEW::Rect>("strip")
                                                     : nullptr;
+    _over = connected(node.view(), _name, "over") ? &node.input<VP_VIEW::Rects>("over")
+                                                  : nullptr;
     _sent_at = &node.output<VP_VIEW::Rect>("sent-at");
   }
 
@@ -242,8 +244,13 @@ class Hit final : public VP::Operator {
   }
 
   // Of two Rects that hold the point, the later is drawn over the other, so it answers;
-  // none for none.
+  // none for none, and none where a Rect drawn over them all holds it, which answers
+  // there itself: a menu's third column that opened leftwards, over its first.
   std::optional<std::size_t> under() const {
+    if (_over && std::ranges::any_of(*_over, [&](const VP_VIEW::Rect &rect) {
+          return VP_VIEW::contains(rect, _pointer);
+        }))
+      return std::nullopt;
     for (std::size_t at = std::min(_items->size(), _rects->size()); at-- > 0;)
       if (VP_VIEW::contains((*_rects)[at], _pointer))
         return at;
@@ -340,6 +347,7 @@ class Hit final : public VP::Operator {
   const VP_VIEW::Rects *_rects = nullptr;
   const VP_VIEW::Rects *_marks = nullptr;
   const VP_VIEW::Rect *_strip = nullptr; // the strip it sorts its Items in; none for none
+  const VP_VIEW::Rects *_over = nullptr; // what is drawn over its Rects; none for none
   VP_VIEW::Rect *_sent_at = nullptr;   // where the Item whose line it sent last shows
   std::string _name;
   std::string _view;                   // the one it runs in, where an order's line goes

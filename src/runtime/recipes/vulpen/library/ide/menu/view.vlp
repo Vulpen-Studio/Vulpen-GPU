@@ -107,9 +107,12 @@ to   = menu.second-glyphs.characters
 from = menu.second.current
 to   = menu.third.place
 
+# A third column with no room at the right opens leftwards, over the first: there its
+# words answer the pointer, and the first column's under them do not.
 [connection "third-shown"]
 from = menu.third.shown
 to   = menu.third-hit.rects
+to   = menu.first-hit.over
 
 [connection "third-marks"]
 from = menu.third.marks
