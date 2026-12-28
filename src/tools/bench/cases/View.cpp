@@ -59,6 +59,13 @@ void cases(Bench &bench) {
                 const std::optional<std::filesystem::path> from = below(path, folder);
                 return !from || below(folder / *from, folder) == from;
               });
+  bench.sweep("View.h/named_from", named_from);
+  bench.holds("View.h/named_from",
+              "it is the path as given, or its way from the folder, which below gives",
+              [](const std::filesystem::path &path, const std::filesystem::path &folder) {
+                const std::filesystem::path named = named_from(path, folder);
+                return named == path || below(folder / named, folder) == named;
+              });
   bench.sweep("View.h/inside", inside);
   bench.sweep("View.h/is_name", is_name, domain::Name{});
   bench.sweep("View.h/is_path", is_path, domain::NodePath{});

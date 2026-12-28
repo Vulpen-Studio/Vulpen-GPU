@@ -158,7 +158,7 @@ std::vector<std::filesystem::path> held(VP::Call &call, const std::string &name)
 
 // A path as the prompt names a folder, from where vulpen started.
 std::string shown(const std::filesystem::path &path) {
-  return path.lexically_proximate(std::filesystem::current_path()).generic_string();
+  return VP::named_from(path, std::filesystem::current_path()).generic_string();
 }
 
 // The person's editor: open hands a file or a folder to the program its program param

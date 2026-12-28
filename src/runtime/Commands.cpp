@@ -1233,10 +1233,14 @@ void Commands::command(Call &call) {
            file);
     Files::save(file,
                 _session.text(std::filesystem::path(file).parent_path()) + switch_back());
-    call.reply(std::format("saved the session to {}",
-                           std::filesystem::path(file)
-                               .lexically_proximate(std::filesystem::current_path())
-                               .generic_string()));
+    // By the rule of named_from in runtime/View.h, which this file does not include: the
+    // way from where vulpen runs, or the whole path from outside it.
+    const std::filesystem::path near =
+        std::filesystem::path(file).lexically_proximate(std::filesystem::current_path());
+    call.reply(std::format(
+        "saved the session to {}",
+        (near.empty() || *near.begin() == ".." ? std::filesystem::path(file) : near)
+            .generic_string()));
   }
 }
 

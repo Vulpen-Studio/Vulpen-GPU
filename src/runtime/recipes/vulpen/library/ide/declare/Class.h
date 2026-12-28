@@ -6,6 +6,7 @@
 // what one reads whole (CPP12); first, what both write by.
 
 #include "runtime/Operator.h"
+#include "runtime/View.h"
 #include "shared/Fields.h"
 
 #include <algorithm>
@@ -82,7 +83,7 @@ Code read_code(VP::FilePort &files, const std::filesystem::path &file) {
 // A path as the prompt shows a folder, from where vulpen started, as the files part names
 // one.
 std::string shown(const std::filesystem::path &path) {
-  return path.lexically_proximate(std::filesystem::current_path()).generic_string();
+  return VP::named_from(path, std::filesystem::current_path()).generic_string();
 }
 
 // The words GLSL keeps, as a field's name a syntax error the build names only after the

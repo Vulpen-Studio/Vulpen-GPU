@@ -733,10 +733,8 @@ std::string param_was_unset(const View &, const View &, Arguments arguments) {
 // there yet starts an empty view, which a misspelt path would start too, so it says so.
 std::string view_added(const View &before, const View &, Arguments arguments) {
   const std::filesystem::path file(arguments[1]);
-  const std::filesystem::path near =
-      file.lexically_proximate(std::filesystem::current_path());
   const std::string shown =
-      (near.empty() || *near.begin() == ".." ? file : near).generic_string();
+      named_from(file, std::filesystem::current_path()).generic_string();
   if (hosts_already(before, arguments))
     return std::format("hosts view {} already, from {}", arguments[0], shown);
   std::error_code unread;
@@ -1069,7 +1067,7 @@ void Edits::child(View &view, Child child) {
   // view save can write and a replay of the line refuses.
   if (!child.file.has_filename()) {
     const std::string folder =
-        child.file.lexically_proximate(std::filesystem::current_path()).generic_string();
+        named_from(child.file, std::filesystem::current_path()).generic_string();
     fail("view {} would be saved to {}, a folder; name its file, as {}view.vlp",
          child.name,
          folder,

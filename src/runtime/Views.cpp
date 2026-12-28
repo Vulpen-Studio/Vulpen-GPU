@@ -1239,14 +1239,12 @@ void Views::command(Call &call) {
     if (call.is(_save) && !project(found->current()))
       fail("{} is an app's view, which every run of the app starts from, so view save "
            "leaves it; view save force writes it",
-           found->current()
-               .file.lexically_proximate(std::filesystem::current_path())
+           named_from(found->current().file, std::filesystem::current_path())
                .generic_string());
     save(*found);
     call.reply(
         std::format("saved {}{}",
-                    found->current()
-                        .file.lexically_proximate(std::filesystem::current_path())
+                    named_from(found->current().file, std::filesystem::current_path())
                         .generic_string(),
                     project(found->current()) ? ", the project kept as it is now" : ""));
   } else if (call.is(_show)) {
@@ -1256,8 +1254,7 @@ void Views::command(Call &call) {
       call.reply(
           std::format("{} {}{}",
                       hosted->name.empty() ? std::string(":") : hosted->name,
-                      hosted->current()
-                          .file.lexically_proximate(std::filesystem::current_path())
+                      named_from(hosted->current().file, std::filesystem::current_path())
                           .generic_string(),
                       hosted->name == _port.current() ? ", current" : ""));
   } else if (call.is(_clear)) {

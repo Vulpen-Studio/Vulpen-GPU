@@ -109,7 +109,7 @@ std::string said(const Lines &lines) {
 
 // A path as every answer names it, from where vulpen started.
 std::string shown(const std::filesystem::path &path) {
-  return path.lexically_proximate(std::filesystem::current_path()).generic_string();
+  return VP::named_from(path, std::filesystem::current_path()).generic_string();
 }
 
 // What the nodes of a view cost, as probe stats prints them: each node's parent, the

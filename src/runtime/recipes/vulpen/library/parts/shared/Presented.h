@@ -464,13 +464,11 @@ inline std::string_view copy_number(std::string_view own) {
 // line that goes there, so the person closes it there first.
 inline std::string open_elsewhere(std::string_view path, std::string_view project) {
   const bool start = project == start_project;
-  return std::format("{} is open in {}; close it there first: view switch{} goes there",
-                     std::filesystem::path(path)
-                         .lexically_proximate(std::filesystem::current_path())
-                         .generic_string(),
-                     start ? std::string("the start view's desk")
-                           : std::format("{}'s desk", project),
-                     start ? std::string() : " " + std::string(project));
+  return std::format(
+      "{} is open in {}; close it there first: view switch{} goes there",
+      VP::named_from(path, std::filesystem::current_path()).generic_string(),
+      start ? std::string("the start view's desk") : std::format("{}'s desk", project),
+      start ? std::string() : " " + std::string(project));
 }
 
 // The view a deck shows of those it holds that hosts takes: the one presented while it

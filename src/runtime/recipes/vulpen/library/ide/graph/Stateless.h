@@ -198,7 +198,7 @@ typed_path(const std::filesystem::path &path,
 
 // A path as cd answers it, from where vulpen started, as a prompt names a folder.
 std::string said_path(const std::filesystem::path &path) {
-  return path.lexically_proximate(std::filesystem::current_path()).generic_string();
+  return VP::named_from(path, std::filesystem::current_path()).generic_string();
 }
 
 // A folder cd goes to, whole and normal, by its path, refused where none is there, naming

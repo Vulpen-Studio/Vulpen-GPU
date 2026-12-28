@@ -78,7 +78,7 @@ struct Found {
 
 // A path as an answer names it, from where vulpen started, as the prompt names a folder.
 std::string shown(const std::filesystem::path &path) {
-  return path.lexically_proximate(std::filesystem::current_path()).generic_string();
+  return VP::named_from(path, std::filesystem::current_path()).generic_string();
 }
 
 // What a file includes that a drop copies along, each once, in the order found: a

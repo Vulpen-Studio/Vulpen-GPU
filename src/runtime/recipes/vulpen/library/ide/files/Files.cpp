@@ -96,7 +96,7 @@ bool stamped(std::string_view name) {
 // A path as the prompt shows a folder, from where vulpen started, so an answer names it
 // as the person typed it.
 std::string shown(const std::filesystem::path &path) {
-  return path.lexically_proximate(std::filesystem::current_path()).generic_string();
+  return VP::named_from(path, std::filesystem::current_path()).generic_string();
 }
 
 // The name its folder lists that is one with the path's where a system reads names but

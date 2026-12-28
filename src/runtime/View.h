@@ -52,6 +52,16 @@ inline std::optional<std::filesystem::path> below(const std::filesystem::path &p
   return relative;
 }
 
+// A path as an answer names it from a folder: by its way from there, as below gives it,
+// or whole where it lies outside, since its way back up, as ../../../tmp/a, is longer
+// than the path and names it worse (RV10).
+inline std::filesystem::path named_from(const std::filesystem::path &path,
+                                        const std::filesystem::path &folder) {
+  if (std::optional<std::filesystem::path> near = below(path, folder))
+    return std::move(*near);
+  return path;
+}
+
 // Whether the path is the folder or inside it.
 inline bool inside(const std::filesystem::path &path,
                    const std::filesystem::path &folder) {

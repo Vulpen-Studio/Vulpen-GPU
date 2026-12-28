@@ -4086,8 +4086,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
       if (const auto found = _ids.find(word); found != _ids.end())
         bring_line(place_line(std::format(
                        "{}:{}",
-                       std::filesystem::path(found->second.file)
-                           .lexically_proximate(std::filesystem::current_path())
+                       VP::named_from(found->second.file, std::filesystem::current_path())
                            .generic_string(),
                        found->second.row)),
                    Way::run);
@@ -4157,9 +4156,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
       }
     };
     const auto named = [&](const std::filesystem::path &whole) {
-      const std::filesystem::path near = whole.lexically_proximate(start);
-      return (near.empty() || *near.begin() == ".." ? whole : near).generic_string() +
-             std::string(row);
+      return VP::named_from(whole, start).generic_string() + std::string(row);
     };
     if (std::filesystem::path(file).is_absolute())
       return there(file) ? std::optional(std::string(path)) : std::nullopt;

@@ -186,8 +186,7 @@ struct Going {
     if (call.arguments().empty()) {
       call.reply(place.folder.empty()
                      ? std::string("/")
-                     : std::filesystem::path(place.folder)
-                           .lexically_proximate(std::filesystem::current_path())
+                     : VP::named_from(place.folder, std::filesystem::current_path())
                            .generic_string());
       return;
     }
@@ -203,12 +202,11 @@ struct Going {
     if (to == ".." && !folder.empty() && !top.empty() &&
         std::filesystem::path(folder).lexically_relative(top).lexically_normal() == ".") {
       show_panel(call.commands(), own_view, own_name);
-      call.reply(std::format("{} is as far up as cd .. goes: its repository's top, or "
-                             "outside one the first folder gone into; cd <path> goes "
-                             "anywhere",
-                             std::filesystem::path(top)
-                                 .lexically_proximate(std::filesystem::current_path())
-                                 .generic_string()));
+      call.reply(std::format(
+          "{} is as far up as cd .. goes: its repository's top, or "
+          "outside one the first folder gone into; cd <path> goes "
+          "anywhere",
+          VP::named_from(top, std::filesystem::current_path()).generic_string()));
     } else if (to == "..") {
       go();
       out(call);
@@ -216,10 +214,9 @@ struct Going {
     } else if (to == "/" && !folder.empty()) {
       go();
       into_folder(call, top);
-      call.reply(std::format("went to {}, its repository's top",
-                             std::filesystem::path(top)
-                                 .lexically_proximate(std::filesystem::current_path())
-                                 .generic_string()));
+      call.reply(std::format(
+          "went to {}, its repository's top",
+          VP::named_from(top, std::filesystem::current_path()).generic_string()));
     } else if (to == "/") {
       go();
       if (!inside.empty())

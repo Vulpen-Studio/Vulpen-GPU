@@ -136,10 +136,8 @@ std::string first_errors(std::string_view said,
       continue;
     files.push_back(file);
     const std::filesystem::path whole = std::string(folder) + file;
-    const std::filesystem::path near = whole.lexically_proximate(start);
-    const std::string shown = near.is_relative() && !near.empty() && *near.begin() != ".."
-                                  ? near.generic_string()
-                                  : whole.string();
+    const std::filesystem::path near = named_from(whole, start);
+    const std::string shown = near == whole ? whole.string() : near.generic_string();
     std::string text =
         std::string(line.substr(0, at)).append(shown).append(named.substr(file.size()));
     if (const std::size_t token = text.find(no_token); token != std::string::npos)

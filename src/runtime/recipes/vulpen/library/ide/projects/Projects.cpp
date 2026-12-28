@@ -350,7 +350,7 @@ class Projects final : public VP::Operator {
 
   // A path as every answer names it, from where vulpen started.
   static std::string shown(const std::filesystem::path &path) {
-    return path.lexically_proximate(std::filesystem::current_path()).generic_string();
+    return VP::named_from(path, std::filesystem::current_path()).generic_string();
   }
 
   // The name a view of that file is hosted by: the one the line would give it, or that of

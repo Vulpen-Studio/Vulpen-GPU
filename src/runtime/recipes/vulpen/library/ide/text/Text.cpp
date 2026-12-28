@@ -172,7 +172,7 @@ bool there(VP::FilePort &files, const std::filesystem::path &path) {
 // on it opens it.
 std::string from_start(const std::filesystem::path &path) {
   const std::filesystem::path near =
-      path.lexically_proximate(std::filesystem::current_path());
+      VP::named_from(path, std::filesystem::current_path());
   return near.has_parent_path() || near.is_absolute() || near.empty()
              ? near.generic_string()
              : "./" + near.generic_string();
