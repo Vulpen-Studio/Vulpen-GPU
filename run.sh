@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Build and run Vulpen: ./run.sh [--debug | --release] [--cli | --ide | --<project> |
-#                                 view.vlp] [vulpen's options], or ./run.sh --install-desktop
+#                                 view.vlp] [vulpen's options], or ./run.sh --install-desktop;
+#                                 ./run.sh --help lists them, and the projects
 set -euo pipefail
 shopt -s lastpipe # a pipe's last command runs in this shell, so what it reads stays
 
@@ -71,6 +72,31 @@ project_of() {
   done
   return 1
 }
+# What this script takes, for --help and for a word it does not know: its own words
+# first, as vulpen's usage names none of them, then vulpen's, then the projects by name.
+words() {
+  local found names=()
+  for found in "$projects"/*/view.vlp "$projects"/*/*/view.vlp; do
+    [[ -f $found ]] && { found=${found%/view.vlp}; names+=("${found##*/}"); }
+  done
+  cat <<EOF
+usage: ./run.sh [--debug | --release] [--cli | --ide | --<project> | view.vlp]
+                [--frames N] [--fps N] [--size WxH] [--log error|warn|info|debug]
+                [--log-file FILE] [--source FILE]
+       ./run.sh --install-desktop
+  nothing          the ide, in a window
+  --cli            the command line alone, with no window: lines in, answers out
+  --<project>      a project in projects/ by its name, as --wave
+  view.vlp         a view by its path, as a project in a folder of your own
+  --debug          builds unoptimized, for a debugger; --release as it ships
+  --frames N       ends the run after N frames; --fps N paces it, 0 not at all
+  --size WxH       the frame's size for a run with no window, as 1280x720
+  --log LEVEL      how much the run says; --log-file FILE where its log goes
+  --source FILE    runs a file of lines first
+  --install-desktop  gives this checkout a desktop entry and its icon
+projects: ${names[*]}
+EOF
+}
 arguments=()
 opened=() # the targets of the projects it opens, as nodes.cmake names them
 mounted=() # the folders of those outside projects/
@@ -81,16 +107,24 @@ while (($#)); do
   case $1 in
     --cli | --ide) app "$1"; arguments+=("${views[@]}"); named=true; shift ;;
     --log | --log-file | --frames | --fps | --first-frame | --source | --size | --restart)
+      # Said here: vulpen would take the --log-file this script ends the line with for it.
+      (($# > 1)) || { echo "$1 needs a value" >&2; words >&2; exit 2; }
       [[ $1 == --log && ${2:-} == debug ]] && verbose=true
       [[ $1 == --log-file ]] && log=${2:-}
       arguments+=("${@:1:2}")
-      shift $(($# > 1 ? 2 : 1)) ;;
+      shift 2 ;;
+    --help | -h) words; exit 0 ;;
     --*)
       if project_of "${1#--}"; then
         arguments+=("$project"); named=true
         opened+=("vulpen_view_${1#--}")
       else
-        arguments+=("$1") # vulpen names an option it does not know
+        # Named here, before a build: vulpen's own usage names none of this script's
+        # words, and every option of vulpen's is a case above.
+        echo "$1 is no word of run.sh's, no option of vulpen's and no project in" \
+             "${projects#"$root"/}/" >&2
+        words >&2
+        exit 2
       fi
       shift ;;
     *)
