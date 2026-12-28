@@ -699,6 +699,7 @@ projects/logo/view.vlp: port dawn.ember: value read vec3, joined
 projects/logo/view.vlp: port dawn.frames_per_loop: value read uint, joined
 projects/logo/view.vlp: port dawn.ground: value read vec3, joined
 projects/logo/view.vlp: port dawn.high: value read float, joined
+projects/logo/view.vlp: port dawn.inward: value read float, joined
 projects/logo/view.vlp: port dawn.letter: value read vec3, joined
 projects/logo/view.vlp: port dawn.night: value read vec3, joined
 projects/logo/view.vlp: port dawn.pixel: image written -

@@ -17,6 +17,7 @@ layout(set = 1, binding = 0) uniform Pass {
   float drop;
   float disc;
   float high;
+  float inward;
   float breath;
   uint frames_per_loop;
 } pass;
@@ -26,7 +27,7 @@ layout(location = 0) out vec4 pixel;
 // Places are on the disc, its radius 1 and its middle 0, y down.
 const vec2 lamp = vec2(0.0, 0.42); // low, at the V's foot
 const float turn = 6.28318530718;  // radians in a whole turn
-const float tiny = 1.0e-6;         // so an air of no height divides by no zero (GLSL02)
+const float tiny = 1.0e-6;         // so a rim of no reach divides by no zero (GLSL02)
 const float rim_white = 0.55;      // how nearly white the core's color is in the rim
 const int samples = 4;             // a side, of each pixel, for the letter's edges
 
@@ -52,10 +53,11 @@ float swell() {
   return 1.0 + pass.breath * (0.5 - 0.5 * cos(turn * phase));
 }
 
-// life's glow (its shared/Light.glsl), for a disc seen from far away.
+// The rim's light: outside, life's glow (its shared/Light.glsl) for a disc seen from far
+// away; inside, the same fall over a reach of its own, so the two meet at the edge.
 float glow(float r) {
-  const float off_edge = r > 1.0 ? r - 1.0 : sqrt(1.0 - r * r);
-  const float share = pass.high / max(pass.high + off_edge, tiny);
+  const float reach = r > 1.0 ? pass.high : pass.inward;
+  const float share = reach / max(reach + abs(r - 1.0), tiny);
   return share * share;
 }
 

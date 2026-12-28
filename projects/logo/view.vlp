@@ -14,9 +14,9 @@ version = 1
 # dots is how many lie across the disc: 32 fall on whole pixels in an icon of 32, 64 or
 # 512 pixels. bands is the steps of color they mix, fewer being harder. drop is how many
 # dots the V stands below the disc's middle, where its wide top makes it look too high.
-# disc is its share of the window, which leaves room for the glow, and high how far its
-# air glows, of its radius. The lamp swells by breath once a loop, and frames_per_loop=0
-# holds it.
+# disc is its share of the window, which leaves room for the glow. high is how far the rim
+# glows out into the air, and inward how far it shines in over the disc, each of the
+# disc's radius. The lamp swells by breath once a loop, and frames_per_loop=0 holds it.
 [node "dawn"]
 vertex_count = 3
 param        = core=1.00,0.80,0.16
@@ -34,5 +34,6 @@ param        = bands=7
 param        = drop=1
 param        = disc=0.8
 param        = high=0.13
+param        = inward=0.15
 param        = breath=0.12
 param        = frames_per_loop=360
