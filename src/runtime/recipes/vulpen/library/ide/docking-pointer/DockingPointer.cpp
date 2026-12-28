@@ -236,7 +236,9 @@ class DockingPointer final : public VP::Operator {
   // place; onto itself only at an edge, of a panel that splits there, but never on its
   // own strip, where a tab dragged moves among the others; into another's middle only
   // one of its kind, as panel move refuses the rest, and into its strip too, where its
-  // hit puts the tabs that come between the two the pointer is between. A tab grabbed
+  // hit puts the tabs that come between the two the pointer is between; over the middle
+  // of another kind's it goes beside that panel, at the edge the pointer is nearest, so
+  // the middle, where a drag aims, shows where the drop goes too. A tab grabbed
   // outside the area, as a project tab, let go there again, as along the menubar, drops
   // nowhere.
   std::optional<Drop> dropped() const {
@@ -259,12 +261,11 @@ class DockingPointer final : public VP::Operator {
       const glm::vec2 in = (_pointer - glm::vec2(area.offset)) / glm::vec2(area.extent);
       const std::array<float, 4> near{in.x, 1.0f - in.x, in.y, 1.0f - in.y};
       const auto nearest = std::ranges::min_element(near);
-      const std::string_view side =
-          *nearest > middle_from ? middle : sides[nearest - near.begin()];
+      const std::string_view side = *nearest > middle_from && each.kind == grabbed->kind
+                                        ? middle
+                                        : sides[nearest - near.begin()];
       if (each.panel == _grabbed &&
           (!_splits || side == middle || VP_VIEW::contains(each.strip, _pointer)))
-        return std::nullopt;
-      if (side == middle && each.kind != grabbed->kind)
         return std::nullopt;
       return Drop{.target = each.panel, .side = side, .place = part_at(area, side, even)};
     }
