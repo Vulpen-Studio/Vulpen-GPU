@@ -102,7 +102,17 @@ class Snapshot final : public VP::Operator {
     _shot = std::nullopt;
     const std::span<const std::uint32_t> pixels = frame.read(_pixels);
     const std::size_t count = std::size_t{_size.x} * _size.y;
-    if (count == 0 || pixels.size() < count) {
+    if (count == 0) {
+      frame.log(
+          VP::Level::error,
+          std::format("{} not saved: the frame is {} by {} pixels, and a run with no "
+                      "window takes its frame's size as it starts, as --size 1280x720",
+                      _path,
+                      _size.x,
+                      _size.y));
+      return;
+    }
+    if (pixels.size() < count) {
       frame.log(VP::Level::error,
                 std::format("{} not saved: a picture of {} by {} pixels, and it reads {} "
                             "at most",
