@@ -111,6 +111,13 @@ void set_count(std::uint32_t &slot,
     fail("{} is at least 1; leave it out {}", key, none);
 }
 
+// A count's value that starts as a number with a sign does, which no port's name does: a
+// field of a pass block starts with a letter. So -1 is refused as a count at its line,
+// where it read as a port's name and erred a frame later for want of a connection.
+bool signed_number(std::string_view value) {
+  return value.front() == '-' || value.front() == '+';
+}
+
 // A dispatch's threads: a number of at least 1, or the port of a buffer its shaders read,
 // whose length, as the node writing it gives it, counts them.
 void set_invocations(Node &node, std::string_view value) {
@@ -118,8 +125,9 @@ void set_invocations(Node &node, std::string_view value) {
     throw std::runtime_error("invocations is set twice");
   if (value.front() >= '0' && value.front() <= '9')
     return set_count(node.invocations, "invocations", value, "on a node with no .comp");
-  if (!is_name(value))
-    fail("invocations {}: a number, or the port of a buffer whose length counts them",
+  if (!is_name(value) || signed_number(value))
+    fail("invocations {}: a number of at least 1, or the port of a buffer whose length "
+         "counts them",
          value);
   node.invocations_port = value;
 }
@@ -130,8 +138,10 @@ void set_instances(std::string &slot, std::string_view value) {
   const bool number = value.front() >= '0' && value.front() <= '9';
   if (number && whole_number(value) == 0)
     throw std::runtime_error("instance_count is at least 1; leave it out for one");
-  if (!number && !is_name(value))
-    fail("instance_count {}: a number, or the port of a buffer that counts them", value);
+  if (!number && (!is_name(value) || signed_number(value)))
+    fail("instance_count {}: a number of at least 1, or the port of a buffer that counts "
+         "them",
+         value);
   set_once(slot, "instance_count", value);
 }
 
