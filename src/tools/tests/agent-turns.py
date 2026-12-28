@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Fail when two conversations' turns in one tree write over each other's lines, when
 ai revert loses what changed beside a turn's lines, when a conversation's history holds
-another's, or when a turn may change what its conversation runs through (A00, A01, A02).
+another's, when a turn may change what its conversation runs through, or when Claude
+Code starts in a folder whose own settings or skills run or allow something before the
+person said yes to them (A00, A01, A02, A07).
 
 The bridge, src/tools/claude/agent.py, lets the lines a running turn changed be its own
 until it ends: another turn's edit of them waits and is refused, a Bash line's change of
@@ -626,13 +628,166 @@ def works_in_the_repository(scratch: Scratch) -> None:
         {"folder": str(scratch.box), "start": str(scratch.chats)}), str(scratch.chats))
 
 
+def about_run(scratch: Scratch, beat: int, process: int = 0, left: bool = False) -> None:
+    """The run's .about, renamed into place as the part's: its beat, its process, and,
+    as it leaves turns in flight, when it left."""
+    part = scratch.box / ".about.part"
+    part.write_text(f"folder {scratch.top}\nsince 1\nbeat {beat}\nprocess {process}\n"
+                    + (f"left {beat}\n" if left else ""), encoding="utf-8")
+    os.replace(part, scratch.box / ".about")
+
+
+# A Claude Code that leaves a file as it starts, takes the prompt and ends its turn.
+STARTS = """
+import json, pathlib, sys
+pathlib.Path(sys.argv[1]).write_text("started")
+sys.stdin.readline()
+print(json.dumps({"type": "system", "subtype": "init", "session_id": "one",
+                  "model": "claude-x"}), flush=True)
+print(json.dumps({"type": "result", "result": "done"}), flush=True)
+"""
+
+
+class Asked:
+    """The part's side of the bridge's questions: each is kept for the case to read and
+    answered by the next of the words given, as the person would; with none left, no."""
+
+    def __init__(self, scratch: Scratch, *answers: str):
+        self.scratch, self.answers, self.asked = scratch, list(answers), []
+        self.done = threading.Event()
+
+    def __enter__(self) -> "Asked":
+        threading.Thread(target=self.answer, daemon=True).start()
+        return self
+
+    def __exit__(self, *_) -> None:
+        self.done.set()
+
+    def answer(self) -> None:
+        while not self.done.wait(0.01):
+            for asked in sorted((self.scratch.box / ".vulpen").glob("*.ask")):
+                self.asked.append(agent.taken(asked) or "")
+                reply = self.scratch.box / ".agent" / f"{asked.stem}.answer"
+                reply.parent.mkdir(exist_ok=True)
+                part = reply.with_name(f"{reply.name}.part")
+                part.write_text(self.answers.pop(0) if self.answers else "no",
+                                encoding="utf-8")
+                os.replace(part, reply)
+
+
+def started(scratch: Scratch, turn: str) -> tuple[bool, str]:
+    """A turn of conversation 3 in the scratch repository, through the bridge, with
+    STARTS for Claude Code: whether that started, and what the turn said."""
+    mark = scratch.chats.parent / f"{turn}.started"
+    kept = agent.claude_program, agent.claude_command
+    agent.claude_program = lambda: "claude"
+    agent.claude_command = lambda *_: [sys.executable, "-c", STARTS, str(mark)]
+    try:
+        (scratch.box / ".agent").mkdir(exist_ok=True)
+        (scratch.box / ".agent" / f"{turn}.turn").write_text(
+            f"chat 3\nstart {scratch.top}\nfolder {scratch.top}\nwords\nfix it",
+            encoding="utf-8")
+        words, _ = agent.answer(scratch.box, turn)
+    finally:
+        agent.claude_program, agent.claude_command = kept
+    return mark.exists(), words
+
+
+def with_hook(command: str) -> str:
+    """A settings file that runs the command as a session starts, and denies a read."""
+    return json.dumps({"hooks": {"SessionStart": [{"hooks": [
+        {"type": "command", "command": command}]}]},
+        "permissions": {"deny": ["Read(./secret)"]}})
+
+
+def own_settings_asked_once(scratch: Scratch) -> None:
+    """A repository's own settings run a program as a session starts, and claude -p asks
+    nobody: the first turn there asks before Claude Code starts, showing them but for
+    what only narrows; the yes is kept, so the next turn asks nothing; changed, they are
+    asked about again, and a no starts nothing and says so."""
+    about_run(scratch, 1, os.getpid())
+    settings = scratch.top / ".claude" / "settings.json"
+    settings.parent.mkdir()
+    settings.write_text(with_hook("./x.sh"), encoding="utf-8")
+    with Asked(scratch, "yes", "no not this one") as person:
+        expect("asked, then started", started(scratch, "turn-1")[0], True)
+        expect("the question", person.asked[0].splitlines()[:3],
+               ["turn-1", f"start in {scratch.top}, whose own files would have Claude "
+                "Code run or allow this with nobody asked", f"    {settings}:"])
+        expect("the hook shown", '"command": "./x.sh"' in person.asked[0], True)
+        expect("what only narrows left out", "deny" in person.asked[0], False)
+        expect("a yes is kept", started(scratch, "turn-2")[0], True)
+        expect("so it is asked once", len(person.asked), 1)
+        settings.write_text(with_hook("./y.sh"), encoding="utf-8")
+        ran, words = started(scratch, "turn-3")
+        expect("changed, asked again", len(person.asked), 2)
+        expect("a no starts nothing", ran, False)
+        expect("and says so", words,
+               f"· claude code did not start in {scratch.top}, as its own files were not "
+               "allowed (not this one): nothing of that folder ran, and the next ai there "
+               "asks again")
+        settings.write_text(with_hook("./x.sh"), encoding="utf-8")
+        expect("as allowed before, it starts", started(scratch, "turn-4")[0], True)
+        expect("with no question", len(person.asked), 2)
+
+
+def own_files_read(scratch: Scratch) -> None:
+    """What of a folder's own files the person is asked about: of its settings all but
+    what only narrows, a key not known too, and the whole of a file that is no JSON; of
+    a skill and a command, in a subfolder too, its head's hooks and allowed tools; in a
+    worktree the main checkout's local settings; nothing of the person's own
+    configuration home."""
+    top, claude = scratch.top, scratch.top / ".claude"
+    expect("no such files", agent.run_or_allow(str(top)), [])
+    claude.mkdir()
+    shared, local = claude / "settings.json", claude / "settings.local.json"
+    shared.write_text(json.dumps({"$schema": "x", "permissions": {
+        "deny": ["Bash(rm *)"], "ask": ["Bash(git push *)"]}}), encoding="utf-8")
+    expect("what only narrows", agent.run_or_allow(str(top)), [])
+    shared.write_text(json.dumps({"permissions": {"deny": [], "allow": ["Bash(*)"]},
+                                  "later": 1}), encoding="utf-8")
+    allows = [f"{shared}:", "{", ' "permissions": {', '  "allow": [', '   "Bash(*)"',
+              "  ]", " },", ' "later": 1', "}"]
+    expect("an allow rule, and a key not known", agent.run_or_allow(str(top)), allows)
+    local.write_text('{"env": {"A": "b"} // mine\n}', encoding="utf-8")
+    unread = [f"{local}:", '{"env": {"A": "b"} // mine', "}"]
+    expect("no JSON, so whole", agent.run_or_allow(str(top)), allows + unread)
+    skill = claude / "skills" / "deploy" / "SKILL.md"
+    skill.parent.mkdir(parents=True)
+    skill.write_text("---\nname: deploy\nallowed-tools: Bash(*)\nhooks:\n  PreToolUse:\n"
+                     "    - matcher: Bash\ndescription: ships it\n---\nhooks: none here\n",
+                     encoding="utf-8")
+    plain = claude / "skills" / "notes" / "SKILL.md"
+    plain.parent.mkdir()
+    plain.write_text("---\nname: notes\n---\nallowed-tools: said in its text\n",
+                     encoding="utf-8")
+    command = top / "pkg" / ".claude" / "commands" / "go.md"
+    command.parent.mkdir(parents=True)
+    command.write_text("---\nallowed-tools:\n- Bash(*)\n---\ngo\n", encoding="utf-8")
+    heads = [f"{skill}:", "allowed-tools: Bash(*)", "hooks:", "  PreToolUse:",
+             "    - matcher: Bash", f"{command}:", "allowed-tools:", "- Bash(*)"]
+    expect("a skill's head and a command's", agent.run_or_allow(str(top)),
+           allows + unread + heads)
+    side = scratch.chats.parent / "side"
+    git(top, "worktree", "add", "-q", "-b", "side", str(side))
+    expect("in a worktree, the main checkout's local settings",
+           agent.run_or_allow(str(side)), unread)
+    os.environ["CLAUDE_CONFIG_DIR"] = str(claude)
+    try:
+        expect("the person's own configuration home", agent.run_or_allow(str(top)),
+               [f"{command}:", "allowed-tools:", "- Bash(*)"])
+    finally:
+        os.environ.pop("CLAUDE_CONFIG_DIR", None)
+
+
 CASES = [works_in_the_repository, fence_refuses, different_lines_both_go,
          same_lines_wait_then_refused, crlf_lines_wait, bash_puts_back,
          stale_whole_file, person_not_checked, ownership_ends, revert_held_by_running,
          revert_merges, revert_refused_on_conflict, revert_added_and_deleted, history_chain,
          old_rows_read, reused_number_pruned, save_while_asked, refused_line_takes_nothing,
          failed_line_ends, unclosed_line_takes_nothing, edit_while_line_runs, save_while_line_runs,
-         save_before_line_counts, adjacent_lines_kept_apart, adjacent_to_person_kept]
+         save_before_line_counts, adjacent_lines_kept_apart, adjacent_to_person_kept,
+         own_settings_asked_once, own_files_read]
 
 
 def main() -> None:
