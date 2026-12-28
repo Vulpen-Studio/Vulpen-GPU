@@ -4,6 +4,8 @@ What a coding agent needs in this repository on top of what people read. The [RE
 
 ## Read first
 
+To build a project with Vulpen, read [Making things in Vulpen](src/tools/claude/skills/vulpen-live/composing.md) first: nodes, their files, wires and the library, on one page. To change Vulpen itself, read these:
+
 1. [README.md](README.md): the manifest language and the example projects.
 2. The [principles](docs/architecture/principles.md) and [requirements](docs/architecture/requirements.md): every design is checked against them, and on a conflict the lower ID wins. A change names the IDs it serves. A change to the cli or the ide meets that app's own page too ([cli](src/runtime/recipes/vulpen/cli/principles.md), [ide](src/runtime/recipes/vulpen/ide/principles.md)), which ranks below them.
 3. [`projects/triangles/`](projects/triangles): the same triangle in each project, one idea further each time. Read each `view.vlp` first.
