@@ -1427,6 +1427,8 @@ REBUILT = ("docking/Docking.cpp", "graph/Graph.cpp", "desks/Desks.cpp",
            "folders/Folders.cpp", "projects/Projects.cpp", "files/Files.cpp",
            "editor/Editor.cpp", "menus/Menus.cpp")
 UNDONE_MOST = 400      # undos or redos a view takes before the walk gives up on its end
+# What quit restart answers where a node holds work no file keeps: a refusal that is meant.
+HELD_BACK = "quit restart would lose what nodes hold"
 
 
 def rebuilt(copy: Copy, state: State, vulpen: Vulpen, part: str) -> None:
@@ -1452,24 +1454,27 @@ def rebuilt(copy: Copy, state: State, vulpen: Vulpen, part: str) -> None:
     vulpen.problems.clear()
 
 
-def unwound(vulpen: Vulpen, view: str, word: str) -> list[str]:
-    """undo or redo sent to a view until it takes no more: why the last was refused.
-    A node's own problem, as a port a line taken back or run again leaves unread, is
-    the view's, not the refusal."""
-    for _ in range(UNDONE_MOST):
+def unwound(vulpen: Vulpen, view: str, word: str,
+            most: int = UNDONE_MOST) -> tuple[int, list[str]]:
+    """undo or redo sent to a view until it takes no more, or most times: how many it
+    took, and why the last was refused. A node's own problem, as a port a line taken
+    back or run again leaves unread, is the view's, not the refusal."""
+    for took in range(most):
         said = vulpen.send(f"{view}: {word}", frames=WALK_FRAMES)
         if errors := [error for error in refusals(said) if not BOUND.search(error)]:
-            return errors
-    return [f"{view}: {word} still ran after {UNDONE_MOST}"]
+            return took, errors
+    return most, [f"{view}: {word} still ran after {most}"] if most == UNDONE_MOST else []
 
 
 def unwinds(copy: Copy, state: State, vulpen: Vulpen, began: dict | None) -> None:
     """Every line of each project undone gives the project as it began, where the walk
-    only edited the graph (began), and every one done again gives the walk's end."""
+    only edited the graph (began), and every one done again gives the walk's end: as
+    many as were undone, and no more, as a walk whose last change of a view was its own
+    undo ends with that line still to redo, which is no part of its end."""
     projects = tuple(view for view in hosted(vulpen) if view in SANDBOX)
     vulpen.idle()
     ended = signature(vulpen, projects)
-    last = {view: unwound(vulpen, view, "undo") for view in projects}
+    undid = {view: unwound(vulpen, view, "undo") for view in projects}
     vulpen.idle()
     undone = signature(vulpen, projects)
     if began is not None:
@@ -1479,9 +1484,9 @@ def unwinds(copy: Copy, state: State, vulpen: Vulpen, began: dict | None) -> Non
             if mine != first:
                 compare(copy, state.name, f"every undo of {view}", first, mine)
                 copy.find(state.name, f"the last undo of {view} said", f"{view}: undo",
-                          last[view])
+                          undid[view][1])
     for view in reversed(projects):
-        unwound(vulpen, view, "redo")
+        unwound(vulpen, view, "redo", undid[view][0])
     vulpen.idle()
     compare(copy, state.name, "every undo, then every redo", ended,
             signature(vulpen, projects))
@@ -1564,9 +1569,12 @@ def walk(copy: Copy, seed: int, steps: int) -> None:
         vulpen.send(f"log save {log}")
         said = vulpen.restart()
         # A node's own problem, as a port a line disconnected, came with the views; only
-        # a line the restart refused is its.
+        # a line the restart refused is its. Where the walk left work a node holds, as an
+        # editor's text no line saved, quit restart refuses to lose it, as it should
+        # (RA04): the run goes on, and the views are compared as they stand.
         if errors := [error for error in refusals(said)
-                      if "restart" in error and not BOUND.search(error)]:
+                      if "restart" in error and not BOUND.search(error)
+                      and HELD_BACK not in error]:
             copy.find(state.name, "quit restart refused a line it carried", "quit restart",
                       errors)
         vulpen.idle()
