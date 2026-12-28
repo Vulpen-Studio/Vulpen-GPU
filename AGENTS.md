@@ -26,7 +26,7 @@ Every action is a command (V06), and every command answers (RV10).
 - `log save <file>` writes the session as lines. `--source <file>` replays them to the same graph (V08), so a bug report can carry one.
 - To get numbers, run `./run.sh --wave --log info --frames 120`: it fills a buffer on the GPU, and its `probe` node prints it. Without `--frames` it runs until it is stopped. `probe stats` prints what each node costs per frame on the CPU and the GPU.
 - To get pictures, use the [`snapshot`](src/runtime/recipes/vulpen/library/parts/snapshot) part: it saves a PNG to the path in its `file` param, with no window open, and with `frames=N` it records N frames in a row for a video. To drive a run by lines from Python, use `Live` in [`harness.py`](src/tools/tests/harness.py), as [`update-readme-images.py`](src/tools/update-readme-images.py) does; do not write another.
-- From Claude Code, the plugin in [`src/tools/claude/`](src/tools/claude/README.md) gives the tools `run` and `log` on a Vulpen running from your folder. In the person's own tree that is their run, so ask before you drive it.
+- From Claude Code, the plugin in [`src/tools/claude/`](src/tools/claude/README.md) gives the tools `run` and `log` on a Vulpen running from your folder. Any other agent with an MCP client gets the same two: `python3 src/tools/claude/agent.py serve`, started in the tree, is that server over its standard streams. In the person's own tree that is their run, so ask before you drive it.
 
 ## Take care
 
