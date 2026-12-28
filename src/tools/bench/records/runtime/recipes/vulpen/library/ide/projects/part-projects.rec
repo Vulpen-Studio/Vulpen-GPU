@@ -5,7 +5,7 @@ command view export <folder>: saves the view, writes it into a folder with the s
 command view list projects: lists the projects, by their folders from the projects' folder, whose names view load takes
 command view load <project>: hosts the view of a project by name, or of a folder by path from the folder the prompt shows, or of the one folder in it holding a view, as a repository's, named for the repository; an app's name, as ide, hosts the app beside the projects again
 command view new [<project>]: hosts a new, empty view, a project's by name or a folder's by path from the folder the prompt shows, with none project1 on, the first free, and saves its view.vlp
-command view remove <project>: closes a project, if it is hosted, and deletes its folder with all it holds, as node remove does a node's; one that runs warns once, and the same line again removes it
+command view remove <project>: closes a project, if it is hosted, and deletes its folder with all it holds, as node remove does a node's, by its name or by its folder's path from the folder the prompt shows; one that runs warns once, and the same line again removes it
 command view rename <name>: saves the view, renames its folder where it is, and hosts it under the new name
 command view save as [<name>]: copies the view, its edits too, into a new project, with no name the view's numbered on, as wave2, and works on the copy; the view's own files stay as last saved
 
@@ -32,6 +32,8 @@ this view's export -> started ["cmake -DVIEW=<here>/projects/wave -DTO=<here>/ex
 
 ## Projects.cpp/Projects::folder_of
 a path elsewhere -> sent [": view add mine <here>/elsewhere/mine/view.vlp", "mine: view save", "view switch mine"]; answered ["made <here>/elsewhere/mine/view.vlp; lines go to mine now"]
+a path inside a group's folder, which is no project -> sent [": view add beside <here>/projects/triangles/beside/view.vlp", "beside: view save", "view switch beside"]; answered ["made <here>/projects/triangles/beside/view.vlp; lines go to beside now"]
+a path inside project wave's folder -> sent [": view add inside <here>/projects/wave/a/inside/view.vlp", "inside: view save", "view switch inside"]; answered ["made <here>/projects/wave/a/inside/view.vlp; lines go to inside ... <here>/projects" (258 characters, hash ad018244f115d53a)]
 a path named triangle elsewhere -> sent []; throws runtime_error: "<here>/projects/triangles/triangle holds a project named triangle already, and the build holds one view of each name"
 a path to a view.vlp -> sent [": view add new <here>/new/view.vlp", "new: view save", "view switch new"]; answered ["made <here>/new/view.vlp; lines go to new now"]
 a path whose folder is a.b, no project's name -> sent []; throws runtime_error: "a.b cannot be hosted: a view takes its folder's name, and a name holds letters, digits, _ and -"
@@ -76,9 +78,16 @@ a file beside them, and a view two folders down -> sent []; answered ["repo/inne
 the tree -> sent []; answered ["repo/inner", "triangles/triangle-params", "triangles/triangle", "two/a", "two/b", "wave"]
 
 ## Projects.cpp/Projects::remove
-a path -> sent []; throws runtime_error: "<here>/projects/wave is no project's name, which is letters, digits, _ and -, as view list shows it; view remove takes no path"
+a path -> sent ["remove force <here>/projects/wave/"]; answered ["removed"]
+a path to a folder holding no view -> sent []; throws runtime_error: "<here>/projects/empty holds no view.vlp, so it is no project, and view remove leaves it"
+a path to an app's folder -> sent []; throws runtime_error: "<here>/recipes/cli is an app's folder beside the library, which stays: view remove removes a project"
+a path to the app vulpen started with -> sent []; throws runtime_error: "<here>/recipes/ide is an app's folder beside the library, which stays: view remove removes a project"
 empty, holding no view -> sent []; throws runtime_error: "no project is named empty: <here>/projects/empty holds no view.vlp"
 gone -> sent []; throws runtime_error: "no project is named gone: <here>/projects/gone holds no view.vlp"
+the path of a project elsewhere, hosted as mine -> sent []; throws runtime_error: "mine is running, and view remove <here>/elsewhere/Generations/src ends it and moves its folder into the trash: the same line again removes it"
+the path of a project elsewhere, hosted as mine, again -> sent [": view close force mine", "remove force <here>/elsewhere/Generations/src/"]; answered ["removed"]
+the path of wave's folder, a view of that name hosted from elsewhere -> sent ["remove force <here>/projects/wave/"]; answered ["removed"]
+the path of wave's view.vlp -> sent ["remove force <here>/projects/wave/"]; answered ["removed"]
 triangle, a group's -> sent ["remove force <here>/projects/triangles/triangle/"]; answered ["removed"]
 wave, a view of that name hosted from elsewhere -> sent ["remove force <here>/projects/wave/"]; answered ["removed"]
 wave, hosted -> sent []; throws runtime_error: "wave is running, and view remove wave ends it and moves its folder into the trash: the same line again removes it"

@@ -113,10 +113,12 @@ class Projects final : public VP::Operator {
     _rename = node.command("view rename <name>",
                            "saves the view, renames its folder where it is, and hosts it "
                            "under the new name");
-    _remove = node.command("view remove <project>",
-                           "closes a project, if it is hosted, and deletes its folder "
-                           "with all it holds, as node remove does a node's; one that "
-                           "runs warns once, and the same line again removes it");
+    _remove =
+        node.command("view remove <project>",
+                     "closes a project, if it is hosted, and deletes its folder "
+                     "with all it holds, as node remove does a node's, by its name "
+                     "or by its folder's path from the folder the prompt shows; "
+                     "one that runs warns once, and the same line again removes it");
     _list = node.command("view list projects",
                          "lists the projects, by their folders from the projects' "
                          "folder, whose names view load takes");
@@ -475,10 +477,37 @@ class Projects final : public VP::Operator {
     if (fresh)
       call.commands().send(std::format("{}: view save", name));
     call.commands().send(std::format("view switch {}", name));
-    call.reply(std::format("{} {}; lines go to {} now",
-                           fresh ? "made" : "loaded",
-                           shown(folder / manifest),
-                           name));
+    // A new project in another's folder is that project's files too, which a path from
+    // the folder the prompt shows makes unasked: said, with the line that makes one
+    // apart.
+    const std::filesystem::path above =
+        fresh ? project_above(folder) : std::filesystem::path();
+    call.reply(std::format(
+        "{} {}; lines go to {} now{}",
+        fresh ? "made" : "loaded",
+        shown(folder / manifest),
+        name,
+        above.empty()
+            ? std::string()
+            : std::format("; its folder lies in project {}'s, {}, whose view save, quit "
+                          "force and view remove take its files too: a name alone, as "
+                          "view new {}, makes a project in {}",
+                          above.filename().string(),
+                          shown(above),
+                          name,
+                          shown(_folder))));
+  }
+
+  // The folder of the project a folder lies in, the nearest above it holding a view;
+  // none for none.
+  static std::filesystem::path project_above(const std::filesystem::path &folder) {
+    std::error_code none;
+    for (std::filesystem::path above = folder.parent_path();
+         !above.empty() && above != above.parent_path();
+         above = above.parent_path())
+      if (std::filesystem::exists(above / manifest, none))
+        return above;
+    return {};
   }
 
   // The copy takes the view's folder whole, its look too, then the manifest as the edits
@@ -547,7 +576,9 @@ class Projects final : public VP::Operator {
         "saved {} and renamed it {}; lines go to {} now", hosted, shown(to), name));
   }
 
-  // By a project's name alone, so no path reaches an app's folder or one elsewhere.
+  // By a project's name, or by its folder's path, as view new and view load take one,
+  // so a project made in another's folder goes by the path that made it; a path to an
+  // app's folder, or to one holding no view, is refused, so it reaches no other folder.
   // Closed first, as a folder holding a view that runs is never deleted, then deleted by
   // the files part's line, which refuses a folder holding another view that runs, naming
   // it; its path in quotes where it holds a blank, as the lines hosting a view write
@@ -555,22 +586,43 @@ class Projects final : public VP::Operator {
   // warns first, as view close does: the same line again, with nothing changed since,
   // goes on, and so does a script's or a replay's at once, as it cannot ask again.
   void remove(VP::Call &call) {
-    const std::string_view name = call.arguments().front();
-    if (!VP::is_name(name))
+    const std::string_view word = call.arguments().front();
+    const bool by_path = std::filesystem::path(word).is_absolute();
+    if (!by_path && !VP::is_name(word))
       throw std::runtime_error(std::format(
           "{} is no project's name, which is letters, digits, _ and -, as view list "
-          "shows it; view remove takes no path",
-          name));
-    const std::filesystem::path folder = found(call, name);
-    if (folder.empty())
+          "shows it; a path to its folder holds a /",
+          word));
+    const std::filesystem::path folder =
+        by_path ? folder_of(call, word) : found(call, word);
+    if (!by_path && folder.empty())
       throw std::runtime_error(std::format("no project is named {}: {} holds no {}",
-                                           name,
-                                           (_folder / name).string(),
+                                           word,
+                                           (_folder / word).string(),
                                            manifest));
+    if (by_path && VP::inside(folder, _apps))
+      throw std::runtime_error(std::format(
+          "{} is an app's folder beside the library, which stays: view remove removes "
+          "a project",
+          shown(folder)));
+    if (by_path && !holds_view(call, folder))
+      throw std::runtime_error(
+          std::format("{} holds no {}, so it is no project, and view remove leaves it",
+                      shown(folder),
+                      manifest));
+    // The name its view runs by, which a path does not say: the one hosted from its
+    // file, or with none its folder's.
+    const std::string runs =
+        by_path ? hosted_as(call, folder / manifest, folder.filename().string())
+                : std::string();
+    const std::string name = !by_path       ? std::string(word)
+                             : runs.empty() ? folder.filename().string()
+                                            : runs;
     refuse_holding(call, name, folder);
     if (const VP::View *const hosted = call.view(name);
-        hosted &&
-        hosted->file.lexically_normal() == (folder / manifest).lexically_normal()) {
+        by_path ? !runs.empty()
+                : hosted && hosted->file.lexically_normal() ==
+                                (folder / manifest).lexically_normal()) {
       const std::size_t done = call.commands().done();
       if (call.commands().asks_again() && (_warned != name || _warned_at != done)) {
         _warned = name;
@@ -579,7 +631,7 @@ class Projects final : public VP::Operator {
             "{} is running, and view remove {} ends it and moves its folder into the "
             "trash: the same line again removes it",
             name,
-            name));
+            by_path ? shown(folder) : name));
       }
       _warned.clear();
       call.commands().send(std::format(": view close force {}", name));

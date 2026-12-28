@@ -246,7 +246,8 @@ void cases(Bench &bench) {
 
   // A new view: with no name the first free project1 on; a name or a path a folder takes;
   // refused where a view is there already, the name is a project's in a group, or the
-  // folder's name is no name, which no view can take.
+  // folder's name is no name, which no view can take; one made in a project's folder
+  // says whose it lies in, and the line that makes one apart.
   bench.check("Projects.cpp/Projects::free_project", [](Rows &rows) {
     Framed frame(rows);
     rows.row("none -> " + frame.ran(made, {}, rows));
@@ -274,6 +275,10 @@ void cases(Bench &bench) {
     made_of("a path to a view.vlp", {(frame.place / "new" / "view.vlp").string()});
     made_of("a path named triangle elsewhere",
             {(frame.place / "elsewhere" / "triangle").string()});
+    made_of("a path inside project wave's folder",
+            {(frame.place / "projects" / "wave" / "a" / "inside").string()});
+    made_of("a path inside a group's folder, which is no project",
+            {(frame.place / "projects" / "triangles" / "beside").string()});
     frame.host("fresh", frame.place / "elsewhere" / "fresh");
     made_of("fresh, a view hosted under that name", {"fresh"});
   });
@@ -359,9 +364,10 @@ void cases(Bench &bench) {
   });
 
   // By a project's name alone: closed first where it is hosted, then deleted by the files
-  // part's line, whose answer it gives; refused for a path or a name no project has, and
-  // once for one that runs, till the same line comes again with nothing changed since; a
-  // script's line, which cannot come again, is not refused.
+  // part's line, whose answer it gives, by its name or by the path of its folder or its
+  // view.vlp; refused for a name no project has, a path to a folder holding no view or
+  // to an app's, and once for one that runs, till the same line comes again with nothing
+  // changed since; a script's line, which cannot come again, is not refused.
   bench.check("Projects.cpp/Projects::remove", [](Rows &rows) {
     Framed frame(rows);
     frame.commands.steps = 0;
@@ -373,6 +379,13 @@ void cases(Bench &bench) {
     removing("wave, not hosted", "wave");
     removing("triangle, a group's", "triangle");
     removing("a path", (frame.place / "projects" / "wave").string());
+    removing("the path of wave's view.vlp",
+             (frame.place / "projects" / "wave" / "view.vlp").string());
+    removing("a path to a folder holding no view",
+             (frame.place / "projects" / "empty").string());
+    removing("a path to an app's folder", (frame.place / "recipes" / "cli").string());
+    removing("a path to the app vulpen started with",
+             (frame.place / "recipes" / "ide").string());
     removing("gone", "gone");
     removing("empty, holding no view", "empty");
     frame.host("wave", frame.place / "projects" / "wave");
@@ -384,6 +397,14 @@ void cases(Bench &bench) {
     removing("wave, hosted, by a script's line", "wave");
     frame.hosted["wave"].file = frame.place / "elsewhere" / "view.vlp";
     removing("wave, a view of that name hosted from elsewhere", "wave");
+    removing("the path of wave's folder, a view of that name hosted from elsewhere",
+             (frame.place / "projects" / "wave").string());
+    const std::filesystem::path apart = frame.place / "elsewhere" / "Generations" / "src";
+    Files::save(apart / "view.vlp", "[manifest]\nversion = 1\n");
+    frame.host("mine", apart);
+    frame.commands.again = true;
+    removing("the path of a project elsewhere, hosted as mine", apart.string());
+    removing("the path of a project elsewhere, hosted as mine, again", apart.string());
   });
 
   // The view saved, then written into a folder of its own and built there by the build's
