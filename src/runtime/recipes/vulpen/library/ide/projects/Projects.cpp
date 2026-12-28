@@ -10,9 +10,11 @@
 #include <format>
 #include <functional>
 #include <iostream>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -565,6 +567,7 @@ class Projects final : public VP::Operator {
                                            name,
                                            (_folder / name).string(),
                                            manifest));
+    refuse_holding(call, name, folder);
     if (const VP::View *const hosted = call.view(name);
         hosted &&
         hosted->file.lexically_normal() == (folder / manifest).lexically_normal()) {
@@ -583,6 +586,39 @@ class Projects final : public VP::Operator {
     }
     call.reply(call.commands().send(
         std::format("remove force {}", VP::quoted(folder.string() + '/'))));
+  }
+
+  // Refuses a project whose folder holds the folder of another view that runs, as the
+  // files part's remove would once the project's own view had closed: then the project
+  // was off view list and its folder still there, a line that did half of what it says.
+  // A view the project's own hosts closes with it, so it holds nothing up.
+  void refuse_holding(VP::Call &call,
+                      std::string_view name,
+                      const std::filesystem::path &folder) const {
+    const std::filesystem::path whole =
+        std::filesystem::absolute(folder).lexically_normal();
+    std::vector<std::pair<std::string, bool>> names{{std::string(), false}};
+    for (std::size_t at = 0; at < names.size(); ++at) {
+      const VP::View *const view = call.view(names[at].first);
+      if (!view)
+        continue;
+      const bool closes = names[at].second || names[at].first == name;
+      for (const VP::Child &child : view->children)
+        names.emplace_back(child.name, closes);
+      const std::filesystem::path held =
+          std::filesystem::absolute(view->file.parent_path()).lexically_normal();
+      if (const std::optional<std::filesystem::path> inside = VP::below(held, whole);
+          closes || names[at].first.empty() || !inside || *inside == ".")
+        continue;
+      throw std::runtime_error(std::format(
+          "{}/ holds {}/, view {}'s folder, which stays while the view runs: view close "
+          "{} lets it go; {} is left as it was",
+          shown(folder),
+          shown(held),
+          names[at].first,
+          names[at].first,
+          name));
+    }
   }
 
   // The project the last view remove warned of, and what undo held then.
