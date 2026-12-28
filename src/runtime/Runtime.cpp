@@ -102,15 +102,19 @@ constexpr auto idles_after = std::chrono::seconds(10);
 constexpr auto idle_period = std::chrono::milliseconds(200);
 constexpr float press_reach = 6.0f; // pixels, either way
 
-// Width x height, as 1280x720; a refusal names the whole of it.
+// Width x height, as 1280x720; a refusal names the whole of it. Neither is 0, which would
+// read as no size given and say nothing.
 VkExtent2D size_of(std::string_view flag, std::string_view text) {
   const std::size_t by = text.find('x');
   const std::optional<std::uint32_t> width = number_in<std::uint32_t>(text.substr(0, by));
   const std::optional<std::uint32_t> height =
       by == std::string_view::npos ? std::nullopt
                                    : number_in<std::uint32_t>(text.substr(by + 1));
-  if (!width || !height)
-    fail("{} {} is no size: a width and a height, as 1280x720\n{}", flag, text, usage);
+  if (!width || !height || *width == 0 || *height == 0)
+    fail("{} {} is no size: a width and a height, each at least 1, as 1280x720\n{}",
+         flag,
+         text,
+         usage);
   return {*width, *height};
 }
 
@@ -604,6 +608,8 @@ Runtime::~Runtime() {
 
 // A flag given twice is refused, as its first value would be read and dropped (A02); and
 // a flag's name is known before its value is taken, so a misspelt one is named as such.
+// A flag is no value, so one left without its value is named, not the flag after it as
+// a value that does not fit, as the --log-file run.sh ends its line with.
 Runtime::Options Runtime::parse(std::span<char *const> arguments) {
   Options options{.fps = default_fps};
   std::vector<std::string_view> given;
@@ -622,6 +628,8 @@ Runtime::Options Runtime::parse(std::span<char *const> arguments) {
     const auto value = [&] {
       if (index + 1 == arguments.size())
         fail("{} needs a value\n{}", argument, usage);
+      if (const std::string_view next = arguments[index + 1]; next.starts_with("--"))
+        fail("{} needs a value, and {} is the next flag\n{}", argument, next, usage);
       return std::string_view(arguments[++index]);
     };
     if (argument == "--frames") {
