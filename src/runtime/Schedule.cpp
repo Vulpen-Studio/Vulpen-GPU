@@ -109,6 +109,10 @@ levels_of(const Bound::Filled &filled, VkExtent2D extent, std::uint32_t asked) {
   return levels;
 }
 
+bool same(VkExtent2D one, VkExtent2D other) {
+  return one.width == other.width && one.height == other.height;
+}
+
 } // namespace
 
 // An image a draw renders into, by its writer's node.port, or the window of a view this
@@ -127,7 +131,8 @@ struct Schedule::Rendered {
   const Bound *writer = nullptr; // null for a view's window
   // A draw's, as the param named for its color gives it; none for the frame's.
   VkExtent2D size{};
-  std::optional<Drawn> drawn; // none while there is no size
+  VkExtent2D refused{};       // the size the GPU gave no image of last
+  std::optional<Drawn> drawn; // none while there is no size, or none it gave
   Offscreen offscreen;
 };
 
@@ -140,7 +145,8 @@ struct Schedule::Stored {
   std::string name;
   const Bound *writer = nullptr;
   const PixelFormat *format = nullptr;
-  VkExtent2D size{}; // the param's, or none for the frame's
+  VkExtent2D size{};    // the param's, or none for the frame's
+  VkExtent2D refused{}; // the size the GPU gave no image of last
   std::optional<Sampled> image;
 };
 
@@ -793,41 +799,61 @@ void Schedule::make_targets() {
                    .depth = Depth::dropped}));
 }
 
+// An image the GPU gives no room for is its writer's error, or the view's it is the
+// window of, said once for the size. Its passes go on with none, as while there is no
+// size, so the run does too, and another size is tried as it comes (RVK02).
+void Schedule::refuse(const Bound *writer,
+                      std::string_view image,
+                      VkExtent2D size,
+                      std::string_view why) const {
+  const std::string text =
+      std::format("{} of {} by {} pixels: {}", image, size.width, size.height, why);
+  if (writer)
+    log(Level::error, Tag::mem, *writer, text);
+  else
+    _wiring.log.write(Level::error, Tag::mem, text);
+}
+
 // To the frame's size, or a draw's to the size its param gives it, before any pass runs:
 // an image of another size goes, and its readers sample nothing until the new one is
 // drawn. With no size there is none, so its draws record nothing: no room, no work.
 void Schedule::size_targets(VkExtent2D size) {
   for (const std::unique_ptr<Rendered> &rendered : _rendered) {
     const VkExtent2D wanted = rendered->size.width != 0 ? rendered->size : size;
-    const VkExtent2D now = rendered->offscreen.extent;
-    if (now.width == wanted.width && now.height == wanted.height)
+    const bool some = wanted.width != 0 && wanted.height != 0;
+    if (same(rendered->offscreen.extent, wanted) ||
+        (some && same(rendered->refused, wanted)))
       continue;
     rendered->offscreen = {};
     rendered->drawn.reset();
     const PixelFormat &format = *rendered->format;
-    if (wanted.width != 0 && wanted.height != 0) {
-      const Drawn &drawn = rendered->drawn.emplace(
-          _wiring.pipelines,
-          _wiring.resources.image(wanted, format.format, Fill::draw),
-          rendered->depth,
-          rendered->samples);
-      rendered->offscreen = {.render_pass = rendered->render_pass,
-                             .framebuffer = drawn.framebuffer(),
-                             .extent = wanted,
-                             .depth = rendered->depth != Depth::none};
-      const std::string pixels =
-          std::format("{} by {} pixels of {}", wanted.width, wanted.height, format.name);
-      if (rendered->writer)
-        log(Level::info,
-            Tag::mem,
-            *rendered->writer,
-            std::format("{}: {}, which it draws", rendered->name, pixels));
-      else
-        _wiring.log.write(
-            Level::info,
-            Tag::mem,
-            std::format("{} draws its window into {}", rendered->name, pixels));
-    }
+    if (some)
+      try {
+        const Drawn &drawn = rendered->drawn.emplace(
+            _wiring.pipelines,
+            _wiring.resources.image(wanted, format.format, Fill::draw),
+            rendered->depth,
+            rendered->samples);
+        rendered->offscreen = {.render_pass = rendered->render_pass,
+                               .framebuffer = drawn.framebuffer(),
+                               .extent = wanted,
+                               .depth = rendered->depth != Depth::none};
+        const std::string pixels = std::format(
+            "{} by {} pixels of {}", wanted.width, wanted.height, format.name);
+        if (rendered->writer)
+          log(Level::info,
+              Tag::mem,
+              *rendered->writer,
+              std::format("{}: {}, which it draws", rendered->name, pixels));
+        else
+          _wiring.log.write(
+              Level::info,
+              Tag::mem,
+              std::format("{} draws its window into {}", rendered->name, pixels));
+      } catch (const std::runtime_error &failure) {
+        rendered->refused = wanted;
+        refuse(rendered->writer, rendered->name, wanted, failure.what());
+      }
     const auto instead = _instead.find(rendered->name);
     point_readers(rendered->name,
                   instead != _instead.end() ? instead->second
@@ -851,25 +877,32 @@ void Schedule::size_stored(Stored &stored, VkExtent2D frame) {
       stored.image->image().extent().height == size.height &&
       stored.image->image().format() == stored.format->format)
     return;
+  const bool some = size.width != 0 && size.height != 0;
+  if (some && same(stored.refused, size))
+    return;
   if (stored.image) {
     const VkImage old = stored.image->image().handle();
     std::erase_if(_copies, [&](const Copy &copy) { return copy.to == old; });
     stored.image.reset();
   }
   const PixelFormat &format = *stored.format;
-  if (size.width != 0 && size.height != 0) {
-    const Sampled &made = stored.image.emplace(
-        _wiring.pipelines, _wiring.resources.image(size, format.format, Fill::store));
-    _copies.push_back({.to = made.image().handle(), .extent = size});
-    log(Level::info,
-        Tag::mem,
-        *stored.writer,
-        std::format("{}: {} by {} pixels of {}, which it stores into",
-                    stored.name,
-                    size.width,
-                    size.height,
-                    format.name));
-  }
+  if (some)
+    try {
+      const Sampled &made = stored.image.emplace(
+          _wiring.pipelines, _wiring.resources.image(size, format.format, Fill::store));
+      _copies.push_back({.to = made.image().handle(), .extent = size});
+      log(Level::info,
+          Tag::mem,
+          *stored.writer,
+          std::format("{}: {} by {} pixels of {}, which it stores into",
+                      stored.name,
+                      size.width,
+                      size.height,
+                      format.name));
+    } catch (const std::runtime_error &failure) {
+      stored.refused = size;
+      refuse(stored.writer, stored.name, size, failure.what());
+    }
   point_readers(stored.name, stored.image ? stored.image->slot() : 0);
 }
 

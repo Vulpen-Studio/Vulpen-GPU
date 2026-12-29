@@ -452,6 +452,13 @@ a depth image -> image #2 64x32 D32_SFLOAT depth, view #1
 depth format -> D32_SFLOAT
 the device goes -> done
 
+## Resources.cpp/Resources::max_image_extent
+(copy) -> 16384x16384
+(depth) -> 16384x16384
+(draw) -> 16384x16384
+(store) -> 16384x16384
+the device goes -> done
+
 ## Resources.cpp/Resources::runs
 (enum 1) -> true
 (enum 16) -> true
@@ -677,105 +684,6 @@ the device goes -> done
 ~(enum 5, 18446744073709551605) -> throws runtime_error: "vmaCreateBuffer failed: VkResult 5"
 ~(enum 5, 4) -> throws runtime_error: "vmaCreateBuffer failed: VkResult 5"
 ~(enum 5, 9) -> throws runtime_error: "vmaCreateBuffer failed: VkResult 5"
-
-## Resources.cpp/fits
-(0x0, copy) -> done
-(0x0, depth) -> done
-(0x0, draw) -> done
-(0x0, store) -> done
-(0x64, copy) -> done
-(0x64, depth) -> done
-(0x64, draw) -> done
-(0x64, store) -> done
-(16384x1, copy) -> done
-(16384x1, depth) -> done
-(16384x1, draw) -> done
-(16384x1, store) -> done
-(16385x1, copy) -> throws runtime_error: "an image of 16385 by 1 pixels is past the 16384 by 16384 this GPU makes"
-(16385x1, depth) -> throws runtime_error: "an image of 16385 by 1 pixels is past the 16384 by 16384 this GPU makes"
-(16385x1, draw) -> throws runtime_error: "an image of 16385 by 1 pixels is past the 16384 by 16384 this GPU makes"
-(16385x1, store) -> throws runtime_error: "an image of 16385 by 1 pixels is past the 16384 by 16384 this GPU makes"
-(1x1, copy) -> done
-(1x1, depth) -> done
-(1x1, draw) -> done
-(1x1, store) -> done
-(1x16384, copy) -> done
-(1x16384, depth) -> done
-(1x16384, draw) -> done
-(1x16384, store) -> done
-(1x16385, copy) -> throws runtime_error: "an image of 1 by 16385 pixels is past the 16384 by 16384 this GPU makes"
-(1x16385, depth) -> throws runtime_error: "an image of 1 by 16385 pixels is past the 16384 by 16384 this GPU makes"
-(1x16385, draw) -> throws runtime_error: "an image of 1 by 16385 pixels is past the 16384 by 16384 this GPU makes"
-(1x16385, store) -> throws runtime_error: "an image of 1 by 16385 pixels is past the 16384 by 16384 this GPU makes"
-(4096x1, copy) -> done
-(4096x1, depth) -> done
-(4096x1, draw) -> done
-(4096x1, store) -> done
-(4294967295x1, copy) -> throws runtime_error: "an image of 4294967295 by 1 pixels is past the 16384 by 16384 this GPU makes"
-(4294967295x1, depth) -> throws runtime_error: "an image of 4294967295 by 1 pixels is past the 16384 by 16384 this GPU makes"
-(4294967295x1, draw) -> throws runtime_error: "an image of 4294967295 by 1 pixels is past the 16384 by 16384 this GPU makes"
-(4294967295x1, store) -> throws runtime_error: "an image of 4294967295 by 1 pixels is past the 16384 by 16384 this GPU makes"
-(4294967295x4294967295, copy) -> throws runtime_error: "an image of 4294967295 by 4294967295 pixels is past the 16384 by 16384 this GPU makes"
-(4294967295x4294967295, depth) -> throws runtime_error: "an image of 4294967295 by 4294967295 pixels is past the 16384 by 16384 this GPU makes"
-(4294967295x4294967295, draw) -> throws runtime_error: "an image of 4294967295 by 4294967295 pixels is past the 16384 by 16384 this GPU makes"
-(4294967295x4294967295, store) -> throws runtime_error: "an image of 4294967295 by 4294967295 pixels is past the 16384 by 16384 this GPU makes"
-(64x0, copy) -> done
-(64x0, depth) -> done
-(64x0, draw) -> done
-(64x0, store) -> done
-(64x64, copy) -> done
-(64x64, depth) -> done
-(64x64, draw) -> done
-(64x64, store) -> done
-the device goes -> done
-~(101x239, copy) -> done
-~(108x114, store) -> done
-~(10x63, store) -> done
-~(116x145, copy) -> done
-~(125x7, draw) -> done
-~(126x70, draw) -> done
-~(127x253, store) -> done
-~(131x221, draw) -> done
-~(132x26, depth) -> done
-~(135x62, draw) -> done
-~(158x90, depth) -> done
-~(160x165, depth) -> done
-~(168x72, depth) -> done
-~(170x106, depth) -> done
-~(177x199, draw) -> done
-~(177x9, depth) -> done
-~(183x197, store) -> done
-~(1x104, copy) -> done
-~(1x244, depth) -> done
-~(205x111, draw) -> done
-~(20x167, draw) -> done
-~(221x151, copy) -> done
-~(225x29, copy) -> done
-~(227x141, depth) -> done
-~(228x51, draw) -> done
-~(247x154, depth) -> done
-~(249x37, copy) -> done
-~(253x132, draw) -> done
-~(254x35, copy) -> done
-~(256x157, draw) -> done
-~(28x24, draw) -> done
-~(32x71, store) -> done
-~(33x139, copy) -> done
-~(38x98, store) -> done
-~(3x132, depth) -> done
-~(44x148, draw) -> done
-~(53x153, draw) -> done
-~(55x88, draw) -> done
-~(60x243, copy) -> done
-~(66x145, depth) -> done
-~(68x88, copy) -> done
-~(70x242, depth) -> done
-~(76x112, draw) -> done
-~(76x201, depth) -> done
-~(80x245, store) -> done
-~(82x25, draw) -> done
-~(86x29, depth) -> done
-~(8x67, store) -> done
 
 ## Resources.cpp/gigabytes
 (0) -> "0.00 GB"

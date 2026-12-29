@@ -189,12 +189,12 @@ void cases(Bench &bench) {
   });
   bench.sweep("Resources.cpp/placement", placement);
 
-  bench.check("Resources.cpp/fits", [](Rows &rows) {
+  bench.check("Resources.cpp/Resources::max_image_extent", [](Rows &rows) {
     on_gpu(rows, [&](Gpu &gpu) {
-      sweep_in(
-          rows, "Resources.cpp/fits", gpu, [](Gpu &on, VkExtent2D extent, Fill fill) {
-            fits(on.mechanics.physical_device(), extent, fill);
-          });
+      sweep_in(rows,
+               "Resources.cpp/Resources::max_image_extent",
+               gpu,
+               [](Gpu &on, Fill fill) { return on.resources.max_image_extent(fill); });
     });
   });
 

@@ -666,11 +666,8 @@ void Schedule::check_fields(Bound &bound) const {
   for (const Param &param : bound.node->params) {
     const Field *const field = bound.field(param.key);
     if (field && field->image()) {
-      if (!stored_size(param.value))
-        bound.errors.push_back(std::format("param {} = {}: an Image's size is its width "
-                                           "and height in pixels, as 256,256",
-                                           param.key,
-                                           param.value));
+      if (std::string wrong = missized(param, Fill::store); !wrong.empty())
+        bound.errors.push_back(std::move(wrong));
     } else if (field && !field->buffer()) {
       if (bound.set_by_operator.contains(param.key))
         bound.errors.push_back(
@@ -896,6 +893,27 @@ bool Schedule::loose(const Bound &bound, std::string_view port) const {
   return !connection_of(bound.node->name, port);
 }
 
+// What is wrong with a param that sizes an image a dispatch stores into or a draw renders
+// into: text that names no size, or a side past what the GPU makes, which its first frame
+// would meet (A02, RVK02). Empty where it fits.
+std::string Schedule::missized(const Param &param, Fill fill) const {
+  const std::optional<VkExtent2D> size = stored_size(param.value);
+  if (!size)
+    return std::format("param {} = {}: {} size is its width and height in pixels, as "
+                       "256,256",
+                       param.key,
+                       param.value,
+                       fill == Fill::draw ? "a draw's image's" : "an Image's");
+  const VkExtent2D most = _wiring.resources.max_image_extent(fill);
+  if (size->width <= most.width && size->height <= most.height)
+    return {};
+  return std::format("param {} = {}: past the {} by {} pixels this GPU makes an image of",
+                     param.key,
+                     param.value,
+                     most.width,
+                     most.height);
+}
+
 // Every image a node's C++ fills is sampled, by its own shaders or through a connection;
 // else its C++ would fill it for nothing. A Texture nothing reaches is no error, as
 // check_samples has it.
@@ -912,11 +930,9 @@ void Schedule::check_images() {
                                          "Texture draws it into an image",
                                          sized->key,
                                          bound.output));
-    else if (sized && !stored_size(sized->value))
-      bound.errors.push_back(std::format("param {} = {}: a draw's image's size is its "
-                                         "width and height in pixels, as 256,256",
-                                         sized->key,
-                                         sized->value));
+    else if (std::string wrong = sized ? missized(*sized, Fill::draw) : std::string();
+             !wrong.empty())
+      bound.errors.push_back(std::move(wrong));
     for (const Field &field : bound.fields) {
       if (!field.texture())
         continue;
