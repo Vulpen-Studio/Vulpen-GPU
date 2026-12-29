@@ -5,6 +5,7 @@
 #include "baseclasses/Shader.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstring>
 #include <format>
 #include <stdexcept>
@@ -20,9 +21,23 @@ namespace {
 constexpr std::uint32_t blocks_per_pool = 1024;
 // What the engine writes into the frame block, in its order, by the names and types
 // baseclasses/GpuLayout.glsl gives them.
-enum FrameMember : std::size_t { resolution, cursor, time, frame_index };
-constexpr std::array<std::pair<std::string_view, std::string_view>, 4> frame_members{
-    {{"resolution", "uvec2"}, {"cursor", "vec2"}, {"time", "float"}, {"index", "uint"}}};
+enum FrameMember : std::size_t {
+  resolution,
+  cursor,
+  time,
+  frame_index,
+  seconds,
+  fraction
+};
+constexpr std::array<std::pair<std::string_view, std::string_view>, 6> frame_members{
+    {{"resolution", "uvec2"},
+     {"cursor", "vec2"},
+     {"time", "float"},
+     {"index", "uint"},
+     {"seconds", "uint"},
+     {"fraction", "float"}}};
+// The seconds a uint counts before it starts anew: 2^32, which is 136 years.
+constexpr double seconds_wrap = 4294967296.0;
 // A frame block's address keeps the alignment a buffer_reference takes by default, so
 // one buffer holds a block a slot.
 constexpr std::uint32_t frame_alignment = 16;
@@ -258,8 +273,17 @@ void Pipelines::write_frame(std::uint64_t index,
                             std::span<const VkExtent2D> sizes) const {
   if (!_frame)
     return;
-  const auto seconds = static_cast<float>(time);
+  const auto narrowed = static_cast<float>(time);
   const auto frame = static_cast<std::uint32_t>(index);
+  // The time once more, in two parts that stay exact however long the run, as a float
+  // of all of it steps coarser by the hour: its whole seconds, which start anew after
+  // 2^32 as the index does, and the rest of a second. A time below zero or without end,
+  // which no run counts, reads as the start: fmax answers its zero where the other is no
+  // number.
+  const double since = std::fmax(0.0, std::fmod(time, seconds_wrap));
+  const double whole = std::floor(since);
+  const auto second = static_cast<std::uint32_t>(whole);
+  const auto rest = static_cast<float>(since - whole);
   const std::vector<Field> &fields = _frame->fields;
   const std::size_t slots = std::min<std::size_t>(1 + sizes.size(), _frame->slots);
   for (std::size_t slot = 0; slot < slots; ++slot) {
@@ -268,8 +292,10 @@ void Pipelines::write_frame(std::uint64_t index,
     std::byte *const bytes = _frame->buffer.bytes().data() + slot * _frame->stride;
     std::memcpy(bytes + fields[FrameMember::resolution].offset, size.data(), sizeof size);
     std::memcpy(bytes + fields[FrameMember::cursor].offset, cursor.data(), sizeof cursor);
-    std::memcpy(bytes + fields[FrameMember::time].offset, &seconds, sizeof seconds);
+    std::memcpy(bytes + fields[FrameMember::time].offset, &narrowed, sizeof narrowed);
     std::memcpy(bytes + fields[FrameMember::frame_index].offset, &frame, sizeof frame);
+    std::memcpy(bytes + fields[FrameMember::seconds].offset, &second, sizeof second);
+    std::memcpy(bytes + fields[FrameMember::fraction].offset, &rest, sizeof rest);
   }
   _frame->buffer.flush();
 }
@@ -290,8 +316,9 @@ void Pipelines::take_frame(const Shader &shader) const {
             return field.name == member.first && field.type == member.second;
           }))
     throw std::runtime_error("its frame block is not the one the engine writes: uvec2 "
-                             "resolution, vec2 cursor, float time and uint index, as "
-                             "baseclasses/GpuLayout.glsl declares them (RV02)");
+                             "resolution, vec2 cursor, float time, uint index, uint "
+                             "seconds and float fraction, as baseclasses/GpuLayout.glsl "
+                             "declares them (RV02)");
   const std::uint32_t stride =
       (shader.frame_size() + frame_alignment - 1) / frame_alignment * frame_alignment;
   Buffer buffer =

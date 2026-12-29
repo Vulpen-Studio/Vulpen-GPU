@@ -53,6 +53,10 @@ layout(buffer_reference, std430) readonly buffer FrameBlock {
   float time;       // seconds, from the frame index at the run's rate, so a replay
                     // matches (C01); a float steps coarser than a frame after about 3 days
   uint index;       // the frame, as the node's C++ counts it; wraps after 2^32
+  uint seconds;     // the time's whole seconds, which wrap after 2^32, and
+  float fraction;   // the rest of a second, 0 to 1: exact however long the run. What
+                    // moves evenly for days wraps them by its own period, as
+                    // float(frame.seconds % 60u) + frame.fraction
 };
 
 layout(push_constant) uniform Push {

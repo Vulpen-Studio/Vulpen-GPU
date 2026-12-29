@@ -1,6 +1,6 @@
 #include "baseclasses/GpuLayout.glsl"
 
-layout(local_size_x = 6) in;
+layout(local_size_x = 7) in;
 
 VP_WRITES(Seen, float);
 
@@ -15,7 +15,7 @@ layout(set = 1, binding = 0) uniform Pass {
 
 void main() {
   const uint i = gl_GlobalInvocationID.x;
-  const float seen[12] = float[12](float(frame.resolution.x),
+  const float seen[14] = float[14](float(frame.resolution.x),
                                    float(frame.resolution.y),
                                    frame.cursor.x,
                                    frame.cursor.y,
@@ -26,6 +26,8 @@ void main() {
                                    pass.tint.z,
                                    pass.after,
                                    pass.at.x,
-                                   pass.at.y);
+                                   pass.at.y,
+                                   float(frame.seconds),
+                                   frame.fraction);
   pass.seen.at[i] = seen[i];
 }

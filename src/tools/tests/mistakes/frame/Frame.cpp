@@ -1,5 +1,6 @@
 #include "runtime/Operator.h"
 
+#include <cmath>
 #include <cstdint>
 #include <format>
 #include <span>
@@ -25,7 +26,8 @@ class Frame final : public VP::Operator {
     if (seen.empty())
       return;
     const std::uint64_t index = frame.index() - 1;
-    const auto time = static_cast<float>(static_cast<double>(index) / unpaced_rate);
+    const double seconds = static_cast<double>(index) / unpaced_rate;
+    const auto time = static_cast<float>(seconds);
     const glm::vec2 cursor = frame.input().pointer();
     if (seen[0] != 0 || seen[1] != 0 || seen[2] != cursor.x || seen[3] != cursor.y ||
         seen[4] != time || seen[5] != static_cast<float>(index))
@@ -57,6 +59,16 @@ class Frame final : public VP::Operator {
                                            _after,
                                            _at.x,
                                            _at.y));
+    // The time again, in the two parts that stay exact: far in, neither is zero.
+    const auto whole = static_cast<float>(std::floor(seconds));
+    const auto rest = static_cast<float>(seconds - std::floor(seconds));
+    if (seen[12] != whole || seen[13] != rest)
+      throw std::runtime_error(std::format("the frame block held seconds {} and fraction "
+                                           "{}, where the engine wrote {} and {}",
+                                           seen[12],
+                                           seen[13],
+                                           whole,
+                                           rest));
   }
 
   VP::Readback<float> _seen;

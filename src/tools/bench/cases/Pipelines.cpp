@@ -149,13 +149,16 @@ std::string frame_text(const auto &frame) {
   };
   const auto size = at(FrameMember::resolution, std::array<std::uint32_t, 2>{});
   const auto cursor = at(FrameMember::cursor, std::array<float, 2>{});
-  return std::format("resolution ({},{}) cursor ({},{}) time {} index {}",
+  return std::format("resolution ({},{}) cursor ({},{}) time {} index {} seconds {} "
+                     "fraction {}",
                      size[0],
                      size[1],
                      number_text(cursor[0]),
                      number_text(cursor[1]),
                      number_text(at(FrameMember::time, 0.0f)),
-                     at(FrameMember::frame_index, std::uint32_t{}));
+                     at(FrameMember::frame_index, std::uint32_t{}),
+                     at(FrameMember::seconds, std::uint32_t{}),
+                     number_text(at(FrameMember::fraction, 0.0f)));
 }
 
 // How many slots the frame block has room for, and the size a slot holds, as a pass
