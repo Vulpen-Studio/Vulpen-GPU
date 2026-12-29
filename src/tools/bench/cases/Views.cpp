@@ -532,6 +532,12 @@ void cases(Bench &bench) {
                     joined(differences(kept, kept_of(files, view)), ", ")));
     put_back(files, folder, kept);
     rows.row("put back: " + here(tree_of(folder), folder));
+    // And one that grew past it since, as a clip a node records into the project.
+    Files::save(folder / "a", std::string(kept_most + 1, 'x'));
+    put_back(files, folder, kept);
+    std::error_code gone;
+    rows.row(std::format("a grew past it, put back: as it grew {}",
+                         std::filesystem::file_size(folder / "a", gone) > kept_most));
   });
   // A project holding a link out of it, which bench.py plants, as no bench file makes a
   // link (RA04): what is kept of it, and what a forced close leaves of the folder the
