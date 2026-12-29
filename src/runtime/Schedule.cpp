@@ -600,7 +600,6 @@ void Schedule::upload(const Bound &writer,
          extent.width,
          extent.height);
   const std::uint32_t levels = levels_of(filled, extent, mip_levels);
-  const Image &image = image_for(writer, filled.name, extent, format, levels);
   std::vector<std::byte> chain(mip_level_offset(extent, format.bytes, levels));
   // The image's pixels only: bytes past them, short of a whole pixel, would land past
   // the chain of one level.
@@ -610,6 +609,9 @@ void Schedule::upload(const Bound &writer,
       chain.size(), VK_BUFFER_USAGE_TRANSFER_SRC_BIT, Memory::upload);
   std::ranges::copy(chain, staged.bytes().begin());
   staged.flush();
+  // Once what it copies is there, as a new image with no copy to come holds what the
+  // memory did (C01).
+  const Image &image = image_for(writer, filled.name, extent, format, levels);
   _copies.push_back({.from = staged.handle(),
                      .to = image.handle(),
                      .extent = extent,
