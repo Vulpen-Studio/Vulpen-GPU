@@ -293,9 +293,9 @@ std::string driver_and_memory(VkPhysicalDevice device) {
   for (std::uint32_t heap = 0; heap < memory.memoryHeapCount; ++heap) {
     const VkMemoryHeap &held = memory.memoryHeaps[heap];
     std::format_to(std::back_inserter(text),
-                   " heap {} of {:.2f} GiB{},",
+                   " heap {} of {:.2f} GB{},",
                    heap,
-                   static_cast<double>(held.size) / bytes_per_gib,
+                   static_cast<double>(held.size) / bytes_per_gb,
                    (held.flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT) != 0 ? " on the GPU"
                                                                        : "");
   }

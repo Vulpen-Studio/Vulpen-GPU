@@ -404,14 +404,14 @@ std::string describe_machine() {
       : system.wProcessorArchitecture == PROCESSOR_ARCHITECTURE_AMD64 ? "x86_64"
                                                                       : "x86";
   const std::string build = registry_text(version, "CurrentBuildNumber");
-  return std::format("{} {} build {} {}; {} with {} threads; {:.1f} GiB of memory",
+  return std::format("{} {} build {} {}; {} with {} threads; {:.1f} GB of memory",
                      windows_name(version, build),
                      registry_text(version, "DisplayVersion"),
                      build,
                      architecture,
                      registry_text(processor, "ProcessorNameString"),
                      system.dwNumberOfProcessors,
-                     static_cast<double>(memory.ullTotalPhys) / bytes_per_gib);
+                     static_cast<double>(memory.ullTotalPhys) / bytes_per_gb);
 }
 
 // MSVC's typeid names a class with its key, as struct Count, the unnamed namespace as
@@ -937,7 +937,7 @@ std::string kernel(std::string_view name) {
 // A CPU that names no model, as many Arm boards, is named by its architecture alone.
 std::string describe_machine() {
   const std::string cpu = value_of(Files::text("/proc/cpuinfo"), "model name", ": ");
-  return std::format("{} {} {} ({}); {} with {} threads; {:.1f} GiB of memory",
+  return std::format("{} {} {} ({}); {} with {} threads; {:.1f} GB of memory",
                      kernel("ostype"),
                      kernel("osrelease"),
                      kernel("arch"),
@@ -945,7 +945,7 @@ std::string describe_machine() {
                      cpu.empty() ? std::string("a CPU") : cpu,
                      std::thread::hardware_concurrency(),
                      static_cast<double>(sysconf(_SC_PHYS_PAGES)) *
-                         static_cast<double>(sysconf(_SC_PAGE_SIZE)) / bytes_per_gib);
+                         static_cast<double>(sysconf(_SC_PAGE_SIZE)) / bytes_per_gb);
 }
 
 // GCC and Clang name a type as the linker does, which the C++ ABI spells out again.

@@ -33,7 +33,7 @@ LINES = "node set wave param=amplitude=2.0\nnode set probe param=every=x\n"
 SESSION = "the session's lines, which source replays:"
 # What the file must hold, by why.
 FILED = {
-    "the machine, at its start": "GiB of memory",
+    "the machine, at its start": "GB of memory",
     "the GPU's driver and memory": "{gpu} driver ",
     "an info line the terminal does not show": "{nod} wave: pipeline from Wave.comp",
     "the last lines": "the run failed; its last lines, at every level, led there:",
@@ -63,7 +63,7 @@ def failed_run(vulpen: str, folder: Path) -> list[str]:
 
 
 CRASHED = {
-    "the machine, at its start": "GiB of memory",
+    "the machine, at its start": "GB of memory",
     "what crashed": "{!!!} crashed: SIGSEGV",
     "a frame of its stack": "\n                           #1 ",
     "the last lines": "the run failed; its last lines, at every level, led there:",

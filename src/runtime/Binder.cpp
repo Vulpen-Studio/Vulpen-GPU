@@ -706,7 +706,7 @@ private:
            upload.port,
            holds);
     *upload.used = static_cast<std::uint32_t>(count.value_or(holds));
-    // In 64 bits, as the buffer was sized: a buffer may hold past 4 GiB.
+    // In 64 bits, as the buffer was sized: a buffer may hold past 4 GB.
     return bytes.first(std::size_t{*upload.used} * upload.stride);
   }
   void upload_image(std::uint32_t index,

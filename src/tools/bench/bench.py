@@ -122,7 +122,7 @@ HANDLE = re.compile(r"0x[0-9a-fA-F]{6,}")
 HANDLE_SHOWN = "0x<handle>"
 # The machine a log names at its start (Platform's describe_machine), which every machine
 # names its own way.
-MACHINE = re.compile(r'\{run\} [^"\\]*?; [^"\\]*? with \d+ threads; \d+\.\d GiB of memory')
+MACHINE = re.compile(r'\{run\} [^"\\]*?; [^"\\]*? with \d+ threads; \d+\.\d GB of memory')
 MACHINE_SHOWN = "{run} <machine>"
 # Past this many characters, a text in a row shows its ends and a hash, so a row stays a
 # line.
