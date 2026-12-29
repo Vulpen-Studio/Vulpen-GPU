@@ -27,6 +27,9 @@ namespace {
 // it up." John 2:19
 
 constexpr auto scan_interval = std::chrono::milliseconds(100);
+// The most of a frame a scan takes: a folder of more files than that walks, some 2,000,
+// is walked over the frames after it, so no frame waits on the whole of it (VK02).
+constexpr auto scan_slice = std::chrono::milliseconds(2);
 constexpr const char *build_log = "live-build.log";
 constexpr const char *restart_log = "restart-build.log";
 // In the build folder, which every build of the tree takes first, run.sh's and run.ps1's
@@ -344,33 +347,52 @@ struct Seen {
 // temp too, so it counts for nothing. Summed, as a folder lists its files in no order the
 // system promises. Names are read as the system holds them: on Windows, one the narrow
 // encoding cannot hold would throw out of the scan and end the run. One walk for both, as
-// a frame waits on it.
-Seen seen_in(const std::filesystem::path &folder) {
-  const std::filesystem::path manifest(manifest_file);
-  Seen seen;
-  std::error_code gone; // a file an editor is replacing may vanish mid-scan
-  for (auto entry = std::filesystem::recursive_directory_iterator(folder, gone);
-       entry != std::filesystem::recursive_directory_iterator();
-       entry.increment(gone)) {
-    const std::filesystem::path name = entry->path().filename();
-    if (name.native().starts_with('.')) {
-      entry.disable_recursion_pending();
-      continue;
+// frames wait on it.
+class Walk {
+public:
+  explicit Walk(const std::filesystem::path &folder) : _entry(folder, _gone) {}
+
+  // Goes on till the folder is walked, or till that time. Whether it is walked.
+  bool go(std::chrono::steady_clock::time_point until) {
+    const std::filesystem::path manifest(manifest_file);
+    for (; _entry != std::filesystem::recursive_directory_iterator();
+         _entry.increment(_gone)) {
+      if (Clocks::steady() >= until)
+        return false;
+      const std::filesystem::path name = _entry->path().filename();
+      if (name.native().starts_with('.')) {
+        _entry.disable_recursion_pending();
+        continue;
+      }
+      const std::size_t path = std::filesystem::hash_value(_entry->path());
+      const std::size_t time =
+          _entry->is_regular_file(_gone)
+              ? std::hash<std::filesystem::file_time_type::rep>{}(
+                    _entry->last_write_time(_gone).time_since_epoch().count())
+              : 0;
+      if (name == manifest) {
+        _seen.inputs += path;
+        _seen.manifests += path ^ time;
+      } else {
+        _seen.inputs += path ^ time;
+      }
     }
-    const std::size_t path = std::filesystem::hash_value(entry->path());
-    const std::size_t time =
-        entry->is_regular_file(gone)
-            ? std::hash<std::filesystem::file_time_type::rep>{}(
-                  entry->last_write_time(gone).time_since_epoch().count())
-            : 0;
-    if (name == manifest) {
-      seen.inputs += path;
-      seen.manifests += path ^ time;
-    } else {
-      seen.inputs += path ^ time;
-    }
+    return true;
   }
-  return seen;
+  const Seen &seen() const {
+    return _seen;
+  }
+
+private:
+  std::error_code _gone; // a file an editor is replacing may vanish mid-scan
+  std::filesystem::recursive_directory_iterator _entry;
+  Seen _seen;
+};
+
+Seen seen_in(const std::filesystem::path &folder) {
+  Walk walk(folder);
+  walk.go(std::chrono::steady_clock::time_point::max());
+  return walk.seen();
 }
 
 // When a view was last made, moved or gone in one of the folders, the newest: each
@@ -422,6 +444,8 @@ struct Live::Scan {
     std::filesystem::file_time_type folders_from = std::filesystem::file_time_type::min();
     std::size_t manifests_from = 0;
     std::size_t manifests_pending = 0;
+    std::optional<Walk> walk; // this scan's, till every view's is whole
+    bool walked = false;
   };
 
   Scan(const std::vector<Root> &roots, const std::filesystem::path &build)
@@ -443,6 +467,17 @@ struct Live::Scan {
     }
   }
 
+  // Goes on with this scan's walks, till that time. Whether every view's is whole.
+  bool walk(std::chrono::steady_clock::time_point until) {
+    return std::ranges::all_of(views, [&](View &view) {
+      if (view.walked)
+        return true;
+      if (!view.walk)
+        view.walk.emplace(view.folder);
+      return view.walked = view.walk->go(until);
+    });
+  }
+
   // Each view whose build inputs were seen alike twice, not as it was built, goes into
   // the build, its manifests with it, as the swap after it reads them; one whose
   // manifests alone were is read again, with no build. Whether a view goes that no build
@@ -450,7 +485,9 @@ struct Live::Scan {
   bool settle(std::vector<std::string> &going, std::vector<Root> &roots) {
     bool unmade = false;
     for (View &view : views) {
-      const Seen seen = seen_in(view.folder);
+      const Seen seen = view.walk->seen();
+      view.walk.reset();
+      view.walked = false;
       if (seen.inputs != view.built_from && seen.inputs == view.pending) {
         unmade = unmade || !view.built_from;
         view.built_from = seen.inputs;
@@ -535,7 +572,8 @@ Live::Build Live::poll() {
                                 : Build::failed;
     scan.retried = build == Build::unsettled;
   }
-  if (build == Build::none && now >= scan.next_scan && !scan.builder.busy()) {
+  if (build == Build::none && now >= scan.next_scan && !scan.builder.busy() &&
+      scan.walk(now + scan_slice)) {
     scan.next_scan = now + scan_interval;
     scan.notice_engine();
     std::vector<std::string> built;

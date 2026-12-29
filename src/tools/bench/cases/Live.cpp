@@ -265,6 +265,29 @@ void cases(Bench &bench) {
                     none.inputs == empty.inputs && none.manifests == empty.manifests));
   });
 
+  // A walk a frame at a time finds what a whole one does, and one given no time goes no
+  // further.
+  bench.check("Live.cpp/Walk", [](Rows &rows) {
+    std::vector<std::pair<std::string, std::string>> files = {{"view.vlp", "x"}};
+    for (int at = 0; at < 300; ++at)
+      files.emplace_back(std::format("n{}/f{}", at % 7, at), "1");
+    const std::filesystem::path folder = planted(rows, files);
+    const Seen whole = seen_in(folder);
+    Walk walk(folder);
+    const bool given_none = walk.go(std::chrono::steady_clock::time_point::min());
+    rows.row(std::format("given no time: whole {}, inputs {}, manifests {}",
+                         given_none,
+                         walk.seen().inputs,
+                         walk.seen().manifests));
+    std::size_t times = 1;
+    while (!walk.go(std::chrono::steady_clock::now() + std::chrono::microseconds(50)))
+      ++times;
+    rows.row(std::format("50 us at a time: more than once {}, as a whole walk {}",
+                         times > 1,
+                         walk.seen().inputs == whole.inputs &&
+                             walk.seen().manifests == whole.manifests));
+  });
+
   // When a view's folder, or a folder in it, was last written, the newest, as a failed
   // build tells files that moved under it by: a folder in it moved on counts, a hidden
   // one does not, nor a file's time. Each row moves one time on from the planted one.

@@ -57,6 +57,10 @@
 7. quit restart again -> vulpen builds; the run restarts once it is built, and goes on as it is if the build fails\n
 8. with no live build: its first poll ready false, building true; then ready false, asked false; printed "<clock>            {!!!} quit restart: the build failed, so the run goes on\n<clock>                  Error: could not find CMAKE_GENERATOR in Cache\n"
 
+## Live.cpp/Walk
+50 us at a time: more than once true, as a whole walk true
+given no time: whole false, inputs 0, manifests 0
+
 ## Live.cpp/first_errors
 "    3 |     x(1);\n/r/projects/wave/w/W.cpp:1:1: error: after\n      ^ none\n" -> "projects/wave/w/W.cpp:1:1: error: after"
 "" -> ""
