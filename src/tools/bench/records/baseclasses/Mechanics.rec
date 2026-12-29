@@ -368,5 +368,8 @@ the device goes -> done
 unfit, headless -> fit
 
 ## Mechanics.h/enumerated
+fails as it counts -> throws runtime_error: "vkCall failed: VkResult -3"
+fails as it lists -> throws runtime_error: "vkCall failed: VkResult -1"
+grew, and says so -> done
 three, then two -> 7 7
 two, then three -> 7 7

@@ -105,6 +105,24 @@ void fewer(std::uint32_t *count, int *items) {
     items[0] = items[1] = 7;
 }
 
+// A list of three that fails as it is counted, or as its items are asked for.
+VkResult fails_counting(std::uint32_t *, int *) {
+  return VK_ERROR_INITIALIZATION_FAILED;
+}
+
+VkResult fails_listing(std::uint32_t *count, int *items) {
+  *count = 3;
+  return items == nullptr ? VK_SUCCESS : VK_ERROR_OUT_OF_HOST_MEMORY;
+}
+
+VkResult grows(std::uint32_t *count, int *items) {
+  if (items == nullptr)
+    *count = 2;
+  else
+    std::fill_n(items, *count, 7);
+  return items == nullptr ? VK_SUCCESS : VK_INCOMPLETE;
+}
+
 void more(std::uint32_t *count, int *items) {
   if (items == nullptr)
     *count = 2;
@@ -121,10 +139,15 @@ void cases(Bench &bench) {
     for (const auto &[name, call] :
          {std::pair{"three, then two", &fewer}, std::pair{"two, then three", &more}}) {
       std::string items;
-      for (const int item : enumerated(call))
+      for (const int item : enumerated("call", call))
         std::format_to(std::back_inserter(items), " {}", item);
       rows.row(std::format("{} ->{}", name, items));
     }
+    for (const auto &[name, call] : {std::pair{"fails as it counts", &fails_counting},
+                                     std::pair{"fails as it lists", &fails_listing},
+                                     std::pair{"grew, and says so", &grows}})
+      rows.row(
+          std::format("{} -> {}", name, said([call] { enumerated("vkCall", call); })));
   });
 
   bench.sweep("Mechanics.cpp/check", [](VkResult result, const std::string &call) {

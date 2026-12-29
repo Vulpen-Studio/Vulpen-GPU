@@ -35,14 +35,22 @@ void check_lost(VkResult result,
 // A list Vulkan hands in two calls, how many and then the items, read in one: args are
 // the call's own, before the count, and the item's type is that of its last parameter.
 // As long as the second call made it, which gives fewer where the list shrank between
-// the two, as a GPU unplugged then: no item is one Vulkan never wrote.
+// the two, as a GPU unplugged then: no item is one Vulkan never wrote. A call that fails
+// throws with its name, so no failure reads as an empty list (RC04).
 template <class Result, class... Parameters, class... Args>
-auto enumerated(Result (*call)(Parameters...), const Args &...args) {
+auto enumerated(const char *name, Result (*call)(Parameters...), const Args &...args) {
   using Item = std::remove_pointer_t<decltype((Parameters{}, ...))>; // the last one's
   std::uint32_t count = 0;
-  call(args..., &count, nullptr);
+  const auto ask = [&](Item *items) {
+    if constexpr (std::is_void_v<Result>)
+      call(args..., &count, items);
+    else if (const VkResult result = call(args..., &count, items);
+             result != VK_INCOMPLETE) // a list that grew, whose first items it gave
+      check(result, name);
+  };
+  ask(nullptr);
   std::vector<Item> items(count);
-  call(args..., &count, items.data());
+  ask(items.data());
   items.resize(count);
   return items;
 }

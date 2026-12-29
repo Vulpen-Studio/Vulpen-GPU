@@ -48,7 +48,8 @@ constexpr std::array device_types{std::string_view{"other"},
                                   std::string_view{"cpu"}};
 
 bool layer_installed(const char *name) {
-  const auto layers = enumerated(vkEnumerateInstanceLayerProperties);
+  const auto layers = enumerated("vkEnumerateInstanceLayerProperties",
+                                 vkEnumerateInstanceLayerProperties);
   return std::ranges::any_of(layers, [&](const VkLayerProperties &layer) {
     return std::strcmp(layer.layerName, name) == 0;
   });
@@ -61,7 +62,9 @@ VkInstance create_instance(const Log &log) {
                                       .pApplicationName = "vulpen",
                                       .apiVersion = VK_API_VERSION_1_2};
   const bool validated = validate && layer_installed(validation_layer);
-  const auto offered = enumerated(vkEnumerateInstanceExtensionProperties, nullptr);
+  const auto offered = enumerated("vkEnumerateInstanceExtensionProperties",
+                                  vkEnumerateInstanceExtensionProperties,
+                                  nullptr);
   std::vector<const char *> extensions;
   for (const VkExtensionProperties &extension : offered)
     if (std::string_view(extension.extensionName).ends_with(surface_extension))
@@ -92,8 +95,10 @@ VkInstance create_instance(const Log &log) {
 }
 
 bool has_extension(VkPhysicalDevice device, const char *name) {
-  const auto extensions =
-      enumerated(vkEnumerateDeviceExtensionProperties, device, nullptr);
+  const auto extensions = enumerated("vkEnumerateDeviceExtensionProperties",
+                                     vkEnumerateDeviceExtensionProperties,
+                                     device,
+                                     nullptr);
   return std::ranges::any_of(extensions, [&](const VkExtensionProperties &extension) {
     return std::strcmp(extension.extensionName, name) == 0;
   });
@@ -151,7 +156,9 @@ bool has_swapchain(VkPhysicalDevice device) {
 }
 
 std::vector<VkQueueFamilyProperties> families_of(VkPhysicalDevice device) {
-  return enumerated(vkGetPhysicalDeviceQueueFamilyProperties, device);
+  return enumerated("vkGetPhysicalDeviceQueueFamilyProperties",
+                    vkGetPhysicalDeviceQueueFamilyProperties,
+                    device);
 }
 
 // One queue runs everything, and it both computes and draws: a barrier names the
@@ -318,21 +325,34 @@ std::size_t rank(VkPhysicalDevice device, std::string_view prefer) {
                                   preference.begin());
 }
 
-// The GPUs that meet the floor, and present to the window where there is one.
+// The GPUs that meet the floor, and present to the window where there is one. One that
+// cannot be asked is left out, as another may run the view.
 std::vector<VkPhysicalDevice>
 fit_devices(VkInstance instance, VkSurfaceKHR surface, const Log &log) {
-  auto devices = enumerated(vkEnumeratePhysicalDevices, instance);
+  auto devices =
+      enumerated("vkEnumeratePhysicalDevices", vkEnumeratePhysicalDevices, instance);
+  if (devices.empty())
+    fail("the Vulkan drivers installed list no GPU");
   std::erase_if(devices, [&](VkPhysicalDevice device) {
-    const char *const reason = unfit(device, surface);
-    log.write(
-        Level::debug,
-        Tag::gpu,
-        std::format("{}; {}", describe(device), reason ? reason : "meets the floor"));
-    return reason != nullptr;
+    std::string reason;
+    try {
+      if (const char *const why = unfit(device, surface))
+        reason = why;
+    } catch (const std::runtime_error &failure) {
+      reason = failure.what();
+    }
+    log.write(Level::debug,
+              Tag::gpu,
+              std::format("{}; {}",
+                          describe(device),
+                          reason.empty() ? "meets the floor" : reason));
+    return !reason.empty();
   });
   if (devices.empty())
-    fail("no GPU meets the Vulkan floor: 1.2 with buffer device address and "
-         "descriptor indexing (RV01){}; --log debug says why for each GPU",
+    fail("no GPU meets the Vulkan floor (RV01): 1.1 with descriptor indexing and buffer "
+         "device address, and {} images of each kind bound at once{}; --log debug says "
+         "why for each GPU",
+         image_slots,
          surface ? ", and presents to the window" : "");
   return devices;
 }
