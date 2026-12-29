@@ -1439,11 +1439,24 @@ UNDONE_MOST = 400      # undos or redos a view takes before the walk gives up on
 HELD_BACK = "quit restart would lose what nodes hold"
 
 
+def hushed(vulpen: Vulpen) -> None:
+    """No conversation still waits for claude: the stand-in answers nothing, so its turn
+    ends a minute on, and the words waiting there begin then, which brings its tab, as it
+    should, but between two readings of the views it reads as a change nobody made. A
+    conversation stops from the desk of its view alone, so each view is asked."""
+    views = ["", *hosted(vulpen)]
+    held = {number for view in views
+            for number in re.findall(r"#(\d+)", " ".join(vulpen.answer(f"{view}: ai")))}
+    vulpen.send(*(f"{view}: ai #{number} /stop" for view in views
+                  for number in sorted(held, key=int)))
+    vulpen.idle()
+
+
 def rebuilt(copy: Copy, state: State, vulpen: Vulpen, part: str) -> None:
     """A part's code saved again while vulpen runs, as a person's editor saves it: the
     live build swaps the part in, and every view must hold the nodes, words and
     connections it held, with no warning."""
-    vulpen.idle()
+    hushed(vulpen)
     before = signature(vulpen)
     vulpen.problems.clear()
     (copy.tree / RECIPES / "vulpen/library/ide" / part).touch()
@@ -1571,7 +1584,7 @@ def walk(copy: Copy, seed: int, steps: int) -> None:
                     current = "" if found.group(1) == current else current
             damage(copy, state, usage, [*before, line], held)
         unwinds(copy, state, vulpen, began)
-        vulpen.idle()
+        hushed(vulpen)
         before = signature(vulpen)
         # A name of its own, as the report's log beside it may be walk-<seed>.log.
         log = copy.said.parent / f"walk-{seed}-session.log"
