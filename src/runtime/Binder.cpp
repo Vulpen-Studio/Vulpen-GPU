@@ -1125,8 +1125,8 @@ void Schedule::end_operator(Bound &bound) {
 // shader only reads, its C++ may fill, and so write.
 void Schedule::check(const View &view) const {
   for (const Node &node : view.nodes)
-    if (checkable(node.name))
-      check_params(node);
+    if (const Bound *const bound = checkable(node.name))
+      check_params(node, *bound);
   for (const Connection &connection : view.connections) {
     check_end(view, connection, connection.from);
     for (const Endpoint &end : connection.to)
@@ -1143,12 +1143,21 @@ const Bound *Schedule::checkable(std::string_view node) const {
                                                                                : nullptr;
 }
 
-// Each param the node sets on itself: one it reads, holding a value of its type.
-void Schedule::check_params(const Node &node) const {
+// Each param the node sets on itself: one it reads, holding a value of its type, or the
+// size of an image it stores into or renders into.
+void Schedule::check_params(const Node &node, const Bound &bound) const {
   const std::vector<const NodePort *> values = listed_ports(_ports, node.name, true);
   for (const Param &param : node.params) {
     if (param.key.find('.') != std::string::npos)
       continue;
+    const Field *const field = bound.field(param.key);
+    const bool stored = field && field->image();
+    if (stored || (param.key == bound.output && connection_of(node.name, param.key))) {
+      const std::string wrong = missized(param, stored ? Fill::store : Fill::draw);
+      if (!wrong.empty())
+        fail("{}", wrong);
+      continue;
+    }
     const auto value = std::ranges::find_if(
         values, [&](const NodePort *port) { return port->name == param.key; });
     if (value == values.end())

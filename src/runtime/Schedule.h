@@ -40,6 +40,7 @@ struct Field; // in baseclasses/Shader.h
 struct Node;
 struct NodePort;
 struct Offscreen;
+struct Param;
 struct Pass;
 struct PixelFormat;
 struct Runs;
@@ -234,7 +235,8 @@ private:
   Depth depth_of(const Bound &bound) const;
   const Buffer &indirect_for(const Bound &bound);
   const Bound *checkable(std::string_view node) const;
-  void check_params(const Node &node) const;
+  void check_params(const Node &node, const Bound &bound) const;
+  std::string missized(const Param &param, Fill fill) const;
   void
   check_end(const View &view, const Connection &connection, const Endpoint &end) const;
   void pair_draws(Schedule *replaced);
@@ -275,6 +277,10 @@ private:
   void make_targets();
   void size_targets(VkExtent2D size);
   void size_stored(Stored &stored, VkExtent2D size);
+  void refuse(const Bound *writer,
+              std::string_view image,
+              VkExtent2D size,
+              std::string_view why) const;
   void make_passes();
   void cost_from(const Schedule *replaced);
   void say_messages(const Schedule *replaced) const;

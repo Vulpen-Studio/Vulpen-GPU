@@ -276,6 +276,10 @@ CASES = {
                      "connection stamped: stamp stores an image, which values is no Texture"),
     "store-size": (HEAD + STAMP + "param = canvas=big\n",
                    "param canvas = big: an Image's size is its width and height in pixels"),
+    "store-size-past": (HEAD + STAMP + "param = canvas=1000000,8\n",
+                        "param canvas = 1000000,8: past the "),
+    "draw-size-past": (HEAD + PAINT + "param = color=8,1000000\n" + LOOK + PAINTED,
+                       "param color = 8,1000000: past the "),
     "draw-size": (HEAD + PAINT + "param = color=big\n" + LOOK + PAINTED,
                   "param color = big: a draw's image's size is its width and height in "
                   "pixels"),

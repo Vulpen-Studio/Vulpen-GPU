@@ -141,6 +141,9 @@ public:
   // The samples a pixel this GPU draws with into both a color and a depth; Vulkan
   // promises 1 and 4.
   VkSampleCountFlags sample_counts() const;
+  // The widest and the tallest image this GPU makes for the use; a draw renders through a
+  // framebuffer, whose sides may be shorter still.
+  VkExtent2D max_image_extent(Fill fill) const;
   // The most workgroups a dispatch runs along x on this GPU.
   std::uint32_t max_compute_work_group_count() const;
   // The most bytes a uniform block holds on this GPU; Vulkan guarantees 16,384.

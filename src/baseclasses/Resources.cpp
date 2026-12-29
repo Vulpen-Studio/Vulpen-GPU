@@ -54,28 +54,6 @@ void allocated(VkResult result,
   check(result, call);
 }
 
-// A side past what the GPU makes is refused, naming both, rather than made against the
-// spec, which one driver takes and another does not (A02, RVK00); a draw renders
-// through a framebuffer, whose sides may be shorter still.
-void fits(VkPhysicalDevice device, VkExtent2D extent, Fill fill) {
-  VkPhysicalDeviceProperties properties{};
-  vkGetPhysicalDeviceProperties(device, &properties);
-  const VkPhysicalDeviceLimits &limits = properties.limits;
-  const bool drawn = fill == Fill::draw || fill == Fill::depth;
-  const std::uint32_t widest =
-      drawn ? std::min(limits.maxImageDimension2D, limits.maxFramebufferWidth)
-            : limits.maxImageDimension2D;
-  const std::uint32_t tallest =
-      drawn ? std::min(limits.maxImageDimension2D, limits.maxFramebufferHeight)
-            : limits.maxImageDimension2D;
-  if (extent.width > widest || extent.height > tallest)
-    fail("an image of {} by {} pixels is past the {} by {} this GPU makes",
-         extent.width,
-         extent.height,
-         widest,
-         tallest);
-}
-
 VmaAllocationCreateFlags placement(Memory memory) {
   switch (memory) {
     case Memory::upload:
@@ -281,7 +259,15 @@ Image Resources::image(VkExtent2D extent,
                        Fill fill,
                        std::uint32_t mip_levels,
                        VkSampleCountFlagBits samples) const {
-  fits(_physical_device, extent, fill);
+  // Refused, naming both, rather than made against the spec, which one driver takes and
+  // another does not (A02, RVK00).
+  if (const VkExtent2D most = max_image_extent(fill);
+      extent.width > most.width || extent.height > most.height)
+    fail("an image of {} by {} pixels is past the {} by {} this GPU makes",
+         extent.width,
+         extent.height,
+         most.width,
+         most.height);
   const VkImageUsageFlags filled =
       fill == Fill::draw    ? VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT
       : fill == Fill::store ? VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT
@@ -376,6 +362,17 @@ VkSampleCountFlags Resources::sample_counts() const {
   vkGetPhysicalDeviceProperties(_physical_device, &properties);
   return properties.limits.framebufferColorSampleCounts &
          properties.limits.framebufferDepthSampleCounts;
+}
+
+VkExtent2D Resources::max_image_extent(Fill fill) const {
+  VkPhysicalDeviceProperties properties{};
+  vkGetPhysicalDeviceProperties(_physical_device, &properties);
+  const VkPhysicalDeviceLimits &limits = properties.limits;
+  const std::uint32_t side = limits.maxImageDimension2D;
+  if (fill != Fill::draw && fill != Fill::depth)
+    return {side, side};
+  return {std::min(side, limits.maxFramebufferWidth),
+          std::min(side, limits.maxFramebufferHeight)};
 }
 
 std::uint32_t Resources::max_compute_work_group_count() const {
