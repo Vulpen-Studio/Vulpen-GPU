@@ -368,16 +368,24 @@ class Vulpen(Live):
         return super().end(force, within)
 
 
+# The blanks a logged line's further rows stand after, as Log's text_indent.
+UNDER = " " * 27
+
+
 def answers(said: list[str]) -> list[str]:
     """What commands replied, and every refusal, without the time; not what the engine
-    or a node logs on its own."""
+    or a node logs on its own, whose further rows stand under its text (Log::write)."""
     kept = []
+    dropped = False  # whether the last logged row was no refusal, nor what stands under it
     for line in said:
         logged = LOGGED.match(line)
-        if not logged:
+        if logged:
+            dropped = logged.group(1) != "!!!"
+            if not dropped:
+                kept.append(f"{ERROR} {logged.group(2)}")
+        elif not (dropped and line.startswith(UNDER)):
+            dropped = False
             kept.append(line.rstrip())
-        elif logged.group(1) == "!!!":
-            kept.append(f"{ERROR} {logged.group(2)}")
     return kept
 
 
@@ -1565,7 +1573,8 @@ def walk(copy: Copy, seed: int, steps: int) -> None:
         unwinds(copy, state, vulpen, began)
         vulpen.idle()
         before = signature(vulpen)
-        log = copy.said.parent / f"walk-{seed}.log"
+        # A name of its own, as the report's log beside it may be walk-<seed>.log.
+        log = copy.said.parent / f"walk-{seed}-session.log"
         vulpen.send(f"log save {log}")
         said = vulpen.restart()
         # A node's own problem, as a port a line disconnected, came with the views; only
