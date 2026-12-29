@@ -285,6 +285,12 @@ void cases(Bench &bench) {
       domain::TreePath{});
 
   bench.sweep("Platform.cpp/key_named", key_named, domain::Word{});
+  // One character names a key from the first past the blank on, but for a capital, as a
+  // key prints lower case: the characters at each edge.
+  bench.check("Platform.cpp/key_named, one character", [](Rows &rows) {
+    for (const std::string_view name : {" ", "!", "@", "A", "Z", "[", "a", "z", "~"})
+      rows.row(std::format("\"{}\" -> {}", name, key_named(name)));
+  });
   // The text a window hands on for a character typed, and how long a character is by its
   // first byte, as a key's name is checked against it.
   bench.sweep("Platform.cpp/utf8", utf8, domain::CodePoint{});

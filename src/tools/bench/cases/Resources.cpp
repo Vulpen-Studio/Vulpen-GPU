@@ -442,6 +442,8 @@ void cases(Bench &bench) {
               {0, 10, 200, 20, 30, 200, 200, 200, 200});
     made_from(
         "R8G8 5x1", {5, 1}, VK_FORMAT_R8G8_UNORM, {0, 255, 1, 254, 2, 253, 3, 252, 9, 9});
+    // One texel wide: the box's second column is the first again, not the row below's.
+    made_from("R8 1x4", {1, 4}, VK_FORMAT_R8_UNORM, {10, 20, 30, 240});
     made_from("RGBA8 2x2, one texel opaque red, three transparent white",
               {2, 2},
               VK_FORMAT_R8G8B8A8_UNORM,
@@ -454,6 +456,12 @@ void cases(Bench &bench) {
               {2, 2},
               VK_FORMAT_R8G8B8A8_SRGB,
               {0, 0, 0, 255, 255, 255, 255, 255, 0, 0, 0, 255, 255, 255, 255, 255});
+    // Alpha is no color: it averages as the number it is, in sRGB too.
+    made_from(
+        "RGBA8 sRGB 2x2, grey, covered by 128, 128, 0 and 255",
+        {2, 2},
+        VK_FORMAT_R8G8B8A8_SRGB,
+        {128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 0, 128, 128, 128, 255});
     made_from("RGBA8 UNORM 2x2, black and white, opaque",
               {2, 2},
               VK_FORMAT_R8G8B8A8_UNORM,

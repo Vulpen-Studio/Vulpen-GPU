@@ -781,12 +781,14 @@ the device goes -> done
 
 ## Resources.cpp/make_mip_levels
 B8G8R8A8, which the CPU makes no levels of: left as it was -> | level 1: ee ee ee ee
+R8 1x4 -> | level 1: 0f 87 | level 2: 4b
 R8 3x3, 0..8 -> | level 1: 0f
 R8G8 5x1 -> | level 1: 01 ff 03 fd | level 2: 02 fe
 RGBA8 2x2, all transparent, red and blue -> | level 1: 80 00 80 00
 RGBA8 2x2, one texel opaque red, three transparent white -> | level 1: ff 00 00 40
 RGBA8 UNORM 2x2, black and white, opaque -> | level 1: 80 80 80 ff
 RGBA8 sRGB 2x2, black and white, opaque -> | level 1: bc bc bc ff
+RGBA8 sRGB 2x2, grey, covered by 128, 128, 0 and 255 -> | level 1: 80 80 80 80
 
 ## Resources.cpp/makes_mip_levels
 (A2B10G10R10_UNORM_PACK32) -> false

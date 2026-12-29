@@ -1448,6 +1448,17 @@ colors -> false; columns -> 80
 ~("x788.") -> false
 ~("xEb31") -> false
 
+## Platform.cpp/key_named, one character
+" " -> false
+"!" -> true
+"@" -> true
+"A" -> false
+"Z" -> false
+"[" -> true
+"a" -> true
+"z" -> true
+"~" -> true
+
 ## Platform.cpp/on_sokol
 a warning of no message -> message none, item 11, fresh true
 an error -> message "the device went away", item 9, fresh true
