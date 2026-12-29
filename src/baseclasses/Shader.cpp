@@ -360,6 +360,17 @@ Field describe(const Module &module, const Member &member, std::uint32_t type_id
       .name = member.name, .type = glsl_name(module, type_id), .offset = member.offset};
 }
 
+// Where a field ends in its block. An offset near the top of 32 bits comes only from a
+// damaged file; its end, or the block's size rounded up, would wrap to the block's
+// start, and C++ would write the field far outside the block.
+std::uint32_t end_of(const Field &field, std::uint32_t bytes) {
+  if (std::uint64_t{field.offset} + bytes + std140_block_alignment - 1 > UINT32_MAX)
+    fail("field {} at offset {} ends past what a block's 32 bits count",
+         field.name,
+         field.offset);
+  return field.offset + bytes;
+}
+
 // The pass block's fields, and its size rounded up to a whole std140 block.
 std::pair<std::vector<Field>, std::uint32_t> pass_block(const Module &module) {
   for (const auto &[pointer, variable] : module.uniforms) {
@@ -380,7 +391,7 @@ std::pair<std::vector<Field>, std::uint32_t> pass_block(const Module &module) {
                                   : field.texture() || field.image() || field.depth()
                                       ? scalar_bytes
                                       : value_bytes(module, members[index]);
-      end = std::max(end, field.offset + bytes);
+      end = std::max(end, end_of(field, bytes));
     }
     const std::uint32_t size = (end + std140_block_alignment - 1) /
                                std140_block_alignment * std140_block_alignment;
@@ -411,7 +422,7 @@ std::pair<std::vector<Field>, std::uint32_t> frame_block(const Module &module) {
   for (std::size_t index = 1; index < block_members.size(); ++index) {
     fields.push_back(
         describe(module, module.members.at(block).at(index - 1), block_members[index]));
-    end = std::max(end, fields.back().offset + value_bytes(module, block_members[index]));
+    end = std::max(end, end_of(fields.back(), value_bytes(module, block_members[index])));
   }
   return {std::move(fields), end};
 }
