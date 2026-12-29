@@ -598,7 +598,7 @@ public:
 // each call through the engine's own Files, so what a step changes is on disk. A node's
 // own files are those its bind named, by the index it handed out; the version of each is
 // the case's, moved on as an edit on disk would.
-class SandboxFiles final : public FilePort {
+class SandboxFiles : public FilePort {
 public:
   std::vector<std::string> node_files;
   std::vector<std::uint64_t> versions;

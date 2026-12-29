@@ -26,7 +26,8 @@
 // next frame rebuilds them, and the copy's manifest. Graph edits, undo and redo, view
 // save, a view hosted beside it and closed again. The frames' rows go on as a run goes
 // before each frame: which views rest, how many of their nodes run, and the passes the
-// frame gathers, where each view's draws go.
+// frame gathers, where each view's draws go. It runs past 1200 lines (CPP12), as one
+// session's worlds hold every row, and Views.cpp is one unit.
 
 namespace VP::bench {
 
@@ -640,7 +641,7 @@ void cases(Bench &bench) {
     Files::save(folder / "large", "small now");
     rows.row(
         std::format("changed a, made made, removed gone, large shrank: differences [{}]",
-                    joined(differences(kept, kept_of(files, view)), ", ")));
+                    joined(differences(kept, now_of(files, folder, kept)), ", ")));
     put_back(files, folder, kept);
     rows.row("put back: " + here(tree_of(folder), folder));
     // And one that grew past it since, as a clip a node records into the project.
@@ -649,6 +650,73 @@ void cases(Bench &bench) {
     std::error_code gone;
     rows.row(std::format("a grew past it, put back: as it grew {}",
                          std::filesystem::file_size(folder / "a", gone) > kept_most));
+  });
+  // Which files a save point reads: every one as the project is hosted and at the first
+  // view save, then those written since alone. One written twice in an instant, its size
+  // and its time the same, is no file that stayed.
+  bench.check("Views.cpp/kept_of, only what moved is read", [](Rows &rows) {
+    struct Counted final : SandboxFiles {
+      std::string read(std::string_view file) override {
+        named.push_back(std::filesystem::path(file).filename().string());
+        return SandboxFiles::read(file);
+      }
+      std::string said() {
+        std::ranges::sort(named);
+        return std::format("read [{}]", joined(std::exchange(named, {}), ", "));
+      }
+      std::vector<std::string> named;
+    } files;
+    const std::filesystem::path folder =
+        planted(rows, {"view.vlp=version = 1", "a=1", "n/b=2"});
+    const auto hour =
+        std::filesystem::file_time_type::clock::now() - std::chrono::hours(1);
+    std::filesystem::last_write_time(folder / "a", hour);
+    std::filesystem::last_write_time(folder / "n" / "b", hour);
+    View view;
+    view.file = folder / "view.vlp";
+    Kept kept = kept_of(files, view);
+    rows.row("hosted: " + files.said());
+    const auto save = [&] {
+      Files::save(view.file, "version = 1");
+      Kept now = kept_of(files, view, kept, stamp(view.file));
+      carry(kept, now);
+      kept = std::move(now);
+      return files.said();
+    };
+    rows.row("saved: " + save());
+    rows.row("saved again: " + save());
+    const auto differ = [&] {
+      const std::vector<std::string> now = differences(kept, now_of(files, folder, kept));
+      return std::format("{}; differences [{}]", files.said(), joined(now, ", "));
+    };
+    rows.row("compared: " + differ());
+    Files::save(folder / "a", "3");
+    rows.row("a written: " + differ());
+    rows.row("saved: " + save());
+    const auto then = stamp(folder / "a");
+    Files::save(folder / "a", "4");
+    std::filesystem::last_write_time(folder / "a", then);
+    rows.row("a written in the same instant: " + differ());
+    put_back(files, folder, kept);
+    rows.row("put back: " + here(tree_of(folder), folder));
+  });
+  // A project past the bytes one keeps: none of it is read, nor is any file deleted as
+  // one made since.
+  bench.check("Views.cpp/put_back, a project too large to keep", [](Rows &rows) {
+    SandboxFiles files;
+    const std::filesystem::path folder =
+        planted(rows, {"view.vlp=version = 1", "a=1", "n/b=2"});
+    View view;
+    view.file = folder / "view.vlp";
+    const Kept whole = kept_of(files, view, {}, unsure, 13);
+    rows.row(std::format("13 bytes, 13 kept: past {}; {}", whole.past, kept_text(whole)));
+    const Kept kept = kept_of(files, view, {}, unsure, 12);
+    rows.row(std::format("12 kept: past {}; {}", kept.past, kept_text(kept)));
+    Files::save(folder / "a", "changed");
+    rows.row(std::format("a changed: differences [{}]",
+                         joined(differences(kept, now_of(files, folder, kept)), ", ")));
+    put_back(files, folder, kept);
+    rows.row("put back: " + here(tree_of(folder), folder));
   });
   // A project holding a link out of it, which bench.py plants, as no bench file makes a
   // link (RA04): what is kept of it, and what a forced close leaves of the folder the
@@ -671,8 +739,9 @@ void cases(Bench &bench) {
       rows.row("kept: " + kept_text(kept));
       Files::save(outside / "x", "changed outside");
       Files::save(outside / "made", "made outside");
-      rows.row(std::format("outside: x changed, made made: differences [{}]",
-                           joined(differences(kept, kept_of(files, view)), ", ")));
+      rows.row(
+          std::format("outside: x changed, made made: differences [{}]",
+                      joined(differences(kept, now_of(files, project, kept)), ", ")));
       put_back(files, project, kept);
       rows.row("put back, the folder the link leads to: " +
                here(tree_of(outside), linked));

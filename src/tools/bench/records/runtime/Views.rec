@@ -395,6 +395,16 @@ the device goes -> done
 09 #read rc/screen/picture; rebuilt false, pulled false; views start [wave probe | values wave.values>probe.values] runs 2 of 2; tc [raster screen | show raster:>screen.picture] runs 2 of 2; raster [triangle] runs 1 of 1; rc [camera lamp water rings spin place rays bounce1 bounce1.trace bounce1.shadow bounce1.shade bounce1.reflect bounce2 bounce2.trace bounce2.shadow bounce2.shade bounce2.reflect bounce3 bounce3.trace bounce3.shadow bounce3.shade bounce3.reflect sky smooth tone screen meter | camera camera.camera>rays.camera | light lamp.light>bounce1.trace.light,bounce1.shadow.light,bounce1.shade.light,bounce2.trace.light,bounce2.shadow.light,bounce2.shade.light,bounce3.trace.light,bounce3.shadow.light,bounce3.shade.light | water water.water>bounce1.trace.water,bounce2.trace.water,bounce3.trace.water | rest rings.cubes>spin.rest | scene spin.moved>place.scene | instances place.instances>bounce1.trace.instances,bounce1.shadow.instances,bounce2.trace.instances,bounce2.shadow.instances,bounce3.trace.instances,bounce3.shadow.instances | count place.count>bounce1.trace.count,bounce1.shadow.count,bounce2.trace.count,bounce2.shadow.count,bounce3.trace.count,bounce3.shadow.count | primary rays.rays>bounce1.trace.rays,bounce1.shade.rays,bounce1.reflect.rays | dark rays.gathered>bounce1.shade.before | hits1 bounce1.trace.hits>bounce1.shadow.hits,bounce1.shade.hits,bounce1.reflect.hits | lit1 bounce1.shadow.lit>bounce1.shade.lit | gathered1 bounce1.shade.after>bounce2.shade.before | bounced1 bounce1.reflect.bounced>bounce2.trace.rays,bounce2.shade.rays,bounce2.reflect.rays | hits2 bounce2.trace.hits>bounce2.shadow.hits,bounce2.shade.hits,bounce2.reflect.hits | lit2 bounce2.shadow.lit>bounce2.shade.lit | gathered2 bounce2.shade.after>bounce3.shade.before | bounced2 bounce2.reflect.bounced>bounce3.trace.rays,bounce3.shade.rays,bounce3.reflect.rays | hits3 bounce3.trace.hits>bounce3.shadow.hits,bounce3.shade.hits,bounce3.reflect.hits | lit3 bounce3.shadow.lit>bounce3.shade.lit | gathered3 bounce3.shade.after>sky.before | bounced3 bounce3.reflect.bounced>sky.rays | final sky.after>smooth.before,meter.gathered | smoothed smooth.after>tone.gathered | shown raster:>screen.picture] rests; passes draw 3 r1 w0 into image 1, dispatch 1024 r0 w0 stores, dispatch 16 r1 w1, dispatch 1 r1 w1, draw 3 r0 w0 into window
 the device goes -> done
 
+## Views.cpp/kept_of, only what moved is read
+a written in the same instant: read [a, view.vlp]; differences [a]
+a written: read [a, view.vlp]; differences [a]
+compared: read [view.vlp]; differences []
+hosted: read [a, b, view.vlp]
+put back: [a=3, n/, n/b=2, view.vlp=version = 1]
+saved again: read [view.vlp]
+saved: read [a, b, view.vlp]
+saved: read [a, view.vlp]
+
 ## Views.cpp/param set and connect lines the bind checks
 00 started: start [wave probe] (ok)
 01 param set wave nothere 1 -> ""; logged "{!!!} param nothere: node wave reads no param of that name; the params it reads are amplitude, speed"; views start [wave probe] (ok); manifest "# Headless compute: wave fills a buffer, probe samples it back t...= probe.values\n" (455 characters, hash da34b46f9cb3f090)
@@ -419,6 +429,12 @@ put back: [.vulpen/, .vulpen/c=rewritten, a=1, gone=4, large=small now, n/, n/b=
 kept: files [a, view.vlp]; folders []; left []
 outside: x changed, made made: differences []
 put back, the folder the link leads to: [made=made outside, x=changed outside]
+
+## Views.cpp/put_back, a project too large to keep
+12 kept: past true; files []; folders []; left []
+13 bytes, 13 kept: past false; files [a, n/b, view.vlp]; folders [n/]; left []
+a changed: differences []
+put back: [a=changed, n/, n/b=2, view.vlp=version = 1]
 
 ## Views.cpp/undo of a line that moved no lines
 00 started: start [wave probe] (ok)

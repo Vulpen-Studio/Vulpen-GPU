@@ -13,9 +13,11 @@
 #include <algorithm>
 #include <array>
 #include <charconv>
+#include <chrono>
 #include <cstdint>
 #include <format>
 #include <iterator>
+#include <limits>
 #include <map>
 #include <optional>
 #include <ranges>
@@ -45,54 +47,153 @@ bool project(const View &view) {
   return !view.file.empty() && Manifest::root(view) == view.file.parent_path();
 }
 
+// A project whose files come to more than this in all keeps no save point, so one whose
+// folder is a whole repository, its builds and its pictures in it, is never read into
+// memory as it is hosted (A03, VK02): 256 MB.
+constexpr std::uintmax_t project_most = 256 * 1024 * 1024;
+// A file's time that tells nothing, so the file is read again.
+constexpr auto unsure = std::filesystem::file_time_type::min();
+// A file written again within this of a write may show the first one's time, as FAT keeps
+// two seconds.
+constexpr auto time_step = std::chrono::seconds(2);
+
+// A file as a save point keeps it: its text, and the size and the time it had as it was
+// read, by which a later walk knows it stayed and reads it no more. In such a walk one
+// that stayed has no text, as the save point's is its own, nor has one only named.
+struct KeptFile {
+  std::optional<std::string> text;
+  std::uintmax_t size = 0;
+  std::filesystem::file_time_type time = unsure;
+  bool stayed = false;
+};
+
 // A project's files and folders, each by its path from the project's folder, a folder's
 // ending in /, but the hidden ones, as .vulpen/, where the parts keep what a run
 // rewrites as it goes, and the links, which lead to what is none of its own; and apart,
 // the files too large or unreadable to keep.
 struct Kept {
   bool there = false; // the project's folder
-  std::map<std::string, std::string, std::less<>> files;
+  bool past = false;  // past project_most, so nothing of it is kept nor put back
+  std::map<std::string, KeptFile, std::less<>> files;
   std::set<std::string, std::less<>> folders;
   std::vector<std::string> left;
 };
 
+// What the folder holds, no text read. room: the bytes its files may still come to,
+// past which the walk ends.
 void walk(FilePort &files,
           const std::filesystem::path &folder,
           const std::string &inside,
+          std::uintmax_t &room,
           Kept &kept) {
   for (const std::string &name : files.list((folder / inside).string())) {
+    if (kept.past)
+      return;
     if (name.starts_with('.'))
       continue;
     std::string path = inside + name;
-    std::error_code unread;
     // The port's test, as a junction is no symlink to std::filesystem on Windows, and
     // one back into the project would be walked without end.
     if (files.linked((folder / inside / name.substr(0, name.find('/'))).string()))
       continue;
     if (name.ends_with('/')) {
-      walk(files, folder, path, kept);
+      walk(files, folder, path, room, kept);
       kept.folders.insert(std::move(path));
-    } else if (std::filesystem::file_size(folder / path, unread) > kept_most || unread) {
+      continue;
+    }
+    std::error_code unsized;
+    std::error_code untimed;
+    const std::uintmax_t size = std::filesystem::file_size(folder / path, unsized);
+    const auto time = std::filesystem::last_write_time(folder / path, untimed);
+    if (unsized || untimed || size > kept_most) {
       kept.left.push_back(std::move(path));
+    } else if (size > room) {
+      kept.past = true;
     } else {
-      try {
-        kept.files.emplace(path, files.read((folder / path).string()));
-      } catch (const std::runtime_error &) {
-        kept.left.push_back(std::move(path)); // gone or locked mid-walk
-      }
+      room -= size;
+      kept.files.emplace(std::move(path), KeptFile{.size = size, .time = time});
     }
   }
 }
 
-// A project's files as they are now; none for a view that is no project.
-Kept kept_of(FilePort &files, const View &view) {
-  Kept kept;
+// The texts of the files a walk found, but of each that stayed as was holds it, by its
+// size and its time; one was does not hold only with made, as a comparison needs its name
+// alone. The time was asked before the read, so a write between them shows.
+void read(FilePort &files,
+          const std::filesystem::path &folder,
+          const Kept &was,
+          bool made,
+          Kept &kept) {
+  for (auto at = kept.files.begin(); at != kept.files.end();) {
+    auto &[path, file] = *at;
+    const auto before = was.files.find(path);
+    const bool held = before != was.files.end();
+    if (held && before->second.size == file.size && before->second.time == file.time) {
+      file.stayed = true;
+    } else if (held || made) {
+      try {
+        file.text = files.read((folder / path).string());
+      } catch (const std::runtime_error &) {
+        kept.left.push_back(path); // gone or locked since the walk
+        at = kept.files.erase(at);
+        continue;
+      }
+    }
+    ++at;
+  }
+}
+
+// A project's files as they are now, to compare with what was kept: one made since by its
+// name alone.
+Kept now_of(FilePort &files, const std::filesystem::path &folder, const Kept &was) {
+  Kept now;
   std::error_code missing;
-  if (!project(view) || !std::filesystem::is_directory(view.file.parent_path(), missing))
+  if (!std::filesystem::is_directory(folder, missing))
+    return now;
+  now.there = true;
+  std::uintmax_t room = std::numeric_limits<std::uintmax_t>::max();
+  walk(files, folder, {}, room, now);
+  read(files, folder, was, false, now);
+  return now;
+}
+
+// A project's files as they are now, to keep; none for a view that is no project. was:
+// what was kept before, which still holds the texts of the files that stayed (carry).
+// written: the time of a file written just now, by the clock the disk keeps, as view
+// save's manifest; a file no older than that may be written again and show the same time,
+// so its own is not kept, and with none no file's is. most: the bytes past which none
+// are.
+Kept kept_of(FilePort &files,
+             const View &view,
+             const Kept &was = {},
+             std::filesystem::file_time_type written = unsure,
+             std::uintmax_t most = project_most) {
+  Kept kept;
+  const std::filesystem::path folder = view.file.parent_path();
+  std::error_code missing;
+  if (!project(view) || !std::filesystem::is_directory(folder, missing))
     return kept;
+  walk(files, folder, {}, most, kept);
+  if (kept.past)
+    return {.there = true, .past = true};
   kept.there = true;
-  walk(files, view.file.parent_path(), {}, kept);
+  read(files, folder, was, true, kept);
+  for (auto &[path, file] : kept.files)
+    if (written == unsure || file.time > written - time_step)
+      file.time = unsure;
   return kept;
+}
+
+// The texts of the files that stayed, from the save point the new one replaces.
+void carry(Kept &was, Kept &kept) {
+  for (auto &[path, file] : kept.files)
+    if (std::exchange(file.stayed, false))
+      file.text = std::move(was.files.find(path)->second.text);
+}
+
+// Whether a file a later walk found holds what was kept of it.
+bool alike(const KeptFile &kept, const KeptFile &now) {
+  return now.stayed || kept.text == now.text;
 }
 
 // A file left out of what was kept, too large or unreadable then: nothing can put it
@@ -102,14 +203,16 @@ bool left_out(const Kept &kept, std::string_view path) {
 }
 
 // What differs from what was kept, sorted: a file changed, made or deleted since, and a
-// folder made or deleted since.
+// folder made or deleted since. None for a project past what one keeps.
 std::vector<std::string> differences(const Kept &kept, const Kept &now) {
   std::vector<std::string> changed;
-  for (const auto &[path, text] : now.files)
+  if (kept.past)
+    return changed;
+  for (const auto &[path, file] : now.files)
     if (const auto found = kept.files.find(path);
-        found == kept.files.end() ? !left_out(kept, path) : found->second != text)
+        found == kept.files.end() ? !left_out(kept, path) : !alike(found->second, file))
       changed.push_back(path);
-  for (const auto &[path, text] : kept.files)
+  for (const auto &[path, file] : kept.files)
     if (!now.files.contains(path))
       changed.push_back(path);
   for (const std::string &folder : now.folders)
@@ -129,9 +232,10 @@ std::vector<std::string> differences(const Kept &kept, const Kept &now) {
 // and writes, so an editor showing one of them follows (RA04: each write a temp renamed
 // over the file).
 void put_back(FilePort &files, const std::filesystem::path &folder, const Kept &kept) {
-  Kept now;
-  walk(files, folder, {}, now);
-  for (const auto &[path, text] : now.files)
+  if (kept.past)
+    return; // it names no file, so each would go as made since
+  const Kept now = now_of(files, folder, kept);
+  for (const auto &[path, file] : now.files)
     if (!kept.files.contains(path) && !left_out(kept, path))
       files.remove((folder / path).string());
   for (auto made = now.folders.rbegin(); made != now.folders.rend(); ++made) {
@@ -140,10 +244,10 @@ void put_back(FilePort &files, const std::filesystem::path &folder, const Kept &
         std::filesystem::is_empty(folder / *made, gone) && !gone)
       files.remove((folder / *made).string());
   }
-  for (const auto &[path, text] : kept.files)
+  for (const auto &[path, file] : kept.files)
     if (const auto found = now.files.find(path);
-        found == now.files.end() ? !left_out(now, path) : found->second != text)
-      files.save((folder / path).string(), text);
+        found == now.files.end() ? !left_out(now, path) : !alike(found->second, file))
+      files.save((folder / path).string(), *file.text);
   for (const std::string &held : kept.folders) {
     std::error_code missing;
     if (!std::filesystem::exists(folder / held, missing))
@@ -156,23 +260,24 @@ void put_back(FilePort &files, const std::filesystem::path &folder, const Kept &
 
 // How a project's save point moved: each file and folder one side keeps and the other
 // does not alike, as it was and as it went, so a step holds what moved, never a copy of
-// a project (A03).
+// a project (A03). A file with no text is none on that side.
 struct KeptMove {
-  std::map<std::string, std::array<std::optional<std::string>, 2>, std::less<>> files;
+  std::map<std::string, std::array<KeptFile, 2>, std::less<>> files;
   std::map<std::string, std::array<bool, 2>, std::less<>> folders;
   std::array<std::vector<std::string>, 2> left;
+  std::array<bool, 2> past{};
 };
 
 KeptMove save_point_move(const Kept &was, const Kept &now) {
-  KeptMove by{.left = {was.left, now.left}};
-  for (const auto &[path, text] : was.files)
-    if (const auto found = now.files.find(path);
-        found == now.files.end() || found->second != text)
-      by.files[path] = {
-          text, found == now.files.end() ? std::nullopt : std::optional(found->second)};
-  for (const auto &[path, text] : now.files)
+  KeptMove by{.left = {was.left, now.left}, .past = {was.past, now.past}};
+  for (const auto &[path, file] : was.files)
+    if (const auto found = now.files.find(path); found == now.files.end())
+      by.files[path] = {file, KeptFile()};
+    else if (!alike(found->second, file))
+      by.files[path] = {file, found->second};
+  for (const auto &[path, file] : now.files)
     if (!was.files.contains(path))
-      by.files[path] = {std::nullopt, text};
+      by.files[path] = {KeptFile(), file};
   for (const std::string &folder : was.folders)
     if (!now.folders.contains(folder))
       by.folders[folder] = {true, false};
@@ -185,9 +290,9 @@ KeptMove save_point_move(const Kept &was, const Kept &now) {
 // The save point as it was, at undo, or as it went, at redo.
 void move_save_point(Kept &kept, const KeptMove &by, bool again) {
   const std::size_t side = again ? 1 : 0;
-  for (const auto &[path, texts] : by.files)
-    if (texts[side])
-      kept.files.insert_or_assign(path, *texts[side]);
+  for (const auto &[path, sides] : by.files)
+    if (sides[side].text)
+      kept.files.insert_or_assign(path, sides[side]);
     else
       kept.files.erase(path);
   for (const auto &[folder, there] : by.folders)
@@ -196,6 +301,7 @@ void move_save_point(Kept &kept, const KeptMove &by, bool again) {
     else
       kept.folders.erase(folder);
   kept.left = by.left[side];
+  kept.past = by.past[side];
 }
 
 // A text behind its length, as 5:hello, so one of any bytes, as a file's, is read back.
@@ -220,7 +326,18 @@ std::string_view take(std::string_view &rest) {
 View saved_view(const Kept &kept, const std::filesystem::path &file) {
   const auto found = kept.files.find(file.filename().string());
   return found == kept.files.end() ? Manifest::empty(file)
-                                   : Manifest::load(file, found->second);
+                                   : Manifest::load(file, *found->second.text);
+}
+
+// That a project keeps no save point, so nobody counts on one.
+void say_past(const Log &log, Level level, const View &view) {
+  log.write(level,
+            Tag::run,
+            std::format("{}: its folder holds more than {} MB of files, so no save point "
+                        "keeps them: view close and quit ask nothing and leave them as "
+                        "they are, and their force puts none back",
+                        view.file.string(),
+                        project_most >> 20));
 }
 
 // Throws naming what keeps it from running: a recipe the library lacks, or a cycle that
@@ -279,7 +396,7 @@ struct Views::Hosted {
   // Where its schedule's draws into its window go.
   Schedule::Into into = Schedule::Into::window;
   // Its files as at its hosting or last save, which a forced close or quit puts back;
-  // none for an app or a library view.
+  // none for an app, a library view or a project past what one keeps.
   Kept kept;
   // It has taken the window of a view beside it, so it keeps the window until it closes.
   bool presented = false;
@@ -310,6 +427,8 @@ Views::Views(
         host.read = stamp(view.file);
         host.as_read = std::make_unique<View>(view);
         host.kept = kept_of(commands.files(), view);
+        if (host.kept.past)
+          say_past(wiring.log, Level::info, view);
         host.view = std::make_unique<View>(std::move(view));
         host.flat = flat_of(*host.view, recipes);
         host.schedule =
@@ -824,6 +943,9 @@ std::string Views::unsaved(const std::filesystem::path &folder, bool since_saved
 std::optional<std::vector<std::string>> Views::as_it_is(const Hosted &hosted,
                                                         bool since_saved) {
   const bool from_saved = since_saved && !app(hosted);
+  // Its files stay as they are, so its manifest holds it.
+  if (from_saved && hosted.kept.past)
+    return std::vector<std::string>();
   std::string why;
   try {
     const View from =
@@ -872,17 +994,18 @@ std::string Views::save_points() {
     put(text, of);
   };
   for (const std::unique_ptr<Hosted> &hosted : _hosted) {
-    if (hosted->removed || !project(hosted->current()))
+    if (hosted->removed || !project(hosted->current()) || hosted->kept.past)
       continue;
     record("view", hosted->name);
-    const KeptMove by =
-        save_point_move(hosted->kept, kept_of(_port.files(), hosted->current()));
+    const KeptMove by = save_point_move(
+        hosted->kept,
+        now_of(_port.files(), hosted->current().file.parent_path(), hosted->kept));
     for (const std::string &path : by.left[0])
       record("left", path);
-    for (const auto &[path, texts] : by.files) {
-      record(texts[0] ? "file" : "no file", path);
-      if (texts[0])
-        put(text, *texts[0]);
+    for (const auto &[path, sides] : by.files) {
+      record(sides[0].text ? "file" : "no file", path);
+      if (sides[0].text)
+        put(text, *sides[0].text);
     }
     for (const auto &[folder, there] : by.folders)
       record(there[0] ? "folder" : "no folder", folder);
@@ -902,7 +1025,7 @@ void Views::take_save_points(std::string_view text) {
     else if (KeptMove &by = moves.back().second; kind == "left")
       by.left[0].push_back(of);
     else if (kind == "file")
-      by.files[of][0] = take(text);
+      by.files[of][0].text = take(text);
     else if (kind == "no file")
       by.files[of] = {};
     else if (kind == "folder" || kind == "no folder")
@@ -910,8 +1033,10 @@ void Views::take_save_points(std::string_view text) {
     else
       fail("no save points as a restart writes them: {} {}", kind, of);
   }
+  // One that grew past what a project keeps since keeps none here, as its hosting said.
   for (const auto &[name, by] : moves)
-    if (Hosted *const found = hosted(name); found && project(found->current()))
+    if (Hosted *const found = hosted(name);
+        found && project(found->current()) && !found->kept.past)
       move_save_point(found->kept, by, false);
 }
 
@@ -1338,6 +1463,8 @@ void Views::host(const Child &child, const std::string &parent) {
             child.name,
             child.file.string()));
   Kept kept = kept_of(_port.files(), *view);
+  if (kept.past)
+    say_past(_wiring.log, Level::warn, *view);
   auto as_read = std::make_unique<View>(*view);
   Hosted &hosted = *_hosted.emplace_back(
       std::make_unique<Hosted>(Hosted{.name = child.name,
@@ -1434,11 +1561,14 @@ void Views::unhost(Hosted &hosted) {
 
 void Views::save(Hosted &hosted) {
   write(hosted);
-  Kept now = kept_of(_port.files(), hosted.current());
+  Kept now = kept_of(_port.files(), hosted.current(), hosted.kept, hosted.read);
+  if (now.past && !hosted.kept.past)
+    say_past(_wiring.log, Level::warn, hosted.current());
   moves_with_step(hosted.name,
                   [by = save_point_move(hosted.kept, now)](Hosted &held, bool again) {
                     move_save_point(held.kept, by, again);
                   });
+  carry(hosted.kept, now);
   hosted.kept = std::move(now);
   _wiring.log.write(Level::info,
                     Tag::run,
@@ -1507,22 +1637,26 @@ bool Views::played() {
 
 std::vector<std::string> Views::unkept(std::string_view name) {
   const Hosted *const found = hosted(name);
-  if (!found || !project(found->current()))
+  if (!found || !project(found->current()) || found->kept.past)
     return {};
-  return differences(found->kept, kept_of(_port.files(), found->current()));
+  return differences(
+      found->kept,
+      now_of(_port.files(), found->current().file.parent_path(), found->kept));
 }
 
 // The step of a forced close keeps what it put back, so the project its undo hosts again
-// keeps its save point, not the files undo brings back.
+// keeps its save point, not the files undo brings back. Redo closes it again, so a file
+// made since needs no text there.
 void Views::put_back(std::string_view name) {
   const Hosted *const found = hosted(name);
-  if (!found || !project(found->current()))
+  if (!found || !project(found->current()) || found->kept.past)
     return;
+  const std::filesystem::path folder = found->current().file.parent_path();
   moves_with_step(
       found->name,
-      [by = save_point_move(found->kept, kept_of(_port.files(), found->current()))](
+      [by = save_point_move(found->kept, now_of(_port.files(), folder, found->kept))](
           Hosted &held, bool again) { move_save_point(held.kept, by, again); });
-  VP::put_back(_port.files(), found->current().file.parent_path(), found->kept);
+  VP::put_back(_port.files(), folder, found->kept);
 }
 
 // Undo takes the change back with the step, and redo makes it again, in the project of
