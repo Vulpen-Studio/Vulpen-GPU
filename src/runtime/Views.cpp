@@ -122,8 +122,10 @@ std::vector<std::string> differences(const Kept &kept, const Kept &now) {
 
 // The files made since deleted, the folders made for them after them, deepest first, as
 // a/b/ sorts after a/, and the files changed or deleted since written as kept; a folder
-// kept that a delete emptied and took made again. The port deletes and writes, so an
-// editor showing one of them follows (RA04: each write a temp renamed over the file).
+// kept that a delete emptied and took made again. A file too large to keep now, as a clip
+// a node goes on recording, stays as it is, as one too large then does. The port deletes
+// and writes, so an editor showing one of them follows (RA04: each write a temp renamed
+// over the file).
 void put_back(FilePort &files, const std::filesystem::path &folder, const Kept &kept) {
   Kept now;
   walk(files, folder, {}, now);
@@ -138,7 +140,7 @@ void put_back(FilePort &files, const std::filesystem::path &folder, const Kept &
   }
   for (const auto &[path, text] : kept.files)
     if (const auto found = now.files.find(path);
-        found == now.files.end() || found->second != text)
+        found == now.files.end() ? !left_out(now, path) : found->second != text)
       files.save((folder / path).string(), text);
   for (const std::string &held : kept.folders) {
     std::error_code missing;
