@@ -607,6 +607,8 @@ void cases(Bench &bench) {
       port.port.frame();
       port.port.send("node set a x=1");
       step("a part's answer a frame after");
+      port.port.send("node set a u=https://example.com//b");
+      step("a part's line whose value holds two slashes");
       for (int frame = 0; frame < 4; ++frame)
         port.port.frame();
       port.port.send("node set a y=2");

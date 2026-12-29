@@ -469,10 +469,13 @@ std::string CommandLog::after(std::span<const Mark> marks,
 std::string CommandLog::line(const Kept &kept, const std::filesystem::path &folder) {
   std::string text;
   for (std::size_t index = 0; index < kept.words.size(); ++index) {
-    std::filesystem::path word(kept.words[index]);
+    std::string word = kept.words[index];
     if (std::ranges::find(kept.files, index) != kept.files.end())
-      word = word.lexically_normal().lexically_proximate(folder.lexically_normal());
-    text.append(index == 0 ? "" : " ").append(VP::quoted(word.generic_string()));
+      word = std::filesystem::path(word)
+                 .lexically_normal()
+                 .lexically_proximate(folder.lexically_normal())
+                 .generic_string();
+    text.append(index == 0 ? "" : " ").append(VP::quoted(word));
   }
   return text + '\n';
 }
