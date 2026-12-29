@@ -127,6 +127,7 @@ class Text final : public VP::Operator, public VP_VIEW::Editor {
   void close(VP::Call &call, std::string_view path, bool force) override;
   void
   close_beside(VP::Call &call, std::string_view path, VP_VIEW::Beside beside) override;
+  void close_inside(VP::Call &call, std::string_view folder);
   void find(VP::Call &call) override;
   void move(std::string_view path, std::string_view to) override;
   std::span<const std::string> rows() const override;
@@ -192,7 +193,7 @@ class Text final : public VP::Operator, public VP_VIEW::Editor {
   std::string named(const VP::View &own) const;
   void reopen(VP::Cook &frame);
   void open_named(VP::Cook &frame, Text &last);
-  void name_files(VP::Cook &frame);
+  void name_files(const VP::View &own, VP::CommandPort &commands);
   void name_tabs();
 
   VP::Command _write;

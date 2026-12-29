@@ -3,6 +3,7 @@
 #include "tools/bench/Bench.h"
 #include "tools/bench/Contracts.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>

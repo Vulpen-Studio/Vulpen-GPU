@@ -1,5 +1,6 @@
 #include "runtime/Operator.h"
 #include "runtime/View.h"
+#include "shared/Ini.h"
 #include "shared/Paths.h"
 #include "shared/Words.h"
 
@@ -33,6 +34,8 @@ constexpr std::uint64_t export_checks_most = 30 * 60;
 // file of its own, which a cook lists and reads. The script makes it as it writes there,
 // and it stays for the next export.
 constexpr std::string_view export_results = "vulpen-exports";
+// The editors' line that closes the files of a folder, but those with changes.
+constexpr std::string_view close_files = "close all";
 
 // A node's name, so a project's name also addresses its view, as `name: ls`, and runs
 // it, as ./run.sh --name.
@@ -593,7 +596,9 @@ class Projects final : public VP::Operator {
   // it; its path in quotes where it holds a blank, as the lines hosting a view write
   // theirs, or the line would be refused once the view had closed (F-393). One that runs
   // warns first, as view close does: the same line again, with nothing changed since,
-  // goes on, and so does a script's or a replay's at once, as it cannot ask again.
+  // goes on, and so does a script's or a replay's at once, as it cannot ask again. The
+  // tabs of its files go with it, where editors take a line that closes a folder's, but
+  // one with changes, which that line keeps and names.
   void remove(VP::Call &call) {
     const std::string_view word = call.arguments().front();
     const bool by_path = std::filesystem::path(word).is_absolute();
@@ -645,8 +650,11 @@ class Projects final : public VP::Operator {
       _warned.clear();
       call.commands().send(std::format(": view close force {}", name));
     }
-    call.reply(call.commands().send(
-        std::format("remove force {}", VP::quoted(folder.string() + '/'))));
+    const std::string whole = VP::quoted(folder.string() + '/');
+    call.reply(call.commands().send(std::format("remove force {}", whole)));
+    if (const std::string closes = std::format("{} {}", close_files, whole);
+        registered(closes, call.commands().usages()))
+      call.reply(call.commands().send(closes));
   }
 
   // Refuses a project whose folder holds the folder of another view that runs, as the

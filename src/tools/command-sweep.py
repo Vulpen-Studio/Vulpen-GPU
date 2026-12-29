@@ -723,7 +723,7 @@ VALID = {
     "arrange": "arrange",
     "cd [<folder>]": "cd {group}",
     "close [<file>]": "open {file} ;; close {file}",
-    "close all [<file>]": "open {file} ;; close all",
+    "close all [<file>]": "open {file} ;; close all ;; close all {tree}/projects/",
     "close force [<file>]": "open {file} ;; close force {file}",
     "close left [<file>]": "open {file} ;; open {file2} ;; close left {file2}",
     "close right [<file>]": "open {file} ;; open {file2} ;; close right {file}",
