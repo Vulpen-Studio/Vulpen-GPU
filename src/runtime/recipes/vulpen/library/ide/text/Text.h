@@ -252,6 +252,7 @@ class Text final : public VP::Operator, public VP_VIEW::Editor {
   bool _sideways = false; // shift held, as the window says, so the wheel scrolls across
   bool _control = false;  // held, so c, x and v copy, cut and paste
   bool _follow = false;   // the caret moved, so the next layout scrolls it into view
+  bool _landing = false;  // by a jump or a find, so it shows with the rows around it
   double _looks_at = 0.0; // the second it next looks for files gone
   Caret _blink;           // the caret's mark, as it blinks
   // The name jump looked for last, and where it found it, which a jump from one of those

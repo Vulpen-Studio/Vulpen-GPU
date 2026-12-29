@@ -41,6 +41,9 @@ public:
   void move(float rows);
   // As far as it must, so the row shows.
   void show(std::size_t row);
+  // As show, but a row out of sight shows a third of the way down, so what stands before
+  // it and after it shows too, as where a jump goes is read.
+  void land(std::size_t row);
   // A frame's scroll while a drag selects past the rows shown, by how many rows past them
   // the pointer is, below 0 before them: on a little, the farther past the faster, so a
   // selection reaches the rows that do not show.

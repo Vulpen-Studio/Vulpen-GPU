@@ -828,11 +828,17 @@ void Text::lay_out(VP::Cook &frame, const Grid &grid) {
 }
 
 // The first row and column shown, scrolled so the caret shows once it moved; the wheel
-// alone may leave it out of view.
+// alone may leave it out of view. Where a jump or a find put it shows with the rows
+// around it, not at the edge a key would scroll it to.
 void Text::follow(Document &document) {
+  const bool landing = std::exchange(_landing, false);
   if (!std::exchange(_follow, false))
     return;
-  document.scroll.show(piece_of(document, document.caret));
+  const std::size_t row = piece_of(document, document.caret);
+  if (landing)
+    document.scroll.land(row);
+  else
+    document.scroll.show(row);
   document.columns.show(document.caret.column);
 }
 
@@ -1185,6 +1191,7 @@ void Text::reveal(VP::FilePort &files,
   Document &document = _documents[_shown];
   document.anchor = at(document, row, column);
   document.caret = at(document, row, column + length);
+  _landing = true;
 }
 
 // A place given as path:row, or path:row:column, as jump answers one and a build's errors
@@ -1931,7 +1938,7 @@ void Text::find(VP::Call &call) {
     if (found != std::string::npos && (step < rows || found < from.column)) {
       document.anchor = {row, found};
       document.caret = {row, found + wanted.size()};
-      _follow = true;
+      _follow = _landing = true;
       call.reply(
           std::format("found {} in {}, row {}", wanted, label_of(document), row + 1));
       return;

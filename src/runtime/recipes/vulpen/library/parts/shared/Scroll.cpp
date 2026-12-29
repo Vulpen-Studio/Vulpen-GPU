@@ -51,6 +51,12 @@ inline void Scroll::show(std::size_t row) {
   move(0.0f);
 }
 
+inline void Scroll::land(std::size_t row) {
+  if (row < first() || row >= first() + _shown)
+    _first = static_cast<float>(row - std::min(row, _shown / 3));
+  move(0.0f);
+}
+
 inline void Scroll::drift(float past) {
   if (past != 0.0f)
     move((past + std::copysign(1.0f, past)) * drift_rows);

@@ -95,6 +95,27 @@ void cases(Bench &bench) {
                 scroll.show(row);
                 return row >= 100 || (scroll.first() <= row && row < scroll.first() + 10);
               });
+  bench.sweep("Scroll.cpp/Scroll::land", [](float first, std::size_t row) {
+    ::Scroll scroll = fitted();
+    scroll.move(first);
+    scroll.land(row);
+    return scroll.first();
+  });
+  bench.holds(
+      "Scroll.cpp/Scroll::land",
+      "a row in sight moves nothing, and one out of sight shows with three rows of "
+      "the ten before it, or as many as there are",
+      [](float first, std::size_t row) {
+        ::Scroll scroll = fitted();
+        scroll.move(first);
+        const std::size_t was = scroll.first();
+        scroll.land(row);
+        if (row >= was && row < was + 10)
+          return scroll.first() == was;
+        return row >= 100 ||
+               scroll.first() ==
+                   std::min<std::size_t>(row - std::min<std::size_t>(row, 3), 90);
+      });
   bench.sweep("Scroll.cpp/Scroll::drift", [](float past) {
     ::Scroll scroll = fitted();
     scroll.move(40.0f);
