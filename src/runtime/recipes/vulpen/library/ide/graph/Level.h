@@ -43,6 +43,7 @@ struct Source {
   std::string top;
   std::uint64_t changes = 0; // the relations' readings, and git's
   std::uint64_t git = 0;
+  std::uint64_t manifest = 0; // the view's, as its file was last read
   bool extras = true;
   std::string
       isolate; // the boxes shown alone, as the isolate param names them; none: all
@@ -51,8 +52,8 @@ struct Source {
     return edited == other.edited && flat == other.flat && hosted == other.hosted &&
            ports.data() == other.ports.data() && ports.size() == other.ports.size() &&
            inside == other.inside && folder == other.folder && top == other.top &&
-           changes == other.changes && git == other.git && extras == other.extras &&
-           isolate == other.isolate;
+           changes == other.changes && git == other.git && manifest == other.manifest &&
+           extras == other.extras && isolate == other.isolate;
   }
 };
 
@@ -80,8 +81,12 @@ public:
     _laid = _placed = false;
   }
 
-  void lay_out(const Arranged &arranged, std::span<const Shows> shows, glm::uvec2 cell) {
-    _layout.lay_out(_boxes, arranged, shows, cell);
+  // The lines the manifest's box lists are scrolled so many columns across and rows down.
+  void lay_out(const Arranged &arranged,
+               std::span<const Shows> shows,
+               glm::uvec2 scrolled,
+               glm::uvec2 cell) {
+    _layout.lay_out(_boxes, arranged, shows, scrolled, cell);
     _cell = cell;
     _laid = _placed = true;
   }

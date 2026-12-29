@@ -393,7 +393,7 @@ private:
             text + glm::vec2(0.0f, static_cast<float>((slot + 1) * cell.y));
         if (row == more_row) {
           _more.clear();
-          std::format_to(std::back_inserter(_more), more_text, placed.more);
+          write_more(scene.level.box(at).lines, placed);
           write_row(scene,
                     scene.sight.on_screen(left),
                     _more,
@@ -401,6 +401,16 @@ private:
                     room(end),
                     _over,
                     written);
+          continue;
+        }
+        if (scene.level.box(at).lines) {
+          write_line(scene,
+                     rows[row].text,
+                     rows[row].runs,
+                     left - glm::vec2(static_cast<float>(placed.across) * wide, 0.0f),
+                     room(end),
+                     heated ? std::optional(VP_VIEW::role("text")) : std::nullopt,
+                     written);
           continue;
         }
         const std::string &port = rows[row].written;
@@ -464,31 +474,57 @@ private:
                   const VP_VIEW::Rect &room,
                   Labels &written) const {
     const glm::uvec2 cell = scene.level.cell();
-    const auto wide = static_cast<float>(cell.x);
     const auto bottom =
         static_cast<float>(room.offset.y) + static_cast<float>(room.extent.y);
     for (std::size_t row = 0; row < code.size(); ++row) {
       const glm::vec2 left = text + glm::vec2(0.0f, static_cast<float>(row * cell.y));
       if (scene.sight.on_screen(left).y >= bottom)
         break;
-      const std::span<const std::pair<std::size_t, std::uint32_t>> runs = code[row].runs;
-      const std::string_view line = code[row].text;
-      for (std::size_t run = 0; run < runs.size(); ++run) {
-        const auto [from, role] = runs[run];
-        const std::size_t to = run + 1 < runs.size() ? runs[run + 1].first : line.size();
-        const std::size_t inked = std::min(line.find_first_not_of(' ', from), to);
-        if (inked == to)
-          continue;
-        write_row(scene,
-                  scene.sight.on_screen(
-                      left + glm::vec2(static_cast<float>(inked) * wide, 0.0f)),
-                  line.substr(inked, to - inked),
-                  role,
-                  room,
-                  _over,
-                  written);
-      }
+      write_line(scene, code[row].text, code[row].runs, left, room, {}, written);
     }
+  }
+
+  // A line of a file, each run of it in its own role, or all in the one given.
+  void write_line(const Scene &scene,
+                  std::string_view line,
+                  std::span<const std::pair<std::size_t, std::uint32_t>> runs,
+                  glm::vec2 left,
+                  const VP_VIEW::Rect &room,
+                  std::optional<std::uint32_t> all,
+                  Labels &written) const {
+    const auto wide = static_cast<float>(scene.level.cell().x);
+    for (std::size_t run = 0; run < runs.size(); ++run) {
+      const auto [from, role] = runs[run];
+      const std::size_t to = run + 1 < runs.size() ? runs[run + 1].first : line.size();
+      const std::size_t inked = std::min(line.find_first_not_of(' ', from), to);
+      if (inked == to)
+        continue;
+      write_row(
+          scene,
+          scene.sight.on_screen(left + glm::vec2(static_cast<float>(inked) * wide, 0.0f)),
+          line.substr(inked, to - inked),
+          all.value_or(role),
+          room,
+          _over,
+          written);
+    }
+  }
+
+  // What the row standing for those a box lists and does not show reads: how many come
+  // after; of a file's lines, which scroll, how many are above those that show too.
+  void write_more(bool lines, const Placed &placed) {
+    const auto out = std::back_inserter(_more);
+    const std::string_view many = (placed.more != 0 ? placed.more : placed.past) == 1
+                                      ? std::string_view()
+                                      : std::string_view("s");
+    if (!lines)
+      std::format_to(out, more_text, placed.more);
+    else if (placed.past == 0)
+      std::format_to(out, more_lines_text, placed.more, many);
+    else if (placed.more == 0)
+      std::format_to(out, past_lines_text, placed.past, many);
+    else
+      std::format_to(out, both_lines_text, placed.past, placed.more, many);
   }
 
   // What of the row shows, a Label a piece: inside the area, and not under a box over it,

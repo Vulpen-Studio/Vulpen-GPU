@@ -52,6 +52,7 @@ void Graph::bind(VP::Bind &node) {
   _tip = &node.output<VP_VIEW::Items>("tip");
   _tip_place = &node.output<VP_VIEW::Rect>("tip-place");
   _heating.bind(node);
+  _manifest_path.clear(); // as a bind closes what a cook opened
   _manhattan =
       !node.sets("manhattan") || manhattan_of(node.param<std::string>("manhattan"));
   _isolate = VP::unquoted(node.param<std::string>("isolate", ""));
@@ -178,6 +179,7 @@ void Graph::cook(VP::Cook &frame) {
   _now.git = _git ? _git->changes : 0;
   _now.extras = _extras;
   _now.isolate = _isolate;
+  follow_manifest(frame, folder ? nullptr : edited);
   if (_extras != _level.source().extras)
     keep_places(frame);
   if (!(_now == _level.source()))
@@ -203,7 +205,8 @@ void Graph::cook(VP::Cook &frame) {
     _level.lay_anew();
   const auto lay_out = [&] {
     if (room && (!_level.laid() || cell != _level.cell()))
-      _level.lay_out(_places.arranged(), _panes.shows(_level.boxes()), cell);
+      _level.lay_out(
+          _places.arranged(), _panes.shows(_level.boxes()), glm::uvec2(_scrolled), cell);
   };
   lay_out();
   if (room && _eye.due(_area->extent))
@@ -424,6 +427,7 @@ void Graph::show(std::string_view name) {
   _eye.aim_again();
   _grab.reset();
   _select_from.reset();
+  _scrolled = {};
 }
 
 // A box pressed may be one the boxes no longer hold. A level shown anew starts at home,
@@ -460,7 +464,8 @@ void Graph::build(VP::FilePort &files, const VP::View *edited, const VP::View *f
                      _git,
                      _extras,
                      named_of(split_names(_isolate),
-                              folder.empty() ? base : std::filesystem::path(_now.top)));
+                              folder.empty() ? base : std::filesystem::path(_now.top)),
+                     _manifest ? manifest_lines(files.text(*_manifest)) : Lines());
   }
   _level.build(_now, std::move(boxes), std::move(base));
   _bar_stale = true; // a folder's boxes are named another way than a view's
@@ -544,8 +549,9 @@ void Graph::follow(VP::Cook &frame, bool room, const VP::Event &event) {
              !on_interacting(_pointer))
       _zooming = _pointer;
   } else if (event.kind == VP::Event::Kind::wheel && room && inside(*_area, _pointer)) {
-    // With control over a box's image, the image zooms about the pointer; over one
-    // that takes the pointer, its project turns it, as the hand gives it.
+    // With control over a box's image, the image zooms about the pointer, and over the
+    // manifest's lines they scroll; over an image that takes the pointer, its project
+    // turns it, as the hand gives it.
     if (on_interacting(_pointer))
       return;
     if (const std::size_t at = _control ? sight().image_under(_pointer) : no_box;
@@ -555,6 +561,10 @@ void Graph::follow(VP::Cook &frame, bool room, const VP::Event &event) {
           .wheel(event.turn.y,
                  (_pointer - glm::vec2(shows.offset)) /
                      glm::max(glm::vec2(shows.extent), glm::vec2(1.0f)));
+    } else if (const std::size_t listing =
+                   _control ? sight().lines_under(_pointer) : no_box;
+               listing != no_box) {
+      scroll(listing, event.turn);
     } else {
       turn(frame, event.turn.y, _pointer);
     }
@@ -760,13 +770,21 @@ void Graph::release(VP::Cook &frame, bool room) {
 // lies outside naming what a relation reaches, a folder showing in the graph; a box's
 // name and its ports open none, nor the rest of a row past its name, which is the box's,
 // as a second press there goes into a node. Whether one was opened. open shows the panel
-// it hands the file to, as it does for a line typed.
+// it hands the file to, as it does for a line typed. On a line of the manifest it opens
+// there, the caret at that line, as jump takes a place.
 bool Graph::open(VP::Cook &frame, std::size_t at) {
   const std::size_t row = sight().row_under(at, _pointer);
   const std::filesystem::path opened =
       row == title_row ? _level.box(at).opens
                        : (row < _level.box(at).rows ? _level.rows(at)[row].opens
                                                     : std::filesystem::path());
+  if (_level.box(at).lines && row < _level.box(at).rows) {
+    frame.commands().send(std::format(
+        "jump {}",
+        VP::quoted(std::format(
+            "{}:{}", opened.generic_string(), _level.boxes().manifest.first + row))));
+    return true;
+  }
   if (opened.empty() ||
       (row != title_row && !sight().on_text(at, _level.rows(at)[row].text, _pointer)))
     return false;
@@ -864,6 +882,37 @@ void Graph::follow_panes(VP::Cook &frame) {
     _panes.take(*std::move(previews));
     _level.lay_anew();
   }
+}
+
+// The manifest of the view shown, read as its box is built, and again once it changed on
+// disk, as a param set on it does; none while a folder shows, whose boxes are files. One
+// that cannot be read lists no line, its cause logged once (RC04).
+void Graph::follow_manifest(VP::Cook &frame, const VP::View *edited) {
+  if (!edited || edited->file.empty()) {
+    _manifest.reset();
+    _manifest_path.clear();
+  } else if (edited->file != _manifest_path) {
+    _manifest_path = edited->file;
+    _manifest.reset();
+    try {
+      _manifest = frame.file(
+          std::filesystem::absolute(_manifest_path).lexically_normal().string());
+    } catch (const std::runtime_error &failure) {
+      frame.log(VP::Level::error, failure.what());
+    }
+  }
+  _now.manifest = _manifest ? frame.files().version(*_manifest) : 0;
+}
+
+// The wheel with control over the manifest's box scrolls its lines, down, or across as it
+// turns sideways or with shift held, as the editor's, a turn up showing those above.
+void Graph::scroll(std::size_t at, glm::vec2 turn) {
+  const Placed &placed = _level.placed(at);
+  const glm::vec2 most(static_cast<float>(placed.across_most),
+                       static_cast<float>(placed.past + placed.more));
+  const glm::vec2 by = (_shift ? glm::vec2(turn.y, 0.0f) : turn) * scrolled_lines;
+  _scrolled = glm::clamp(glm::min(_scrolled, most) - by, glm::vec2(0.0f), most);
+  _level.lay_anew();
 }
 
 // Whether a point is on the image of the box whose node interact names, while it shows

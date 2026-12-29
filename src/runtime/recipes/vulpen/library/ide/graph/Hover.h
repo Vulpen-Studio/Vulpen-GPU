@@ -188,6 +188,45 @@ void tell_more(VP_VIEW::Items &tip, std::span<const BoxRow> rows, std::size_t wi
   }
 }
 
+// What the view says of the node or the hosted view a box is, a row an Item: where its
+// section of the manifest starts, and the lines of it, its params among them, past the
+// blanks and the comments; then what each connection brings it and takes from it. None of
+// a node a recipe brings, which the manifest names nowhere, but its connections.
+void tell_node(VP_VIEW::Items &tip, const Boxes &boxes, const Box &box) {
+  const std::vector<CodeRow> &rows = boxes.manifest.rows;
+  const std::string said = std::format("{} \"{}\"", box.view ? "view" : "node", box.name);
+  for (std::size_t row = 0; row < rows.size(); ++row) {
+    if (!VP::trim(rows[row].text).starts_with(std::format("[{}]", said)))
+      continue;
+    tip.push_back({.label = std::format(
+                       "{}:{} {}", manifest_name, boxes.manifest.first + row, said)});
+    while (++row < rows.size() && !VP::trim(rows[row].text).starts_with('['))
+      if (const std::string_view line = VP::trim(rows[row].text);
+          !line.empty() && !line.starts_with('#'))
+        tip.push_back({.label = std::string(line)});
+    break;
+  }
+  const auto inside = [&](const VP::Endpoint &end) {
+    return VP::within(end.node, box.name);
+  };
+  // As the box's row names a port, past the box's own name.
+  const auto port = [&](const VP::Endpoint &end) {
+    return end.view() ? std::string(window_port) : end.text().substr(box.name.size() + 1);
+  };
+  for (const VP::Connection &connection : boxes.connections) {
+    const bool writes = inside(connection.from);
+    std::string to;
+    for (const VP::Endpoint &reader : connection.to)
+      if (inside(reader) && !writes)
+        tip.push_back({.label = std::format(
+                           "reads {} from {}", port(reader), connection.from.text())});
+      else if (!inside(reader) && writes)
+        to.append(to.empty() ? "" : ", ").append(reader.text());
+    if (!to.empty())
+      tip.push_back({.label = std::format("writes {} to {}", port(connection.from), to)});
+  }
+}
+
 // Where a tip shows, its rows in cells of the font's own size: beside the pointer, below
 // it and to its right, or where that leaves the area, above it or to its left, kept a
 // cell inside the area, and as wide as its widest row, or the area, which cuts the rows

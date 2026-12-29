@@ -385,6 +385,28 @@ void cases(Bench &bench) {
     };
     tell(rows, stories);
   });
+  bench.check("Graph.cpp/the manifest's lines", [](Rows &rows) {
+    static constexpr Story stories[] = {
+        {"scrolled in a box too small for them",
+         "press view.vlp br; to by -100,-300; release; to by -20,-40; hold control; "
+         "wheel -1; wheel -40; wheel 2; hold shift; wheel -2; wheel -40; wheel 1; free "
+         "shift; wheel 40; free control; to ...*; wheel 1"},
+        {"scrolled where all of them show",
+         "to view.vlp; hold control; wheel -3; hold shift; wheel -3; free shift; free "
+         "control"},
+        {"scrolled, then its box as large as before, and another level",
+         "press view.vlp br; to by 0,-300; release; to by -20,-40; hold control; wheel "
+         "-2; free control; arrange; cd draw; cd .."},
+        {"a second press on one, and on the name",
+         "twice version*; release; twice view.vlp"},
+        {"a right press on one", "right version*"},
+        {"found by a word", "select find invocations; select find version"},
+        {"what they say of a node and a view",
+         "to sim; to draw; to lone; to inner; cd draw; to shade; to Draw.vert"},
+        {"none in a folder", "cd ../lib; to Lib.h; cd ../game; to view.vlp"},
+    };
+    tell(rows, stories);
+  });
   bench.check("Graph.cpp/two graphs of one view", [](Rows &rows) {
     static constexpr Story stories[] = {
         {"each line to the one in focus",

@@ -114,6 +114,8 @@ private:
   void preview_code(VP::Call &call);
   bool on_interacting(glm::vec2 point) const;
   void hand(VP::Cook &frame);
+  void follow_manifest(VP::Cook &frame, const VP::View *edited);
+  void scroll(std::size_t at, glm::vec2 turn);
   void pan_image(glm::vec2 to);
   // Where what the level shows lies on screen, as the eye is now.
   Sight sight() const;
@@ -154,8 +156,8 @@ private:
   // While one shows no tip shows under it, and the next left press is the menu's.
   std::optional<std::string> _menu_asked;
   std::string _menu_shown;
-  VP_VIEW::Graphs *_graphs = nullptr;       // those, then itself
-  bool _head = false; // it answers the graph's commands for all of them
+  VP_VIEW::Graphs *_graphs = nullptr; // those, then itself
+  bool _head = false;                 // it answers the graph's commands for all of them
   std::string
       _last; // the graph in focus last, or its terminal, which the commands act on
   Tab _tab;  // where it is, as its place and its tab's words say it
@@ -190,6 +192,11 @@ private:
   Level _level; // what the graph shows, which it alone builds, lays out and selects in
   Source _now;  // what this frame would build it from, kept so a frame allocates nothing
   const VP_VIEW::GitStatus *_git = nullptr; // a connection's; none for none
+  // The view's manifest, whose lines its box lists, opened by that path; and how far the
+  // lines are scrolled, across and down, with the fraction a touchpad's small turns add.
+  std::filesystem::path _manifest_path;
+  std::optional<VP::File> _manifest;
+  glm::vec2 _scrolled{};
   Closing _closing;
   Places _places;         // where a person put the boxes, and the file keeping that
   std::size_t _lines = 0; // the lines undo could take back as this frame's cook began

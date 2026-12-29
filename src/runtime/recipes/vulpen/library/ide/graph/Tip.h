@@ -38,9 +38,10 @@ struct Pointing {
 
 // Writes into an empty tip what lies under the pointer, and returns where it shows, of no
 // extent for none. With control over a box's image that is what control does there; else
-// a box's rows past listed_room, its name or row the box cuts short, whole, or what it
-// costs; else the rows of the curve there, or a row each of the curves when several
-// share the place, as a lane's do.
+// a box's rows past listed_room, or what scrolls a file's lines there; its name or row
+// the box cuts short, whole; or what it costs, and what the view says of its node; else
+// the rows of the curve there, or a row each of the curves when several share the place,
+// as a lane's do.
 VP_VIEW::Rect write_tip(VP_VIEW::Items &tip,
                         const Scene &scene,
                         std::span<const VP_VIEW::Relation> relations,
@@ -64,7 +65,9 @@ VP_VIEW::Rect write_tip(VP_VIEW::Items &tip,
       seen != no_box) {
     const std::string &image = *scene.panes.image_in(level.box(seen));
     tip.push_back({.label = told_look(image, scene.panes.seen(image).zoom)});
-  } else if (scene.sight.toggle_under(pointing.at) != no_box)
+  } else if (rested != no_box && row == more_row && level.box(rested).lines)
+    tip.push_back({.label = std::string(told_lines)});
+  else if (scene.sight.toggle_under(pointing.at) != no_box)
     tip.push_back({.label = std::string(interact_param)});
   else if (rested != no_box && row == more_row && pointing.cell.x > 0) {
     const Placed &placed = level.placed(rested);
@@ -76,10 +79,14 @@ VP_VIEW::Rect write_tip(VP_VIEW::Items &tip,
                    level.boxes(), level.placed(rested), rested, row, level.cell()))
                   .empty())
     tip.push_back({.label = std::move(whole)});
-  else if (at < scene.heating.weights.size() && pointing.cell.x > 0 &&
-           (told(scene.heating.weights[at]) || scene.heating.asks(at))) {
-    tell_cost(tip, level.box(at).title, scene.heating.weights[at], width());
-    tell_table(tip, scene.heating, at, level.box(at).title, width());
+  else if (at != no_box) {
+    if (at < scene.heating.weights.size() && pointing.cell.x > 0 &&
+        (told(scene.heating.weights[at]) || scene.heating.asks(at))) {
+      tell_cost(tip, level.box(at).title, scene.heating.weights[at], width());
+      tell_table(tip, scene.heating, at, level.box(at).title, width());
+    }
+    if (rested != no_box && level.box(at).role)
+      tell_node(tip, level.boxes(), level.box(at));
   } else if (scene.near.size() == 1)
     tell(tip, level.boxes(), scene.near.front().second, relations, level.base());
   else

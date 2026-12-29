@@ -36,6 +36,13 @@ constexpr std::int32_t name_margin = 1; // in cells, either side of a row in its
 constexpr glm::uvec2 least_cells{4, 1};
 // What the row standing for the rows a box lists past those it shows reads.
 constexpr std::string_view more_text = "... {} more";
+// The same of a file's lines, and of those scrolled past, above the ones that show.
+constexpr std::string_view more_lines_text = "... {} more line{}";
+constexpr std::string_view past_lines_text = "... {} line{} above";
+constexpr std::string_view both_lines_text = "... {} above, {} more line{}";
+// As wide as a box starts for the lines of a file, in columns: most of them show whole,
+// and a longer one shows the rest as the box is scrolled across or made wider.
+constexpr std::size_t line_columns = 56;
 // A preview under a box's rows: as tall, as it first shows an image, as this share of the
 // box's width, or as many rows as it first shows of a file; and never less than
 // preview_least rows. Its divider is a pixel tall at the top of it.
@@ -91,6 +98,11 @@ struct Placed {
   std::size_t listed = 0;
   std::size_t more = 0;
   std::size_t after = 0;
+  // Of a file's lines, how many of those it lists are scrolled past, above the ones that
+  // show, and how many columns of each, left of them; and how many columns may be.
+  std::size_t past = 0;
+  std::size_t across = 0;
+  std::size_t across_most = 0;
   std::size_t column = 0;
   // Where its rows end, from its top, and the preview under them starts: as tall as it
   // is, for a box showing none. Its rows' part as it is without a preview, which its
@@ -178,10 +190,12 @@ public:
   void lay_out(const Boxes &boxes,
                const Arranged &arranged,
                std::span<const Shows> shows,
+               glm::uvec2 scrolled,
                glm::uvec2 cell) {
     const std::size_t count = boxes.boxes.size();
     _placed.assign(count, {});
     _shows = shows;
+    _scrolled = scrolled;
     // Cleared, not made anew, so a layout allocates nothing once they grew (CPP10).
     _lanes.clear();
     legs(boxes);
@@ -229,29 +243,40 @@ public:
   // How many rows a box shows below its name: its own, those it lists that show, one for
   // the rest, and those after them.
   static std::size_t shown_rows(const Placed &placed) {
-    return placed.list_from + placed.listed + (placed.more != 0 ? 1 : 0) + placed.after;
+    return placed.list_from + placed.listed + (cuts(placed) ? 1 : 0) + placed.after;
+  }
+
+  // Whether it lists rows that do not show, which one row then stands for.
+  static bool cuts(const Placed &placed) {
+    return placed.past + placed.more != 0;
   }
 
   // The row a box shows at a place below its name; more_row for the row standing for the
   // rest.
   static std::size_t row_at(const Placed &placed, std::size_t slot) {
     const std::size_t listed_end = placed.list_from + placed.listed;
-    if (slot < listed_end)
+    if (slot < placed.list_from)
       return slot;
-    if (placed.more != 0 && slot == listed_end)
+    if (slot < listed_end)
+      return slot + placed.past;
+    if (cuts(placed) && slot == listed_end)
       return more_row;
-    return slot + (placed.more != 0 ? placed.more - 1 : 0);
+    return slot + placed.past + placed.more - (cuts(placed) ? 1 : 0);
   }
 
   // Where a box shows a row below its name: one it lists past those it shows, at the row
-  // standing for the rest.
+  // standing for the rest; one scrolled past, at its name.
   static std::size_t slot_of(const Placed &placed, std::size_t row) {
     const std::size_t listed_end = placed.list_from + placed.listed;
-    if (row == title_row || row < listed_end)
+    if (row == title_row || row < placed.list_from)
       return row;
-    if (row < listed_end + placed.more)
+    if (row < placed.list_from + placed.past)
+      return title_row;
+    if (row < listed_end + placed.past)
+      return row - placed.past;
+    if (row < listed_end + placed.past + placed.more)
       return listed_end;
-    return row - (placed.more != 0 ? placed.more - 1 : 0);
+    return row - placed.past - placed.more + (cuts(placed) ? 1 : 0);
   }
 
   // Where a box's rows end, from its top: its name and the rows it shows, a pad above and
@@ -299,7 +324,7 @@ private:
     const Shows wants = box < _shows.size() ? _shows[box] : Shows{};
     Placed &placed = _placed[box];
     placed.list_from = shown.list_from;
-    placed.listed = std::min(shown.listed, listed_room);
+    placed.listed = std::min(shown.listed, shown.lines ? line_room : listed_room);
     placed.more = shown.listed - placed.listed;
     placed.after = shown.rows - shown.list_from - shown.listed;
     // Each row as wide as the mark at what a preview shows, which may be any of them.
@@ -310,10 +335,13 @@ private:
       widest = std::max(
           widest,
           row == more_row
-              ? std::formatted_size(more_text, placed.more)
+              ? (shown.lines ? std::formatted_size(more_lines_text, placed.more, 's')
+                             : std::formatted_size(more_text, placed.more))
               : rows[row].text.size() + rows[row].written.size() + marked +
                     (rows[row].text.empty() || rows[row].written.empty() ? 0 : 1));
     }
+    if (shown.lines)
+      widest = std::min(widest, line_columns);
     const std::int32_t text = static_cast<std::int32_t>(widest * cell.x) + 2 * margin;
     placed.natural = glm::uvec2(on_lines(text), on_lines(rows_end(box, cell)));
     placed.least = glm::uvec2(least_of(cell));
@@ -332,6 +360,8 @@ private:
           std::max(kept->second.x, static_cast<std::int32_t>(placed.least.y)));
     if (sized != arranged.sizes.end() || kept != arranged.previews.end())
       list_in(placed, shown.listed, cell);
+    if (shown.lines)
+      scroll(placed, rows, cell);
     placed.split = static_cast<std::int32_t>(placed.extent.y);
     if (wants.any())
       under_rows(placed,
@@ -339,6 +369,22 @@ private:
                  kept == arranged.previews.end() ? std::nullopt
                                                  : std::optional(kept->second.y),
                  cell);
+  }
+
+  // The lines a file's box lists, as far down and across as they are scrolled, no farther
+  // than its last line and the end of its longest; how wide it starts is as unscrolled,
+  // so it keeps its size as they scroll.
+  void scroll(Placed &placed, std::span<const BoxRow> rows, glm::uvec2 cell) const {
+    std::size_t longest = 0;
+    for (const BoxRow &row : rows)
+      longest = std::max(longest, row.text.size());
+    const std::size_t room =
+        placed.extent.x / cell.x - std::min(placed.extent.x / cell.x, 2u * name_margin);
+    placed.across_most = longest - std::min(longest, room);
+    placed.across = std::min<std::size_t>(_scrolled.x, placed.across_most);
+    if (placed.listed != 0)
+      placed.past = std::min<std::size_t>(_scrolled.y, placed.more);
+    placed.more -= placed.past;
   }
 
   // A preview under a box's rows: as tall as a person made it, or as it starts, an
@@ -856,6 +902,7 @@ private:
   }
 
   std::vector<Placed> _placed;
+  glm::uvec2 _scrolled{};        // the lines of a file a box lists, across and down
   std::span<const Shows> _shows; // by box, what each shows under its rows, as laid out
   std::vector<Leg> _legs;        // by end
   std::vector<Walk> _walked;

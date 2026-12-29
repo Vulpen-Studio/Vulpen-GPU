@@ -60,6 +60,7 @@ constexpr std::uint32_t character_room = 32768; // their characters
 // A curve a line and a corner of each reader's way, as many as its levels have.
 constexpr std::uint32_t curve_room = 8192;
 constexpr std::int32_t border_width = 1; // in pixels
+constexpr float scrolled_lines = 3.0f; // or columns, a step of the wheel, as an editor's
 // The band behind a box's name: the fill blended this far toward what the box is, as its
 // border says, so the name reads as a tab apart from the rows it lists, and no further
 // than the text on it still reads.
@@ -186,9 +187,10 @@ std::optional<std::string> host_of(Port &port, std::string_view name) {
 }
 
 // A path as a line sent takes it, from where vulpen started, as the prompt names its
-// folder, and ./ before a name at the top, which open would take for a file the view holds
-// by name, but not before . or the .. of a folder above; the menus name it from where the prompt is, in the lines they hand the
-// terminal, and so does a tab's word, given the place.
+// folder, and ./ before a name at the top, which open would take for a file the view
+// holds by name, but not before . or the .. of a folder above; the menus name it from
+// where the prompt is, in the lines they hand the terminal, and so does a tab's word,
+// given the place.
 std::string
 typed_path(const std::filesystem::path &path,
            const std::filesystem::path &from = std::filesystem::current_path()) {
@@ -323,6 +325,11 @@ float corner_in(const VP_VIEW::Rect &box, float most) {
   return std::min(
       most, static_cast<float>(std::min(box.extent.x, box.extent.y)) * corner_share);
 }
+
+// What control does over the lines of a file a box lists, which the row standing for
+// those that do not show tells.
+constexpr std::string_view told_lines =
+    "control with the wheel scrolls the lines, and with shift across them";
 
 // What control does over a box's image while it is held there, so a press or a turn that
 // moves nothing says why: whole, the image fills its box and no edge shows, so only

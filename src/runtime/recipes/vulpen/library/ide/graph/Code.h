@@ -138,4 +138,22 @@ code_rows(std::string_view text, std::string_view path, std::optional<RowRange> 
   return rows;
 }
 
+// The lines of a view's manifest from its first section, past the comment that heads it,
+// to the last that holds anything, and the first one's number, counted from 1.
+struct Lines {
+  std::vector<CodeRow> rows;
+  std::size_t first = 1;
+};
+
+Lines manifest_lines(std::string_view text) {
+  const std::size_t section = text.starts_with('[') ? 0 : text.find("\n[") + 1;
+  Lines lines{.rows = {}, .first = row_count(text.substr(0, section))};
+  lines.rows = code_rows(
+      text, "view.vlp", RowRange{.first = lines.first, .last = row_count(text)});
+  while (!lines.rows.empty() &&
+         lines.rows.back().text.find_first_not_of(' ') == std::string::npos)
+    lines.rows.pop_back();
+  return lines;
+}
+
 } // namespace

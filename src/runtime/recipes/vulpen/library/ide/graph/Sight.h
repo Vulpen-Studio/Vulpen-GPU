@@ -223,6 +223,13 @@ public:
     return VP_VIEW::contains(cut(pane(at), _area), point) ? at : no_box;
   }
 
+  // The box drawn over the others at a point that lists the lines of a file, which
+  // control with the wheel scrolls; none for none.
+  std::size_t lines_under(glm::vec2 point) const {
+    const std::size_t at = hit(point);
+    return at != no_box && _level.box(at).lines ? at : no_box;
+  }
+
   // The row of a box under a point, among its rows; title_row for its name's, more_row
   // for the row standing for those it lists past what shows, and one past them below
   // them.
