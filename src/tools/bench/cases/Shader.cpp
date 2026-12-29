@@ -340,6 +340,17 @@ void cases(Bench &bench) {
     const Instruction parameter{spirv::op_function_parameter, {in_pointer, made}};
     does("a read through a parameter", {parameter, element});
     does("a store through a parameter", {parameter, element, store});
+    does("a store through what a call returned",
+         {{spirv::op_function_call, {in_pointer, made, other}}, element, store});
+    does("a store through a member taken from a value",
+         {{spirv::op_composite_extract, {in_pointer, made, other, 0}}, element, store});
+    const Instruction held{spirv::op_function_parameter, {in_pointer, given}};
+    does("a cast to a buffer that writes",
+         {held, {spirv::op_bitcast, {loose_pointer, made, given}}});
+    does("a cast to a buffer declared read only",
+         {held, {spirv::op_bitcast, {in_pointer, made, given}}});
+    does("a store through a cast to a buffer declared read only",
+         {held, {spirv::op_bitcast, {in_pointer, made, given}}, element, store});
     // The atomics that write lie in one run of opcodes; an atomic load, one before it,
     // writes nothing.
     for (const auto &[name, opcode] : {std::pair{"load", spirv::op_atomic_exchange - 2},

@@ -54,6 +54,8 @@ views/mistakes/wrong/Wrong.comp.spv -> fields [float amount at 0, float values a
 a buffer of 64-bit ints -> fields [ x at 0 stride 8 read_write] block 16 frame [] frame_size 0 workgroup [0, 0, 0] outputs [] inputs []
 a buffer of 64-bit uints -> fields [ x at 0 stride 8 read_write] block 16 frame [] frame_size 0 workgroup [0, 0, 0] outputs [] inputs []
 a buffer of doubles -> fields [ x at 0 stride 8 read_write] block 16 frame [] frame_size 0 workgroup [0, 0, 0] outputs [] inputs []
+a cast to a buffer declared read only -> fields [] block 0 frame [] frame_size 0 workgroup [0, 0, 0] outputs [] inputs []
+a cast to a buffer that writes -> throws runtime_error: "made casts a In, a buffer VP_READS declares read only, to one th...P_READS declares" (184 characters, hash db01dc0118e088b0)
 a double -> throws runtime_error: "<root>/made.spv is damaged: pass block field x has a type this b... or a DepthWrite" (183 characters, hash 1b41ce83cfd6ad99)
 a float at offset 0 -> fields [float x at 0] block 16 frame [] frame_size 0 workgroup [0, 0, 0] outputs [] inputs []
 a float at offset 4294967276 -> fields [float x at 4294967276] block 4294967280 frame [] frame_size 0 workgroup [0, 0, 0] outputs [] inputs []
@@ -62,7 +64,10 @@ a float at offset 4294967295 -> fields [float x at 4294967295] block 16 frame []
 a read through a parameter -> fields [] block 0 frame [] frame_size 0 workgroup [0, 0, 0] outputs [] inputs []
 a store into an image of format 15 -> fields [] block 0 frame [] frame_size 0 workgroup [0, 0, 0] outputs [] inputs [] stores ["r8"]
 a store into an image of format 16 -> fields [] block 0 frame [] frame_size 0 workgroup [0, 0, 0] outputs [] inputs [] stores ["no"]
+a store through a cast to a buffer declared read only -> throws runtime_error: "made writes a In, a buffer VP_READS declares read only, so no barrier guards the write (V10): declare it VP_BUFFER to read and write it, or VP_WRITES"
+a store through a member taken from a value -> throws runtime_error: "made writes a In, a buffer VP_READS declares read only, so no barrier guards the write (V10): declare it VP_BUFFER to read and write it, or VP_WRITES"
 a store through a parameter -> throws runtime_error: "made writes a In, a buffer VP_READS declares read only, so no barrier guards the write (V10): declare it VP_BUFFER to read and write it, or VP_WRITES"
+a store through what a call returned -> throws runtime_error: "made writes a In, a buffer VP_READS declares read only, so no barrier guards the write (V10): declare it VP_BUFFER to read and write it, or VP_WRITES"
 a struct of no member and no name -> throws runtime_error: "<root>/made.spv is damaged: pass block field x has a type this b... or a DepthWrite" (183 characters, hash 1b41ce83cfd6ad99)
 a struct's member 16382 -> fields [] block 0 frame [] frame_size 0 workgroup [0, 0, 0] outputs [] inputs []
 a struct's member 16383 -> throws runtime_error: "<root>/made.spv is damaged: a struct's member 16383 is past the 16383 SPIR-V allows"

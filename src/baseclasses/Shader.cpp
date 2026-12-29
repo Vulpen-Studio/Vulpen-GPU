@@ -37,6 +37,7 @@ constexpr std::uint32_t op_type_runtime_array = 29;
 constexpr std::uint32_t op_type_struct = 30;
 constexpr std::uint32_t op_type_pointer = 32;
 constexpr std::uint32_t op_function_parameter = 55;
+constexpr std::uint32_t op_function_call = 57;
 constexpr std::uint32_t op_variable = 59;
 constexpr std::uint32_t op_load = 61;
 constexpr std::uint32_t op_store = 62;
@@ -45,7 +46,9 @@ constexpr std::uint32_t op_access_chain = 65;
 constexpr std::uint32_t op_in_bounds_access_chain = 66;
 constexpr std::uint32_t op_ptr_access_chain = 67;
 constexpr std::uint32_t op_in_bounds_ptr_access_chain = 70;
+constexpr std::uint32_t op_composite_extract = 81;
 constexpr std::uint32_t op_copy_object = 83;
+constexpr std::uint32_t op_bitcast = 124;
 constexpr std::uint32_t op_atomic_store = 228;
 // The atomics that write, each with its pointer third: exchange to xor in one run.
 constexpr std::uint32_t op_atomic_exchange = 229;
@@ -119,12 +122,14 @@ struct Module {
   // Pointer type, variable.
   std::vector<std::pair<std::uint32_t, std::uint32_t>> outputs, inputs;
   std::array<std::uint32_t, 3> workgroup_size{};
-  // The type of each pointer a load or a parameter makes, and the block of the buffer
-  // each pointer into a read-only one reaches; the blocks a store or an atomic writes
-  // through one. glslang lets a shader write a buffer_reference it declares readonly,
-  // while the engine places the barriers from that declaration (V10).
+  // The type of each pointer a load, a parameter, a call or a member taken from a value
+  // makes, and the block of the buffer each pointer into a read-only one reaches; the
+  // blocks a store or an atomic writes through one, and those cast to a buffer that
+  // writes, whose type hides them from then on. glslang lets a shader write a
+  // buffer_reference it declares readonly, while the engine places the barriers from
+  // that declaration (V10).
   std::unordered_map<std::uint32_t, std::uint32_t> pointer_types, read_only;
-  std::vector<std::uint32_t> written_read_only;
+  std::vector<std::uint32_t> written_read_only, cast_read_only;
   std::vector<std::string_view> stores; // the formats of the images it stores into
 
   // An index past what SPIR-V allows comes only from a damaged file, which would ask for
@@ -241,7 +246,15 @@ void read(Module &module, std::uint32_t opcode, std::span<const std::uint32_t> o
       stores(module, at(operands, 0));
       [[fallthrough]];
     case spirv::op_function_parameter:
+    case spirv::op_function_call:
+    case spirv::op_composite_extract:
       module.pointer_types[at(operands, 1)] = at(operands, 0);
+      break;
+    case spirv::op_bitcast:
+      module.pointer_types[at(operands, 1)] = at(operands, 0);
+      if (const std::uint32_t block = read_only_block(module, at(operands, 2));
+          block != 0 && read_only_block(module, at(operands, 1)) == 0)
+        module.cast_read_only.push_back(block);
       break;
     case spirv::op_access_chain:
     case spirv::op_in_bounds_access_chain:
@@ -535,14 +548,22 @@ Shader::Shader(const std::filesystem::path &spirv) : _words(read_words(spirv)) {
     std::tie(_fields, _block_size) = pass_block(module);
     std::tie(_frame, _frame_size) = frame_block(module);
   });
+  const auto named = [&](std::uint32_t block) {
+    const auto name = module.names.find(block);
+    return name == module.names.end() ? std::string("buffer") : name->second;
+  };
   // Named by its source, as Sum.comp, which is what the person wrote it in.
-  if (!module.written_read_only.empty()) {
-    const auto name = module.names.find(module.written_read_only.front());
+  if (!module.written_read_only.empty())
     fail("{} writes a {}, a buffer VP_READS declares read only, so no barrier guards the "
          "write (V10): declare it VP_BUFFER to read and write it, or VP_WRITES",
          spirv.stem().string(),
-         name == module.names.end() ? std::string("buffer") : name->second);
-  }
+         named(module.written_read_only.front()));
+  if (!module.cast_read_only.empty())
+    fail("{} casts a {}, a buffer VP_READS declares read only, to one that writes, so no "
+         "barrier guards a write through it (V10): declare it VP_BUFFER, or cast it to "
+         "a buffer VP_READS declares",
+         spirv.stem().string(),
+         named(module.cast_read_only.front()));
 }
 
 std::span<const std::uint32_t> Shader::words() const {
