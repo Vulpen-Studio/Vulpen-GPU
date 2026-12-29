@@ -159,3 +159,11 @@ let go at 60, ["c", "d"] after 2 -> sent ["ide: param set tabs order a,c,d,b"]
 let go at 60, ["c"] after 1 -> sent ["ide: param set tabs order a,c,b"]
 let go at 60, ["c"] after 4 -> sent []
 let go at 60, [] after 1 -> sent []
+
+## Hit.cpp/Hit::under, something drawn over them
+1. onto a, nothing over it -> sent ["peek a"]
+2. onto nothing -> sent []
+3. onto a, beside what is over it -> sent ["peek a"]
+4. a pressed where it is covered -> sent []
+5. b pressed where it is covered -> sent []
+6. b pressed beside it -> sent ["open b"]

@@ -195,6 +195,11 @@ src/runtime/recipes/vulpen/library/postfx/tone/view.vlp: 1 nodes, 0 connections,
 ~("[manifest]\nversion = 1\nto = b.in\nlog = info\n") -> throws runtime_error: "<root>/m/view.vlp:3: unknown word to in [manifest]; its one word is version"
 ~("[manifest]\nversion = 1\nversion = 1\n[node \"a\"]\nlog = info\ninvocations = 4\n[manifest]\nversion = 1\n") -> throws runtime_error: "<root>/m/view.vlp:3: version is set twice"
 
+## Manifest.cpp/Manifest::load, a folder
+empty -> throws runtime_error: "<here>/empty: is a folder, where a manifest is meant, and it holds no view.vlp"
+gone -> throws runtime_error: "<here>/gone: cannot be read"
+held -> throws runtime_error: "<here>/held: is a folder, where a manifest is meant: the one it holds is <here>/held/view.vlp"
+
 ## Manifest.cpp/Manifest::save
 ("") -> "[manifest]\nversion = 1\n\n[node \"a\"]\nlog = info\n; said the ...rsion = 1 (RV03)" (224 characters, hash 073bc6fd2d7d5fb0)
 ("# a comment\n[manifest]\nversion = 1\n# about a\n[node \"a\"] # at the end\nlog = info # too\n") -> "# a comment\n[manifest]\nversion = 1\n\n# about a\n[node \"a\"] # at the end\nlog = info # too\n"

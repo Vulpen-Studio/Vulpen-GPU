@@ -50,7 +50,9 @@ struct Framed {
   FakeInput input;
   FakeCommands commands;
 
-  explicit Framed(Params params, std::string name = {}) : node(std::move(params)) {
+  // over: whether the Rects of what is drawn over them all come over a wire.
+  explicit Framed(Params params, std::string name = {}, bool over = false)
+      : node(std::move(params)) {
     if (!name.empty())
       node.bind.node_name = std::move(name);
     const std::string &hit = node.bind.node_name;
@@ -59,6 +61,9 @@ struct Framed {
     node.bind.in_view.connections = {
         {.name = "strip", .from = {"bar", "strip"}, .to = {{hit, "strip"}}},
         {.name = "shown", .from = {"tabs", "shown"}, .to = {{hit, "rects"}}}};
+    if (over)
+      node.bind.in_view.connections.push_back(
+          {.name = "over", .from = {"third", "over"}, .to = {{hit, "over"}}});
     node.bound();
     node.cook.in_view = &node.bind.in_view;
     node.port<VP_VIEW::Rect>("strip") = {.offset = {0, 0}, .extent = {200, 20}};
@@ -162,6 +167,25 @@ void cases(Bench &bench) {
     step({pointer({46, 10}), left(true), pointer({54, 10}), left(false)},
          "a pressed and moved 8 pixels onto b");
     step({left(true), left(false)}, "b pressed, current");
+  });
+
+  // Where a Rect drawn over them all holds the pointer, as a menu's third column opened
+  // over its first, none of them answers it, hovered or pressed; beside it each does.
+  bench.check("Hit.cpp/Hit::under, something drawn over them", [](Rows &rows) {
+    Framed frame({{"typed", "no"}}, {}, true);
+    const auto step = [&](std::vector<Event> events, std::string_view what) {
+      rows.row(std::format("{} -> {}", what, frame.cooked(std::move(events), rows)));
+    };
+    step({pointer({10, 10})}, "1. onto a, nothing over it");
+    frame.node.port<VP_VIEW::Rects>("over") = {{.offset = {30, 0}, .extent = {50, 20}}};
+    step({pointer({300, 300})}, "2. onto nothing");
+    step({pointer({25, 10})}, "3. onto a, beside what is over it");
+    step({pointer({32, 10}), button("left", true), button("left", false)},
+         "4. a pressed where it is covered");
+    step({pointer({70, 10}), button("left", true), button("left", false)},
+         "5. b pressed where it is covered");
+    step({pointer({90, 10}), button("left", true), button("left", false)},
+         "6. b pressed beside it");
   });
 
   // A double click's presses in a row, the second and a third, on a tab and on its close

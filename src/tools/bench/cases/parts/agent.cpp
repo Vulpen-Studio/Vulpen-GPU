@@ -10,6 +10,7 @@
 #include <filesystem>
 #include <format>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <thread>
@@ -157,6 +158,88 @@ struct Talk {
 } // namespace
 
 void cases(Bench &bench) {
+  // Which run holds the conversations, by the mailbox named beside them: the run that
+  // asks takes them where no other beats, or where the one that does started before it
+  // with its view, which it now runs alone. The clocks are given, but the steady one,
+  // which moves less here than a beat may stand still.
+  bench.check("Mailbox.h/Holder::other", [](Rows &rows) {
+    constexpr std::int64_t now = 1000;
+    const auto asked = [&](std::string_view what,
+                           const std::vector<std::string> &tree,
+                           const LoneRun &alone = {}) {
+      const std::filesystem::path all = planted(rows, tree);
+      SandboxFiles files;
+      Holder holder;
+      const std::optional<std::int64_t> other =
+          holder.other(files, all / "mine", now, alone);
+      rows.row(
+          std::format("{} -> {}; holder {}",
+                      what,
+                      other ? std::format("another run's, since {}", *other) : "its own",
+                      Files::text(all / "holder")));
+    };
+    const std::string beats =
+        "theirs/.about=folder x\nsince 100\nbeat 990\nprocess 7\nview v\n";
+    asked("nobody holds them", {});
+    asked("this run does", {"holder=mine"});
+    asked("a run that beats", {"holder=theirs", beats});
+    asked("a run whose beat stopped",
+          {"holder=theirs", "theirs/.about=since 100\nbeat 900\n"});
+    asked("a run whose mailbox is gone", {"holder=theirs"});
+    asked("one of this run's view, from before it",
+          {"holder=theirs", beats},
+          {.started = "v", .since = 200});
+    asked("one of this run's view, from after it",
+          {"holder=theirs", beats},
+          {.started = "v", .since = 50});
+    asked(
+        "one of another view", {"holder=theirs", beats}, {.started = "w", .since = 200});
+    asked("one that names no view",
+          {"holder=theirs", "theirs/.about=since 100\nbeat 990\n"},
+          {.started = "v", .since = 200});
+  });
+  // The mailboxes whose beat stopped go, folders in them too; one still being made, one
+  // that beats, this run's own and the files beside them stay.
+  bench.check("Mailbox.h/clear_silent", [](Rows &rows) {
+    const std::filesystem::path all = planted(rows,
+                                              {"1.log=said",
+                                               "beats/.about=beat 9990\n",
+                                               "made/in=x",
+                                               "mine/.about=beat 1\n",
+                                               "silent/.about=beat 1\n",
+                                               "silent/in/deep=x"});
+    SandboxFiles files;
+    clear_silent(files, all / "mine", 10000);
+    rows.row("left: " + tree_of(all));
+  });
+  // What a run left with turns in flight, taken once: its turns go as they are taken.
+  bench.check("Mailbox.h/Holder::take_left", [](Rows &rows) {
+    const auto taken = [&](std::string_view what, const std::vector<std::string> &tree) {
+      const std::filesystem::path all = planted(rows, tree);
+      SandboxFiles files;
+      for (const std::string_view time : {"", ", again"}) {
+        const std::optional<Holder::Left> left = Holder::take_left(files, all);
+        rows.row(std::format("{}{} -> {}; there {}",
+                             what,
+                             time,
+                             left ? std::format("{} at {}, turns {}",
+                                                left->mailbox.filename().string(),
+                                                left->at,
+                                                show(left->turns, rows.names()))
+                                  : "none",
+                             tree_of(all)));
+      }
+    };
+    taken("no run held them", {});
+    taken("one that still beats", {"holder=theirs", "theirs/.about=beat 990\n"});
+    taken("one that left turns",
+          {"holder=theirs",
+           "theirs/.about=beat 990\nleft 995\n",
+           "theirs/.turns=chat 1\n"});
+    taken("one whose turns another took",
+          {"holder=theirs", "theirs/.about=beat 990\nleft 995\n"});
+  });
+
   // A conversation whose job runs stays, whether named alone or in a range, as the next
   // new one would take its number and the job's end ask there; it goes once the job
   // ended.

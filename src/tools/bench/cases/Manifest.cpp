@@ -174,6 +174,20 @@ void cases(Bench &bench) {
       domain::ManifestText{});
 
   // A load and a save give back every manifest of the tree byte for byte (RA04).
+  // A folder where a manifest is meant, named as one, with the manifest it holds.
+  bench.check("Manifest.cpp/Manifest::load, a folder", [](Rows &rows) {
+    const std::filesystem::path folder =
+        planted(rows, {"held/view.vlp=[manifest]\nversion = 1\n", "empty/"});
+    for (const std::string_view name : {"held", "empty", "gone"}) {
+      std::string said = "loaded";
+      try {
+        static_cast<void>(Manifest::load(folder / name));
+      } catch (...) {
+        said = thrown();
+      }
+      rows.row(std::format("{} -> {}", name, here(said, folder)));
+    }
+  });
   bench.check("Manifest.cpp/Manifest::save round trip", [](Rows &rows) {
     std::string failing;
     for (const std::filesystem::path &relative : worlds::manifests(rows.repo())) {
