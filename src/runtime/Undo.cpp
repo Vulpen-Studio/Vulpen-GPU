@@ -592,11 +592,11 @@ void Undo::forget_stamps() {
 // the line changed which views are hosted, and then only in what it hosts, so a line that
 // only moved what a GUI shows, as cd and select do in a project, is no step, nor is one
 // that changed nothing.
-void Undo::end(std::optional<Groups> groups) {
+bool Undo::end(std::optional<Groups> groups) {
   std::unique_ptr<Step> step = std::move(_step);
   const std::optional<std::uint64_t> joined = std::exchange(_joined, std::nullopt);
   if (!step)
-    return;
+    return false;
   const bool hosting = _views.names() != step->hosted;
   for (Step::Viewed &viewed : step->views)
     viewed.whole = viewed.project || viewed.name == step->named;
@@ -614,12 +614,12 @@ void Undo::end(std::optional<Groups> groups) {
   add_homes(step->homes, step->left, _views);
   if (joined) {
     adopt(std::move(*step), groups, *joined);
-    return;
+    return false;
   }
   step->groups = groups;
   step->goes = std::string(_port.current());
   if (step->views.empty() && step->changes.empty() && step->joined.empty())
-    return;
+    return false;
   const auto host = std::ranges::find_if(step->views, [](const Step::Viewed &viewed) {
     return viewed.after && !same_hosts(viewed.before, *viewed.after);
   });
@@ -628,6 +628,17 @@ void Undo::end(std::optional<Groups> groups) {
   // what changed that project.
   step->view = host != step->views.end() ? host->name : step->named;
   step->order = ++_steps;
+  // Not its params, as an app's parts keep what a person chose there in them.
+  const bool start =
+      step->view.empty() &&
+      std::ranges::any_of(step->views, [](const Step::Viewed &viewed) {
+        return viewed.name.empty() && viewed.after &&
+               std::ranges::any_of(items_changed(viewed.before, *viewed.after),
+                                   [](std::string_view item) {
+                                     return item.starts_with("node ") ||
+                                            item.starts_with("connection ");
+                                   });
+      });
   drop_undone(*step);
   _done.push_back(std::move(*step));
   // Past the room, what redo could run goes first, the latest first, as no step waits on
@@ -638,6 +649,7 @@ void Undo::end(std::optional<Groups> groups) {
     else
       _done.erase(std::ranges::min_element(_done, {}, &Step::order));
   forget_stamps();
+  return start;
 }
 
 // An answer's record joins the step it answers, which keeps its line, its view and its
@@ -863,6 +875,26 @@ void Undo::nothing(std::string_view view, bool again) const {
                           other));
 }
 
+// The newest step of an app's done after a project's that undo took back, as a panel
+// moved since, which the person may have meant: named with the line that takes it back,
+// as the two keep apart. The start view's are left out, as a view hosted is no slip.
+std::string Undo::later_app(const Step &step) const {
+  const auto app = [](const Step &other) {
+    const auto own = std::ranges::find(other.views, other.view, &Step::Viewed::name);
+    return !other.view.empty() && own != other.views.end() && !own->project;
+  };
+  if (app(step))
+    return {};
+  const Step *last = nullptr;
+  for (const Step &other : _done)
+    if (other.order > step.order && app(other) && (!last || other.order > last->order))
+      last = &other;
+  return last ? std::format("; the later {} stays, which `{}: undo` takes back",
+                            line_of(last->line, last->hosted),
+                            last->view)
+              : std::string();
+}
+
 // Of two steps of different views that changed the same view or file, or of which the
 // later relies on what the earlier left, the later goes back first and the earlier comes
 // again first, so neither undo nor redo pulls a view or a file from under the other:
@@ -1062,7 +1094,10 @@ void Undo::take_back(Call &call, std::string_view view, bool again) {
       _port.take_back(group, !again, step.apart);
   for (const std::size_t group : step.answered)
     _port.take_back(group, !again, step.apart);
-  call.reply(std::format("{} {}", again ? "redid" : "undid", step.line));
+  call.reply(std::format("{} {}{}",
+                         again ? "redid" : "undid",
+                         step.line,
+                         again ? std::string() : later_app(step)));
   (again ? _done : _undone).push_back(std::move(step));
 }
 

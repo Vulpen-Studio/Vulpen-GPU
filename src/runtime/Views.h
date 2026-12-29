@@ -183,7 +183,7 @@ private:
   std::optional<std::string> host_of(std::string_view name) override;
   std::vector<std::string> beside(std::string_view name) override;
   void begin_step(std::string_view line, std::string_view view) override;
-  void end_step(std::optional<Groups> groups) override;
+  std::string end_step(std::optional<Groups> groups) override;
   void drop_step() override;
   void join_step(std::size_t group) override;
   FilePort &files() override;
@@ -268,6 +268,7 @@ private:
   const Hosted *_owner = nullptr;      // the window's, as the last rebuild chose it
   bool _refit = false;                 // since refit, till the next rebuild
   std::unique_ptr<Undo> _steps;        // the lines undo takes back, and their file port
+  bool _told_start = false; // that a line changed the app it started with, once a run
   // Registered once the views the host names are hosted, so a constructor that throws
   // leaves no command to a handler that is gone.
   Command _save;

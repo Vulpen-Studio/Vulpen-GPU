@@ -988,31 +988,30 @@ std::string Commands::answer(std::string_view line, std::string_view folder, boo
   if (joins_step)
     _views->join_step(*_answered);
   const Restore discarding(_discarding, _discarding || (answers && _answers_undo));
-  const auto end_step = [&] {
+  const auto end_step = [&]() -> std::string {
     if (joins_step)
       _views->end_step(std::nullopt);
     if (!steps)
-      return;
+      return {};
     // A switch or a focus is no step, and what the parts answer it joins none (Call).
     if (std::exchange(_stepless, false)) {
       _answered.reset();
       _views->drop_step();
-      return;
+      return {};
     }
     std::optional<Groups> spanned;
     if (_session.size() > from) {
       spanned = Groups{.first = first, .last = _session.group()};
       opens_answers(spanned->last, false);
     }
-    _views->end_step(spanned);
+    return _views->end_step(spanned);
   };
   _refused = false;
   try {
     std::string answered = run(line, folder);
     if (typed)
       write_since(from);
-    end_step();
-    return answered;
+    return answered + end_step();
   } catch (const std::runtime_error &failure) {
     if (typed)
       write_since(from);

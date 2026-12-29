@@ -790,6 +790,10 @@ answering an undo's answer: asked group 1 kept nowhere, answered "ran\n"; log ""
 five frames after the line it answers: asked group 0, answered "ran\n"; log "node add a lamp\nnode set a x=1\n"; asked join step 0, end step, group 1
 its second line refused: asked group 0, answered "ran\n"; log "node add a lamp\nnode set a x=1\n"; asked join step 0, end step, group 1
 
+## Commands.cpp/send_unkept
+after node add a lamp: answered "ran\nand more\nran\n"; log "node add a lamp\n"; asked join step 0, end step, nothing kept
+after nothing: answered "ran\n"; log ""; asked 
+
 ## Commands.cpp/view switch
 game closed; current ""
 shared x -> answers "ran\n"; handed ["x"]; asked nothing; log "shared x\n"; current ""

@@ -22,6 +22,10 @@ Each view keeps its own steps, so one view's undo must not take back what anothe
 step relies on: a project copied, with a file, and the copy loaded by the start view, the
 copy's undo must be refused, naming the load, and the copy keep its file.
 
+A project named after the cli's view gets the lines typed, as the run says at its start;
+and the first line of a run that makes a node of the start view's own, which a person may
+take for a project of theirs, says so once, naming the undo that takes it back.
+
 Usage: python3 src/tools/tests/undo.py VULPEN
 """
 import sys
@@ -69,6 +73,15 @@ copy {project} {copy}
 {name}: undo
 quit force
 """
+STARTED = """\
+info a
+: node add shot
+: node add other
+: undo
+: undo
+quit
+"""
+TOLD = "that changed cli, the view vulpen started with"
 # The speeds the sourced file's lines set, each its own group of the session log. The
 # file's lines name the project, as a file's lines naming none go to the start view.
 SOURCED = ("731", "732", "733")
@@ -125,6 +138,14 @@ def main() -> None:
                             "the load")
         if not copied.is_file() or copied.read_text(encoding="utf-8") != SEED:
             failures.append("the copy another view loaded lost its file to undo")
+        output += said
+        code, said = run(vulpen, [CLI, project / "view.vlp", "--fps", "0"], typed=STARTED,
+                         timeout=120)
+        if code != 0 or "lines go to undone now" not in said or "{!!!}" in said:
+            failures.append(f"lines did not go to the project the start named, exit {code}")
+        if said.count(TOLD) != 1 or "`: undo` takes it back" not in said:
+            failures.append(f"the start view's first change was told {said.count(TOLD)} "
+                            f"times, not once")
         output += said
     if failures:
         sys.exit("undo: " + "; ".join(failures) + f"\n{output}")

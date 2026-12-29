@@ -77,7 +77,9 @@ public:
   // line runs, with the view it names, empty for none, as the start view's, and ended
   // after it, with the groups of the session log its primitives joined, none for none.
   virtual void begin_step(std::string_view line, std::string_view view) = 0;
-  virtual void end_step(std::optional<Groups> groups) = 0;
+  // Returns what the line's answer adds, a line, as the first to change the nodes of an
+  // app vulpen started with says so; empty for nothing.
+  virtual std::string end_step(std::optional<Groups> groups) = 0;
   // Ends the line's step keeping nothing, as a switch or a focus is no step.
   virtual void drop_step() = 0;
   // Around a part's line answering a person's, which end_step closes with the groups the

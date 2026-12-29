@@ -160,6 +160,7 @@ public:
   std::vector<std::string> unkept_files; // what unkept() answers for each view
   bool game_hosted = true;               // false once a close took it, as view close does
   bool played_alone = false;             // what played() answers: no app hosted
+  std::string adds;                      // to a step's answer
 
   const View *find(std::string_view name) override {
     return name.empty() ? &_start : name == "game" && game_hosted ? &_game : nullptr;
@@ -193,12 +194,13 @@ public:
     asked.push_back("begin step " + escaped(line) +
                     (view.empty() ? std::string() : " in " + std::string(view)));
   }
-  void end_step(std::optional<Groups> groups) override {
+  std::string end_step(std::optional<Groups> groups) override {
     asked.push_back(
         !groups ? std::string("end step, nothing kept")
         : groups->first == groups->last
             ? std::format("end step, group {}", groups->last)
             : std::format("end step, groups {} to {}", groups->first, groups->last));
+    return adds;
   }
   void drop_step() override {
     asked.emplace_back("drop step");
@@ -734,6 +736,32 @@ void cases(Bench &bench) {
             each.said,
             asking.asked->group,
             asking.asked->kept ? "" : " kept nowhere",
+            escaped(answered),
+            escaped((port.port.session().*reach(CommandLogText{}))(folder)),
+            joined(port.views.asked));
+      }),
+                    folder));
+  });
+
+  // A line a part sends as one no log keeps, alone and answering a line typed, and what
+  // the views add to a typed line's answer, as the first line to change an app does; a
+  // command's own such line is kept, as part of the line it runs in.
+  bench.check("Commands.cpp/send_unkept", [](Rows &rows) {
+    const std::filesystem::path folder = planted(rows, {});
+    for (const std::string_view typed : {"", "node add a lamp"})
+      rows.row(here(rows.quiet([&] {
+        Port port;
+        port.views.adds = "and more\n";
+        std::string answered;
+        for (int frame = 0; frame < 5; ++frame)
+          port.port.frame();
+        if (!typed.empty())
+          answered = port.port.send_typed(typed, folder.string());
+        port.views.asked.clear();
+        answered += port.port.send_unkept("node set a x=1");
+        return std::format(
+            "after {}: answered {}; log {}; asked {}",
+            typed.empty() ? "nothing" : typed,
             escaped(answered),
             escaped((port.port.session().*reach(CommandLogText{}))(folder)),
             joined(port.views.asked));
