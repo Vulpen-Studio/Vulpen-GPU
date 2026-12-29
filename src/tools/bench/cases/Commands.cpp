@@ -1,5 +1,3 @@
-// Longer than a file should be (CPP12): the command port's cases share one fake of the
-// views, which a split would copy into each file.
 #include "runtime/Commands.cpp"
 
 #include "tools/bench/Bench.h"

@@ -1,4 +1,4 @@
-// The schedule's cases. It runs past 1000 lines (CPP12): each case plants a view, runs it
+// The schedule's cases. It runs past 1200 lines (CPP12): each case plants a view, runs it
 // and shows it by the same few functions above them, which a split would hand around.
 #include "runtime/Schedule.cpp"
 

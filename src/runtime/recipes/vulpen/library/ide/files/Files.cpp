@@ -1,7 +1,7 @@
-// The files part's operator. It runs past 1000 lines (CPP12): its class keeps its methods
-// to one file, in the unnamed namespace so two copies of the part never clash, with the
-// helpers that find where a path lies in a hosted view; the starts' ways and what
-// follows a rename are in Ways.h and Follow.h beside it.
+// The files part's operator. Its class keeps its methods to one file, in the unnamed
+// namespace so two copies of the part never clash, with the helpers that find where a
+// path lies in a hosted view; the starts' ways and what follows a rename are in Ways.h
+// and Follow.h beside it.
 #include "runtime/Operator.h"
 #include "runtime/View.h"
 #include "Follow.h"

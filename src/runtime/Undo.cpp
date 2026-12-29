@@ -1,4 +1,4 @@
-// Undo and redo. It runs past 1000 lines (CPP12): recording a step, the checks that
+// Undo and redo. It runs past 1200 lines (CPP12): recording a step, the checks that
 // refuse what would lose a change, and taking back and making again all read the private
 // Step, so each step's record has one owner (A01). Bringing an app's view back in what a
 // step changed serves only those, so it stays beside them.
