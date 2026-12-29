@@ -98,9 +98,35 @@ template <class F> std::string said(F &&call) {
   }
 }
 
+// A list of three that is two by the second call, and one of two that is three by then.
+void fewer(std::uint32_t *count, int *items) {
+  *count = items == nullptr ? 3 : 2;
+  if (items != nullptr)
+    items[0] = items[1] = 7;
+}
+
+void more(std::uint32_t *count, int *items) {
+  if (items == nullptr)
+    *count = 2;
+  else
+    std::fill_n(items, *count, 7);
+}
+
 } // namespace
 
 void cases(Bench &bench) {
+  // A list that changed between Vulkan's two calls: the items are those the second call
+  // gave, none of them one it never wrote.
+  bench.check("Mechanics.h/enumerated", [](Rows &rows) {
+    for (const auto &[name, call] :
+         {std::pair{"three, then two", &fewer}, std::pair{"two, then three", &more}}) {
+      std::string items;
+      for (const int item : enumerated(call))
+        std::format_to(std::back_inserter(items), " {}", item);
+      rows.row(std::format("{} ->{}", name, items));
+    }
+  });
+
   bench.sweep("Mechanics.cpp/check", [](VkResult result, const std::string &call) {
     check(result, call.c_str());
   });

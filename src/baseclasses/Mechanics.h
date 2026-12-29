@@ -24,6 +24,8 @@ void check(VkResult result, const char *call);
 
 // A list Vulkan hands in two calls, how many and then the items, read in one: args are
 // the call's own, before the count, and the item's type is that of its last parameter.
+// As long as the second call made it, which gives fewer where the list shrank between
+// the two, as a GPU unplugged then: no item is one Vulkan never wrote.
 template <class Result, class... Parameters, class... Args>
 auto enumerated(Result (*call)(Parameters...), const Args &...args) {
   using Item = std::remove_pointer_t<decltype((Parameters{}, ...))>; // the last one's
@@ -31,6 +33,7 @@ auto enumerated(Result (*call)(Parameters...), const Args &...args) {
   call(args..., &count, nullptr);
   std::vector<Item> items(count);
   call(args..., &count, items.data());
+  items.resize(count);
   return items;
 }
 

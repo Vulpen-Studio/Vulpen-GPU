@@ -357,3 +357,7 @@ meets_floor -> true
 queue_family, headless -> 0
 the device goes -> done
 unfit, headless -> fit
+
+## Mechanics.h/enumerated
+three, then two -> 7 7
+two, then three -> 7 7
