@@ -20,8 +20,14 @@ namespace VP {
 template <class Handle, auto destroy, class Parent = std::nullptr_t> class Owned {
 public:
   Owned() = default;
-  explicit Owned(Handle handle) : _handle(handle) {}
-  Owned(Parent parent, Handle handle) : _parent(parent), _handle(handle) {}
+  // Each kind is made in its own shape alone: one a parent made never goes without it,
+  // as its destroy would then be called with none.
+  explicit Owned(Handle handle)
+    requires std::is_null_pointer_v<Parent>
+      : _handle(handle) {}
+  Owned(Parent parent, Handle handle)
+    requires(!std::is_null_pointer_v<Parent>)
+      : _parent(parent), _handle(handle) {}
   Owned(Owned &&other) noexcept
       : _parent(other._parent), _handle(std::exchange(other._handle, Handle{})) {}
   Owned &operator=(Owned &&other) noexcept {
@@ -34,7 +40,7 @@ public:
   ~Owned() {
     if (_handle == Handle{})
       return;
-    if constexpr (!std::is_same_v<Parent, std::nullptr_t>)
+    if constexpr (!std::is_null_pointer_v<Parent>)
       destroy(_parent, _handle, nullptr);
     else if constexpr (std::is_invocable_v<decltype(destroy), Handle, std::nullptr_t>)
       destroy(_handle, nullptr);
