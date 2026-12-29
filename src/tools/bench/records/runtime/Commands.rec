@@ -364,6 +364,7 @@ the start project's node's then the engine's: the second throws "command `twice 
 the start project's node's then the start project's node's: the second throws "command `twice <value>` registers twice"
 view switch game -> answers "lines go to game now\n"; handed nothing; asked nothing; log "", then : zoom x -> answers "ran for the app\n"; handed nothing; asked nothing; log ""
 view switch game -> answers "lines go to game now\n"; handed nothing; asked nothing; log "", then zoom x -> answers "ran for the app\n"; handed nothing; asked nothing; log ""
+zoom slip -> throws "zoom slip: its node's code threw stoi"; handed nothing; asked nothing; log ""
 zoom x -> answers "ran for the app\n"; handed nothing; asked nothing; log ""
 
 ## Commands.cpp/a project's command, from another view

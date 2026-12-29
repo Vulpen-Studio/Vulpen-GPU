@@ -741,7 +741,19 @@ std::string Commands::run(std::string_view line, std::string_view typed_at) {
   const bool keeps = primitive != Primitive::no && !_replaying && !_discarding;
   const std::vector<std::string> hosted =
       keeps && _views ? _views->names() : std::vector<std::string>();
-  spec->handler->command(call);
+  // A node's command is a person's code, which may throw what no refusal is, as std::stoi
+  // does: the line is refused then, and the node that sent it goes on. From the engine's
+  // own commands such a throw is a bug in vulpen, and ends the run.
+  if (spec->by_node)
+    try {
+      spec->handler->command(call);
+    } catch (const std::runtime_error &) {
+      throw;
+    } catch (const std::exception &failure) {
+      fail("{}: its node's code threw {}", typed, failure.what());
+    }
+  else
+    spec->handler->command(call);
   if (call.stepless() && _depth == 1)
     _stepless = true;
   if (const auto &left = call.left_out()) {

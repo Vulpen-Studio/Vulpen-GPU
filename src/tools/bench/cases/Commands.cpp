@@ -231,6 +231,8 @@ public:
     handed.push_back(std::format("[{}]", words));
     if (!call.arguments().empty() && call.arguments().front() == "refuse")
       throw std::runtime_error("refused by its handler");
+    if (!call.arguments().empty() && call.arguments().front() == "slip")
+      throw std::invalid_argument("stoi");
     if (named && !call.arguments().empty() && call.arguments().front().empty())
       call.keep_name(0, "chosen");
     if (asks)
@@ -1070,6 +1072,7 @@ void cases(Bench &bench) {
         {"zoom x"},
         {": zoom x"},
         {"game: zoom x"},
+        {"zoom slip"},
         {"nogame: zoom x"},
         {"view switch game", "zoom x"},
         {"view switch game", ": zoom x"}};
