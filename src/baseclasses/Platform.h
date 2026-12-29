@@ -140,10 +140,11 @@ private:
 };
 
 // A stop asked from outside the run, as Ctrl+C in the terminal that started it, a logout
-// or a shutdown asks one. While one lives, the first of each kind is noted rather than
-// ending the process, so the run can end by itself and leave no mark of a crash, and a
-// second Ctrl+C ends it at once, as the system would have. A kind the process started
-// out ignoring stays ignored, as a hang-up under nohup. One lives at a time.
+// or a shutdown asks one, or the end of whatever read its output. While one lives, the
+// first of each kind is noted rather than ending the process, so the run can end by
+// itself and leave no mark of a crash, and a second Ctrl+C ends it at once, as the system
+// would have. A kind the process started out ignoring stays ignored, as a hang-up under
+// nohup. One lives at a time.
 class Stop {
 public:
   Stop();

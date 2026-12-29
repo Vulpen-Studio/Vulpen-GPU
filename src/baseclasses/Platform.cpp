@@ -1949,13 +1949,15 @@ void Stop::pass_on() const {
 namespace {
 
 // What asks a stop: Ctrl+C typed in the terminal, the term a kill and a shutdown send,
-// and the hang-up a terminal's close and a logout send, the latter right after the term.
-constexpr std::array stop_kinds{SIGINT, SIGTERM, SIGHUP};
+// the hang-up a terminal's close and a logout send, the latter right after the term, and
+// a line printed once whoever read this process's output is gone, as head after its last.
+constexpr std::array stop_kinds{SIGINT, SIGTERM, SIGHUP, SIGPIPE};
 constexpr std::array<std::string_view, stop_kinds.size()> stop_names{
-    "SIGINT", "SIGTERM", "SIGHUP"};
+    "SIGINT", "SIGTERM", "SIGHUP", "SIGPIPE"};
 
 // Each kind's handler goes as its signal comes (SA_RESETHAND), so a second of the kind
-// meets the system's action, which ends the process.
+// meets the system's action, which ends the process; but SIGPIPE's stays, as each line
+// the run still prints as it ends sends another.
 void stopping(int number) {
   note_stop(static_cast<std::size_t>(std::ranges::find(stop_kinds, number) -
                                      stop_kinds.begin()));
@@ -1972,13 +1974,14 @@ Stop::Stop() : _held(std::make_unique<Held>()) {
   stop_asked.store(0);
   struct sigaction action {};
   action.sa_handler = stopping;
-  action.sa_flags = SA_RESETHAND | SA_RESTART;
   sigemptyset(&action.sa_mask);
-  for (std::size_t kind = 0; kind < stop_kinds.size(); ++kind)
+  for (std::size_t kind = 0; kind < stop_kinds.size(); ++kind) {
+    action.sa_flags = SA_RESTART | (stop_kinds[kind] == SIGPIPE ? 0 : SA_RESETHAND);
     _held->caught[kind] =
         sigaction(stop_kinds[kind], nullptr, &_held->before[kind]) == 0 &&
         _held->before[kind].sa_handler != SIG_IGN &&
         sigaction(stop_kinds[kind], &action, nullptr) == 0;
+  }
 }
 
 Stop::~Stop() {
