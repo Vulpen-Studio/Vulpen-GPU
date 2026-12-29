@@ -80,6 +80,16 @@ class Endless final : public VP::Operator {
   }
 };
 
+// Sets a value its bind never asked for, so its operator must stop: the write would land
+// on the block's first field, here the address of the buffer the runs are counted in.
+class Unmade final : public VP::Operator {
+  void cook(VP::Cook &frame) override {
+    frame.set(_phase, 1.0f);
+  }
+
+  VP::Value<float> _phase;
+};
+
 } // namespace
 
 VP_OPERATORS(registry) {
@@ -88,4 +98,5 @@ VP_OPERATORS(registry) {
   registry.add<Greedy>("Greedy");
   registry.add<Partial>("Partial");
   registry.add<Endless>("Endless");
+  registry.add<Unmade>("Unmade");
 }

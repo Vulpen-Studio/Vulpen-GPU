@@ -16,6 +16,7 @@
 #include <memory>
 #include <optional>
 #include <span>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <type_traits>
@@ -110,24 +111,27 @@ template <class T> bool parse_param(std::string_view text, T &value) {
   return true;
 }
 
+// The place a handle has until bind makes it, which no handle bind made has.
+inline constexpr std::uint32_t never_bound = ~0u;
+
 // A value in the node's pass block.
 template <class T> struct Value {
-  std::uint32_t offset = 0;
+  std::uint32_t offset = never_bound;
 };
 
 // One of the node's buffers, as the CPU sees it a frame after the GPU wrote it.
 template <class T> struct Readback {
-  std::uint32_t index = 0;
+  std::uint32_t index = never_bound;
 };
 
 // One of the node's buffers, as the CPU writes it for the GPU to read that frame.
 template <class T> struct Upload {
-  std::uint32_t index = 0;
+  std::uint32_t index = never_bound;
 };
 
 // An image the node's C++ fills once, a T a pixel, and shaders then sample.
 template <class T> struct Texture {
-  std::uint32_t index = 0;
+  std::uint32_t index = never_bound;
 };
 
 // An upload's mip_levels for every level an image of its size holds, down to a pixel.
@@ -659,24 +663,28 @@ struct CrashBefore {
 class Cook {
 public:
   template <class T> void set(Value<T> value, T to) {
-    std::memcpy(block().data() + value.offset, &to, sizeof to);
+    const std::uint32_t offset = bound(value.offset, "Value", "value");
+    std::memcpy(block().data() + offset, &to, sizeof to);
   }
   // Empty until the GPU has written the buffer once.
   template <class T> std::span<const T> read(Readback<T> readback) const {
-    const std::span<const std::byte> bytes = readback_bytes(readback.index);
+    const std::span<const std::byte> bytes =
+        readback_bytes(bound(readback.index, "Readback", "readback"));
     return {reinterpret_cast<const T *>(bytes.data()), bytes.size() / sizeof(T)};
   }
   // Every element, zeroed when the buffer is made; what the CPU writes stays until it
   // writes again.
   template <class T> std::span<T> write(Upload<T> upload) {
-    const std::span<std::byte> bytes = upload_bytes(upload.index, std::nullopt);
+    const std::span<std::byte> bytes =
+        upload_bytes(bound(upload.index, "Upload", "upload"), std::nullopt);
     return {reinterpret_cast<T *>(bytes.data()), bytes.size() / sizeof(T)};
   }
   // The first count elements, the buffer's used length from now on: a draw whose
   // instance_count names the buffer's port runs that many instances. Throws when
   // the buffer holds fewer.
   template <class T> std::span<T> write(Upload<T> upload, std::size_t count) {
-    const std::span<std::byte> bytes = upload_bytes(upload.index, count);
+    const std::span<std::byte> bytes =
+        upload_bytes(bound(upload.index, "Upload", "upload"), count);
     return {reinterpret_cast<T *>(bytes.data()), bytes.size() / sizeof(T)};
   }
   // Row by row from the image's first pixel, which uv 0 samples. The image keeps the
@@ -691,12 +699,15 @@ public:
               std::type_identity_t<std::span<const T>> pixels,
               glm::uvec2 size,
               std::uint32_t mip_levels = 1) {
-    upload_levels(texture.index, std::as_bytes(pixels), size, mip_levels);
+    upload_levels(bound(texture.index, "Texture", "texture"),
+                  std::as_bytes(pixels),
+                  size,
+                  mip_levels);
   }
   // Whether the image holds no pixels: before the first upload, and after image clear or
   // a change of its format. A node that fills its image once fills it again then.
   template <class T> bool empty(Texture<T> texture) const {
-    return image_empty(texture.index);
+    return image_empty(bound(texture.index, "Texture", "texture"));
   }
   // The frame's number. A node may miss some, as while its view rests or an idling window
   // passes frames over, so one waits for a number by >=, never by ==.
@@ -735,6 +746,19 @@ protected:
   ~Cook() = default;
 
 private:
+  // A handle's place. One that bind never made is refused by name, as its place would be
+  // the pass block's first field, or past its end, or another handle's buffer (A02).
+  static std::uint32_t bound(std::uint32_t place, const char *handle, const char *made) {
+    if (place == never_bound)
+      never_made(handle, made);
+    return place;
+  }
+  // Apart, so a cook's every set stays a comparison (C03).
+  [[noreturn]] static void never_made(const char *handle, const char *made) {
+    throw std::runtime_error(std::string("a VP::") + handle +
+                             " is used that bind never made, as node." + made +
+                             "<T>(port) makes one");
+  }
   virtual std::span<std::byte> block() = 0;
   virtual std::span<const std::byte> readback_bytes(std::uint32_t index) const = 0;
   // Every element without a count, and the buffer's used length from now on.

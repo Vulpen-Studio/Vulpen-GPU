@@ -223,6 +223,9 @@ CASES = {
                       "local_size_x = 32"),
     "dispatch-often": (HEAD + RUNS.replace("Runs", "Endless"),
                        "the operator dispatches more than 256 times in a frame"),
+    "handle-unmade": (HEAD + RUNS.replace("Runs", "Unmade"),
+                      "a VP::Value is used that bind never made, as "
+                      "node.value<T>(port) makes one"),
     "dispatch-none": (HEAD + GIVE.replace("Give", "Dispatches"),
                       "the operator dispatches, but its node runs no .comp"),
     "dispatch-draw": (HEAD + COUNT + TALLY.replace("Tally", "Runner") + LOOK
@@ -316,6 +319,7 @@ WINDOWED = {"draw-writes", "draw-counts", "depth-window"}
 # Break as they run, their C++ as it cooks, so they end with 1, as a script refused does;
 # every other case ends with 2, as its view never started.
 RAN = {"overflow", "pixels", "dispatch-more", "dispatch-part", "dispatch-often",
+       "handle-unmade",
        "dispatch-none", "dispatch-draw"}
 NEVER_STARTED = 2
 
