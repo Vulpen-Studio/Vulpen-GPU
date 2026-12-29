@@ -142,9 +142,10 @@ public:
 // in turn, as scopes nest: the newest holds the crash, then the one before it.
 class Crash {
 public:
-  // Runs in the crash, on a stack of its own where the system gives one, so it may only
-  // read what is made already, and neither allocate nor lock; returns how many parts it
-  // filled.
+  // Runs in the crash, so it may only read what is made already, and neither allocate nor
+  // lock; returns how many parts it filled. On Linux on a stack of its own in the thread
+  // that made this, so a stack that overflowed there still leaves its file; one of any
+  // other thread's leaves none.
   using Last = std::size_t (*)(const void *context,
                                std::string_view what,
                                std::span<std::string_view> parts);

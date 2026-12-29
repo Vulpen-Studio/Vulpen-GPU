@@ -1404,6 +1404,8 @@ namespace {
 constexpr std::size_t crash_text_size = std::size_t{16} << 10;
 constexpr int crash_frames = 62; // under 63, as Windows' oldest stack walk asks
 constexpr std::size_t crash_parts = 8;
+// How long a second crash waits for the first to be written, far past what a write takes.
+constexpr std::chrono::seconds crash_wait{2};
 // The crash held. A crash's handler is handed no context, so only a global reaches it
 // (C13): the one tools/mutable-globals.py allows.
 std::atomic<const Crash::Held *> crash_held{nullptr};
@@ -1419,6 +1421,7 @@ char *put_hex(char *at, char *end, std::uintptr_t value) {
   return std::to_chars(put(at, end, "0x"), end, value, 16).ptr;
 }
 
+const Crash::Held *taken();
 void hand_on(const Crash::Held &held, std::string_view what);
 
 } // namespace
@@ -1431,6 +1434,7 @@ struct Crash::Held {
   const Held *outer = nullptr; // the crash held before, which this one hands it on to
   std::filesystem::path file;
   std::filesystem::path temp;
+  mutable std::atomic<std::thread::id> writer{}; // that writes it; none while none does
   LPTOP_LEVEL_EXCEPTION_FILTER filter_before = nullptr;
   void (*abort_before)(int) = nullptr;
 };
@@ -1530,7 +1534,7 @@ char *put_frames(char *at, char *end) {
 }
 
 LONG WINAPI crashed(EXCEPTION_POINTERS *pointers) {
-  const Crash::Held *const held = crash_held.load();
+  const Crash::Held *const held = taken();
   if (held == nullptr)
     return EXCEPTION_CONTINUE_SEARCH;
   const EXCEPTION_RECORD &record = *pointers->ExceptionRecord;
@@ -1542,7 +1546,6 @@ LONG WINAPI crashed(EXCEPTION_POINTERS *pointers) {
                end,
                reinterpret_cast<std::uintptr_t>(record.ExceptionAddress));
   at = put_frames(at, end);
-  crash_held.store(held->outer);
   hand_on(*held, {text.data(), static_cast<std::size_t>(at - text.data())});
   return held->filter_before != nullptr ? held->filter_before(pointers)
                                         : EXCEPTION_CONTINUE_SEARCH;
@@ -1550,14 +1553,13 @@ LONG WINAPI crashed(EXCEPTION_POINTERS *pointers) {
 
 // abort, as std::terminate calls, raises SIGABRT, which no exception filter meets.
 void aborted(int number) {
-  const Crash::Held *const held = crash_held.load();
+  const Crash::Held *const held = taken();
   if (held == nullptr)
     return;
   std::array<char, crash_text_size> text{};
   char *const end = text.data() + text.size();
   char *const at =
       put_frames(put(text.data(), end, "an abort, as std::terminate makes"), end);
-  crash_held.store(held->outer);
   hand_on(*held, {text.data(), static_cast<std::size_t>(at - text.data())});
   if (held->abort_before != SIG_DFL && held->abort_before != SIG_IGN &&
       held->abort_before != nullptr)
@@ -1604,6 +1606,7 @@ struct Crash::Held {
   const Held *outer = nullptr; // the crash held before, which this one hands it on to
   std::filesystem::path file;
   std::filesystem::path temp;
+  mutable std::atomic<std::thread::id> writer{}; // that writes it; none while none does
   std::vector<char> stack;
   stack_t stack_before{};
   std::array<struct sigaction, crash_signals.size()> before{};
@@ -1672,7 +1675,7 @@ char *put_frames(char *at, char *end) {
 // handler returns; one sent, as kill sends it, would go on past the return, so it is sent
 // again.
 void crashed(int number, siginfo_t *info, void *) {
-  if (const Crash::Held *const held = crash_held.load(); held != nullptr) {
+  if (const Crash::Held *const held = taken(); held != nullptr) {
     std::array<char, crash_text_size> text{};
     char *const end = text.data() + text.size();
     char *at = put(text.data(), end, signal_named(number));
@@ -1682,7 +1685,6 @@ void crashed(int number, siginfo_t *info, void *) {
       at = put_hex(
           put(at, end, " at "), end, reinterpret_cast<std::uintptr_t>(info->si_addr));
     at = put_frames(at, end);
-    crash_held.store(held->outer);
     hand_on(*held, {text.data(), static_cast<std::size_t>(at - text.data())});
     const auto signal = std::ranges::find(crash_signals, number) - crash_signals.begin();
     sigaction(number, &held->before[static_cast<std::size_t>(signal)], nullptr);
@@ -1869,6 +1871,26 @@ std::string_view Stop::asked() const {
 }
 
 namespace {
+
+// The handlers may take no lock.
+static_assert(std::atomic<std::thread::id>::is_always_lock_free);
+
+// The crash this thread may write: the newest held that it is not writing already, so a
+// crash within the writing goes to the one before. While another thread writes, none, and
+// only after a wait: the first crash ends the process once its file is whole, where the
+// second would end it at once (RC09).
+const Crash::Held *taken() {
+  for (const Crash::Held *held = crash_held.load(); held; held = held->outer) {
+    std::thread::id writer{};
+    if (held->writer.compare_exchange_strong(writer, std::this_thread::get_id()))
+      return held;
+    if (writer != std::this_thread::get_id()) {
+      std::this_thread::sleep_for(crash_wait);
+      return nullptr;
+    }
+  }
+  return nullptr;
+}
 
 // What crashed, to the crash's owner, whose parts go into its file whole.
 void hand_on(const Crash::Held &held, std::string_view what) {
