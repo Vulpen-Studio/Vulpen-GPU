@@ -130,7 +130,7 @@ VkPresentModeKHR Swapchain::vsync(bool on) {
 }
 
 void Swapchain::samples(VkSampleCountFlagBits samples) {
-  check(vkDeviceWaitIdle(_device), "vkDeviceWaitIdle");
+  check_lost(vkDeviceWaitIdle(_device), "vkDeviceWaitIdle", _device, _physical_device);
   release();
   _render_pass = {}; // the old one goes first, as before
   _render_pass = {_device, window_pass(_device, _format.format, _resources, samples)};
@@ -144,7 +144,7 @@ std::optional<Target> Swapchain::acquire() {
   if (size.width == 0 || size.height == 0)
     return std::nullopt;
   if (_stale || size.width != _made_for.width || size.height != _made_for.height) {
-    check(vkDeviceWaitIdle(_device), "vkDeviceWaitIdle");
+    check_lost(vkDeviceWaitIdle(_device), "vkDeviceWaitIdle", _device, _physical_device);
     release();
     make();
     _log.write(Level::debug,
@@ -161,7 +161,7 @@ std::optional<Target> Swapchain::acquire() {
   if (result == VK_ERROR_OUT_OF_DATE_KHR)
     return std::nullopt;
   if (result != VK_SUBOPTIMAL_KHR)
-    check(result, "vkAcquireNextImageKHR");
+    check_lost(result, "vkAcquireNextImageKHR", _device, _physical_device);
   return Target{.image = image,
                 .framebuffer = _framebuffers[image],
                 .extent = _extent,
@@ -194,7 +194,7 @@ void Swapchain::present(const Target &target) {
   if (result == VK_SUBOPTIMAL_KHR || result == VK_ERROR_OUT_OF_DATE_KHR)
     _stale = true;
   else
-    check(result, "vkQueuePresentKHR");
+    check_lost(result, "vkQueuePresentKHR", _device, _physical_device);
 }
 
 // The old swapchain, if any, hands its images over to the new one.

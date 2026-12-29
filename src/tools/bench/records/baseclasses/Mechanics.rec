@@ -21,7 +21,6 @@ submit again with nothing recorded -> done; printed "VUID-vkEndCommandBuffer-com
 submit what is recorded, wait -> done; printed "VUID-vkResetFences-pFences-01123(ERROR / SPEC): msgNum: 17556457...    Objects: 0\n" (1246 characters, hash cba442499940878a)
 the device goes -> done
 wait with nothing in flight -> done
-wait_idle -> done
 
 ## Mechanics.cpp/address_type_named
 0 -> VK_DEVICE_FAULT_ADDRESS_TYPE_NONE_EXT

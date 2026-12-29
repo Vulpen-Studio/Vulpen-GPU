@@ -267,7 +267,6 @@ void cases(Bench &bench) {
                                mechanics.wait();
                              })));
       rows.row("wait with nothing in flight -> " + said([&] { mechanics.wait(); }));
-      rows.row("wait_idle -> " + said([&] { mechanics.wait_idle(); }));
       rows.row("record while the last frame is in flight -> " + said([&] {
                  mechanics.record();
                  mechanics.submit();

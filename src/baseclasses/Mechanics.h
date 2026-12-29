@@ -25,6 +25,12 @@ inline constexpr std::uint32_t image_slots = 1024;
 
 // Throws with the call's name, so a Vulkan error names its cause (A02).
 void check(VkResult result, const char *call);
+// As check, and a lost device's error carries the device's report of what lost it
+// (RC09): for the calls a loss shows at first, a wait, a submit, an acquire, a present.
+void check_lost(VkResult result,
+                const char *call,
+                VkDevice device,
+                VkPhysicalDevice physical_device);
 
 // A list Vulkan hands in two calls, how many and then the items, read in one: args are
 // the call's own, before the count, and the item's type is that of its last parameter.
@@ -89,7 +95,6 @@ public:
 
   // One frame in flight: the frame loop waits on nothing but this fence (VK02).
   void wait() const;
-  void wait_idle() const;
   VkCommandBuffer record() const;
   // With a window image: waits for it to be acquired before writing it, and signals
   // once it is rendered.

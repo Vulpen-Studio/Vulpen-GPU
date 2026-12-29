@@ -270,20 +270,6 @@ std::string fault_of(VkDevice device, VkPhysicalDevice physical_device) {
   return text;
 }
 
-// A lost device's error carries the device's report of what lost it; any other result is
-// said as check says it.
-void check_lost(VkResult result,
-                const char *call,
-                VkDevice device,
-                VkPhysicalDevice physical_device) {
-  if (result == VK_ERROR_DEVICE_LOST)
-    fail("{} failed: VkResult {}, VK_ERROR_DEVICE_LOST, the GPU was lost{}",
-         call,
-         int{result},
-         fault_of(device, physical_device));
-  check(result, call);
-}
-
 // What a failure is read by besides the device's name (RC09): its driver, each heap of
 // its memory, and whether the device tells a budget, as VMA guesses 80% of each heap
 // where it does not (RVK02).
@@ -417,6 +403,20 @@ VkDevice create_device(VkPhysicalDevice physical_device, std::uint32_t family) {
 }
 
 } // namespace
+
+// A lost device's error carries the device's report of what lost it; any other result is
+// said as check says it.
+void check_lost(VkResult result,
+                const char *call,
+                VkDevice device,
+                VkPhysicalDevice physical_device) {
+  if (result == VK_ERROR_DEVICE_LOST)
+    fail("{} failed: VkResult {}, VK_ERROR_DEVICE_LOST, the GPU was lost{}",
+         call,
+         int{result},
+         fault_of(device, physical_device));
+  check(result, call);
+}
 
 void check(VkResult result, const char *call) {
   if (result != VK_SUCCESS)
@@ -633,10 +633,6 @@ void Mechanics::wait() const {
              "vkWaitForFences",
              _device,
              _choice.device);
-}
-
-void Mechanics::wait_idle() const {
-  check_lost(vkDeviceWaitIdle(_device), "vkDeviceWaitIdle", _device, _choice.device);
 }
 
 VkCommandBuffer Mechanics::record() const {
