@@ -1,5 +1,12 @@
 # The rows of src/runtime/recipes/vulpen/library/ide/library/Copies.h and src/runtime/recipes/vulpen/library/ide/library/Library.cpp, a call each (src/tools/bench/bench.py).
 
+## Copies.h/as_dropped
+1 probe -> sent ["node add probe recipe=probe@be81dc24 invocations=rays"]; answered ["copied vulpen/probe into <here>/projects/p/probe, as node probe of recipe probe@be81dc24"]; projects/p/probe holds [Probe.cpp=  _file = node.sets("file") ? 1 : 0;\n, probe.comp=#include "contracts/Sample.glsl"\n// one\n]
+2 cat.png beside it, no param naming it, sync probe -> sent []; throws runtime_error: "node probe changed since it was dropped from probe, and a sync would lose that; drop probe beside it to take the recipe's, and make the change there again"; projects/p/probe holds [Probe.cpp=  _file = node.sets("file") ? 1 : 0;\n, cat.png=a cat, probe.comp=#include "contracts/Sample.glsl"\n// one\n]
+3 its param file naming it, the load's check -> ["warn: node notes changed since it was dropped from notes@00000000: recipe make notes makes it the view's own recipe"]
+4 sync probe, the recipe's shader changed since -> sent ["node set probe recipe=probe@c2538804 operator= invocations=rays vertex_count= instance_count= param=file=dog.png,./cat.png image="]; answered ["synced node probe with recipe vulpen/probe: be81dc24 is now c2538804"]; projects/p/probe holds [Probe.cpp=  _file = node.sets("file") ? 1 : 0;\n, cat.png=a cat, probe.comp=// two\n]
+5 its C++ changed too, sync probe -> sent []; throws runtime_error: "node probe changed since it was dropped from probe, and a sync would lose that; drop probe beside it to take the recipe's, and make the change there again"; projects/p/probe holds [Probe.cpp=// mine\n, cat.png=a cat, probe.comp=// two\n]
+
 ## Copies.h/copy_of
 1 pair -> sent ["node add pair recipe=pair@2417ea9c", "node add pair.a recipe=notes@c85c0fde", "node add pair.b recipe=notes@c85c0fde", "connect pair.link pair.a.out pair.b.in"]; answered ["copied vulpen/pair into <here>/projects/p/pair, as node pair of recipe pair@2417ea9c"]; projects/p/pair holds [a/, a/notes.txt=the library's\n, b/, b/notes.txt=the library's\n]
 2 docs.in joined to pair's own connection link, the load's check -> ["warn: node notes changed since it was dropped from notes@00000000: recipe make notes makes it the view's own recipe"]

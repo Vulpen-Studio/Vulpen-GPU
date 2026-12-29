@@ -1530,8 +1530,16 @@ void Views::begin_step(std::string_view line, std::string_view view) {
   _steps->begin(line, view);
 }
 
-void Views::end_step(std::optional<Groups> groups) {
-  _steps->end(groups);
+// Once a run: who types on in the app vulpen started with knows it by then.
+std::string Views::end_step(std::optional<Groups> groups) {
+  const View &start = _hosted.front()->current();
+  if (!_steps->end(groups) || _told_start || !Manifest::app(start))
+    return {};
+  _told_start = true;
+  return std::format("that changed {}, the view vulpen started with and no project of "
+                     "yours: `{}` takes it back, and `view new <name>` makes a project\n",
+                     start.file.parent_path().filename().string(),
+                     _port.current().empty() ? "undo" : ": undo");
 }
 
 void Views::drop_step() {

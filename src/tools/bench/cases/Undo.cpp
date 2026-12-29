@@ -247,8 +247,9 @@ public:
     return name.empty() ? std::nullopt : std::optional<std::string>("");
   }
   // As the views end a step: a part's answer's, as the rows' own steps end by hand.
-  void end_step(std::optional<Groups> groups) override {
+  std::string end_step(std::optional<Groups> groups) override {
     undo->end(groups);
+    return {};
   }
   void join_step(std::size_t group) override {
     undo->join(group);
@@ -320,7 +321,8 @@ std::string run_views(std::span<const std::string_view> lines) {
             edits = next.substr(in.size() + 2);
           }
         }
-        undo.end(std::nullopt);
+        if (undo.end(std::nullopt))
+          answered = "done, in the start view";
       }
       if (!call.replies.empty())
         answered = call.replies.front();
@@ -796,6 +798,8 @@ void cases(Bench &bench) {
           "wave> : undo",
           "wave> ide: undo",
           "> : redo"}},
+        {"a node the start view's line makes, which end says, and a param it does not",
+         {"> : add shot", "wave> : set shot frames=2", "wave> wave: add c", "> : undo"}},
         {"one node changed by two lines",
          {"wave> ide: set menubar x=1",
           "tri> ide: set menubar x=2",

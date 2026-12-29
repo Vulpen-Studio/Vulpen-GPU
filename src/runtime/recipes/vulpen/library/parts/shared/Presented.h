@@ -304,14 +304,14 @@ constexpr std::string_view prompt_param = "folder";
 // The folder a terminal's prompt shows, absolute, from which the lines typed in it count
 // their relative paths, as a shell's do: the one its folder param names, a path with a
 // blank in quotes, else the folder of the view lines go to, by its name, view_of finding
-// it; none, where vulpen started, for the start view, which shows no folder. So the
-// terminal, the graph's cd and the menus handing it lines agree where it is.
+// it, the start view's too; none for no view. So the terminal, the graph's cd and the
+// menus handing it lines agree where it is.
 template <class Find>
 std::filesystem::path
 prompt_folder(std::string_view own, std::string_view current, const Find &view_of) {
   if (!own.empty())
     return std::filesystem::path(VP::unquoted(own));
-  const VP::View *const view = current.empty() ? nullptr : view_of(current);
+  const VP::View *const view = view_of(current);
   return view ? view->file.parent_path() : std::filesystem::path();
 }
 

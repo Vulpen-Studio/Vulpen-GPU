@@ -426,7 +426,8 @@ class Panes final : public VP::Operator {
   // the ports its to param names too, through the connection shared/Presented.h names. A
   // window that no deck shows, and that is not presented, draws nowhere. It sends a line
   // only for a connection that differs from the one there, those going first, as a window
-  // joins one connection at a time.
+  // joins one connection at a time. They follow from the desk shown, which no log keeps,
+  // so it keeps none of them: a replay's first frame wires what shows then.
   void connect(VP::CommandPort &commands, const VP::View &own) {
     struct Wanted {
       std::string name;
@@ -471,9 +472,9 @@ class Panes final : public VP::Operator {
         lines.erase(kept);
     }
     for (const std::string &name : going)
-      commands.send(std::format("{}: disconnect {}", _view, name));
+      commands.send_unkept(std::format("{}: disconnect {}", _view, name));
     for (const Wanted &line : lines)
-      commands.send(
+      commands.send_unkept(
           std::format("{}: connect {} {}: {}", _view, line.name, line.from, line.to));
   }
 

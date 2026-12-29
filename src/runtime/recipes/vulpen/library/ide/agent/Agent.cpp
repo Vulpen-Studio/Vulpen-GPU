@@ -65,6 +65,8 @@ constexpr std::string_view asks_usage = "type asks";
 // What a terminal takes to let go of a removed conversation's tab, wherever it shows, as
 // the part reaches no terminal and a tab goes only by its terminal's own line (A01).
 constexpr std::string_view end_usage = "type end";
+// The param a terminal names the conversations it holds a tab of in, by their numbers.
+constexpr std::string_view chats_param = "chats";
 // What shows the plan's use at the right of a terminal's field, as the bridge reads it
 // once a turn ended.
 constexpr std::string_view status_usage = "type status";
@@ -529,6 +531,26 @@ class Agent final : public VP::Operator {
           "{}: {} {} {}{} \"\"", desk, begin_usage, ai_word, conversation_mark, number));
   }
 
+  // Whether a terminal of a view the start view hosts holds the conversation's tab, as its
+  // chats param names it: a tab the person let go stays gone, though the desk's next ai
+  // goes on in the conversation.
+  template <class Host> static bool in_tab(Host &host, std::size_t number) {
+    const std::string held = std::to_string(number);
+    const auto names = [&](const VP::Param &param) {
+      if (VP::short_name(param.key) != chats_param)
+        return false;
+      const std::vector<std::string> chats = split_names(param.value);
+      return std::ranges::find(chats, held) != chats.end();
+    };
+    const VP::View *const start = host.view("");
+    return start && std::ranges::any_of(start->children, [&](const VP::Child &child) {
+             const VP::View *const view = host.view(child.name);
+             return view && std::ranges::any_of(view->nodes, [&](const VP::Node &node) {
+                      return std::ranges::any_of(node.params, names);
+                    });
+           });
+  }
+
   // Whether a terminal in a window takes the usage, as type begin.
   static bool takes(VP::CommandPort &commands, std::string_view usage) {
     const std::vector<VP::Usage> usages = commands.usages();
@@ -738,7 +760,8 @@ class Agent final : public VP::Operator {
   // view loaded again or a swap of this part's module, goes on in the conversations each
   // desk went on in and shows their logs, as a terminal made anew holds none of them,
   // then the logs of those a turn taken up answers in; a run started anew starts with
-  // none, as it opens none of the files the last one had open.
+  // none, as it opens none of the files the last one had open. The desk shown begins its
+  // next line in its conversation while a tab of it is there, and makes none anew.
   void resume(VP::Cook &frame) {
     if (std::exchange(_resumed, true) || frame.index() == 0 ||
         !_chats.currents().empty() || _other)
@@ -756,7 +779,7 @@ class Agent final : public VP::Operator {
       chat.said.show({});
       chat.said.show(
           std::format("{}back in #{}; `ai <words>` goes on in it", step_mark, number));
-      if (desk == shown)
+      if (desk == shown && in_tab(frame, number))
         begin(frame, number);
     }
     const bool window = takes(frame.commands(), begin_usage);
@@ -1354,8 +1377,8 @@ class Agent final : public VP::Operator {
   }
 
   // ai /end: the terminals' tab of the conversation, one named, as ai #3 /end does, or
-  // the one the desk goes on in, goes, as its close sends; a terminal's own tab talking
-  // in it stays, the terminal again. The conversation is kept, as stop keeps it.
+  // the one the desk goes on in, goes, as its close sends. The conversation is kept, as
+  // stop keeps it.
   void end(VP::Call &call, std::size_t only) {
     const std::size_t number = only > 0 ? only : current(call);
     if (number == 0)

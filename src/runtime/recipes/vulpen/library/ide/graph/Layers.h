@@ -108,22 +108,26 @@ bool manhattan_of(std::string_view text) {
   return text == "yes";
 }
 
-// Whether the graph shows its extras, as the extras param says: yes, as when it is
-// unset, or no, the level's own boxes alone (A02).
+// Whether the graph shows its extras, as the extras param says: yes, or no, the level's
+// own boxes alone (A02).
 bool extras_of(std::string_view text) {
   check_word("extras", text, {"yes", "no"});
   return text == "yes";
 }
 
-// After a divider, a button lit while its param is yes, as when it is unset, whose press
-// sets it no, or, while it is, unsets it again, as the param a save keeps.
+// After a divider, a button lit while its param is yes, whose press sets the other, or
+// unsets it where that is what it is unset, as the param a save keeps.
 VP_VIEW::Item yes_button(std::string_view param,
                          bool yes,
+                         bool unset,
                          std::string_view view,
                          std::string_view node) {
   return {.label = std::string(param),
-          .command = yes ? std::format("{}: param set {} {} no", view, node, param)
-                         : std::format("{}: param unset {} {}", view, node, param),
+          .command =
+              yes == unset
+                  ? std::format(
+                        "{}: param set {} {} {}", view, node, param, yes ? "no" : "yes")
+                  : std::format("{}: param unset {} {}", view, node, param),
           .current = yes};
 }
 
@@ -149,8 +153,8 @@ VP_VIEW::Item isolate_button(bool isolated,
 
 // After a divider, manhattan's button, lit while the curves turn in their lanes, and
 // extras', lit while what lies outside the level and the files and folders named from
-// a dot show; isolate's; and beside them the one whose press lays the boxes shown out
-// anew, as the graph alone would.
+// a dot show, as unset they do with boxes isolated alone; isolate's; and beside them the
+// one whose press lays the boxes shown out anew, as the graph alone would.
 void look_buttons(VP_VIEW::Items &items,
                   bool manhattan,
                   bool extras,
@@ -158,8 +162,8 @@ void look_buttons(VP_VIEW::Items &items,
                   std::string_view view,
                   std::string_view node) {
   items.push_back({});
-  items.push_back(yes_button("manhattan", manhattan, view, node));
-  items.push_back(yes_button("extras", extras, view, node));
+  items.push_back(yes_button("manhattan", manhattan, true, view, node));
+  items.push_back(yes_button("extras", extras, isolate.current, view, node));
   items.push_back(std::move(isolate));
   items.push_back({.label = "arrange", .command = std::format("{}: arrange", view)});
 }

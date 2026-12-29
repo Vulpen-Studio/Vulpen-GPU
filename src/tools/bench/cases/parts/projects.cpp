@@ -368,11 +368,13 @@ void cases(Bench &bench) {
   // part's line, whose answer it gives, by its name or by the path of its folder or its
   // view.vlp; refused for a name no project has, a path to a folder holding no view or
   // to an app's, and once for one that runs, till the same line comes again with nothing
-  // changed since; a script's line, which cannot come again, is not refused.
+  // changed since; a script's line, which cannot come again, is not refused. Where
+  // editors take the line that closes a folder's files, it comes after, its answer below.
   bench.check("Projects.cpp/Projects::remove", [](Rows &rows) {
     Framed frame(rows);
     frame.commands.steps = 0;
     frame.commands.again = true;
+    frame.commands.listed.emplace();
     const auto removing = [&](std::string_view what, std::string name) {
       rows.row(
           std::format("{} -> {}", what, frame.ran(removed, {std::move(name)}, rows)));
@@ -406,6 +408,9 @@ void cases(Bench &bench) {
     frame.commands.again = true;
     removing("the path of a project elsewhere, hosted as mine", apart.string());
     removing("the path of a project elsewhere, hosted as mine, again", apart.string());
+    frame.commands.again = false;
+    frame.commands.listed = {"close all [<file>]"};
+    removing("triangle, where editors take close all", "triangle");
   });
 
   // The view saved, then written into a folder of its own and built there by the build's

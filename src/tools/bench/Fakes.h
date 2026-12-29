@@ -234,6 +234,10 @@ public:
     sent.emplace_back(line);
     return answers ? answers(line) : answer;
   }
+  std::string send_unkept(std::string_view line) override {
+    sent.push_back(std::format("{} (kept nowhere)", line));
+    return answers ? answers(line) : answer;
+  }
   std::vector<Usage> usages() const override {
     if (!listed)
       unanswered("commands", "usages");
@@ -280,6 +284,10 @@ public:
       answered += send(std::format(
           "{} (answering {}{})", line, asked.group, asked.kept ? "" : ", kept nowhere"));
     return answered;
+  }
+  std::string send_at_terminal(std::string_view line, std::string_view folder) override {
+    return send(std::format(
+        "{} (typed at {}, at the terminal)", line, folder.empty() ? "." : folder));
   }
 };
 
@@ -823,7 +831,9 @@ public:
   }
   void check(std::string_view, const View &) override {}
   void begin_step(std::string_view, std::string_view) override {}
-  void end_step(std::optional<Groups>) override {}
+  std::string end_step(std::optional<Groups>) override {
+    return {};
+  }
   void drop_step() override {}
   void join_step(std::size_t) override {}
   FilePort &files() override {

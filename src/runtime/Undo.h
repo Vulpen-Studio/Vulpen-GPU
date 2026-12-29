@@ -48,7 +48,9 @@ public:
   // Around a line a person runs, with the view it names, as the port's lookup says
   // (ViewLookup::begin_step).
   void begin(std::string_view line, std::string_view view);
-  void end(std::optional<Groups> groups);
+  // Returns whether the line made, took or wired a node of the start view's own, which a
+  // person who took it for a project of theirs is told.
+  bool end(std::optional<Groups> groups);
   // The line keeps no step, as a switch or a focus.
   void drop();
   // A part's line answering a person's, in the few frames after it or by naming its group
@@ -88,6 +90,7 @@ private:
   void adopt(Step answer, std::optional<Groups> groups, std::uint64_t order);
   void drop_undone(const Step &step);
   [[noreturn]] void nothing(std::string_view view, bool again) const;
+  std::string later_app(const Step &step) const;
   void check_others(const Step &step, bool again) const;
   static std::optional<std::string> shared(const Step &one, const Step &other);
   static std::optional<std::string>

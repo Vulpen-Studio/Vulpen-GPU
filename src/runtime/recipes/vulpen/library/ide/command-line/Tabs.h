@@ -21,8 +21,8 @@
 
 // Only CommandLine.cpp includes this header, so what it holds stays in the unnamed
 // namespace of the one file that builds the part, as the class does: a terminal's tabs,
-// its own and a conversation's each, as its chats and own params name them, and the
-// files keeping the words typed in each.
+// its own and a conversation's each, as its chats param names them, and the files keeping
+// the words typed in each.
 namespace {
 
 // "Let all things be done decently and in order." 1 Corinthians 14:40
@@ -31,8 +31,8 @@ namespace {
 // its own tab sends, the terminal named after it: the keys to that terminal, which shows
 // that tab, its line as left, so the tab reads as the line it sends (V06).
 constexpr std::string_view chats_param = "chats";
-// The param naming the one of them its own tab talks in, as ai typed there began it.
-constexpr std::string_view own_param = "own";
+// The param a desk kept before this one named the conversation its own tab talked in by.
+constexpr std::string_view old_own_param = "own";
 // The param saying where it shows, and the value showing its own tab beside the
 // conversations' it holds, as a line handed on to it brings that tab back.
 constexpr std::string_view on_param = "on";
@@ -76,26 +76,13 @@ bool lists(std::string_view text, std::size_t chat) {
   return chat != 0 && found;
 }
 
-// The conversation the own tab talks in as the params name it: the own param's, while
-// the chats param names that one too and the terminal has an own tab, not holding
-// conversations' tabs alone; 0 for none.
-std::size_t own_named(std::string_view chats, std::size_t own, bool alone) {
-  return alone || !lists(chats, own) ? 0 : own;
-}
-
-// Whether a conversation has a tab of its own as the params name them: the chats param
-// names it, and the own tab does not talk in it, as own_named gives it.
-bool named(std::string_view chats, std::size_t own, std::size_t chat) {
-  return chat != own && lists(chats, chat);
-}
-
 // What a tab of a terminal keeps of its own while another shows: its rows and its field.
 // The tab shown keeps them in the members the code works on, so a tab behind trades them
 // in and out again (CommandLine::trade). The terminal's own tab is one of them, its own
-// flag set, which may talk in a conversation too, as ai typed there began it.
+// flag set, which talks in no conversation.
 struct Tab {
   bool own = false;
-  std::size_t chat = 0; // the conversation it talks in, as #3; 0 for none
+  std::size_t chat = 0; // the conversation it talks in, as #3; 0 for the own tab
   Rows rows;
   Field field;
   bool unseen = false; // rows came to it while another tab showed
@@ -162,7 +149,7 @@ public:
     return _kept.end();
   }
 
-  // The tab talking in a conversation, the own tab where it talks in it; none for none.
+  // The tab of a conversation; none for none.
   Tab *of(std::size_t chat) {
     if (chat == 0)
       return nullptr;
@@ -171,7 +158,7 @@ public:
   }
 
   // The conversations it holds a tab of, as its chats param named them when its tabs
-  // followed it last: the own tab's first, then the others' in their order.
+  // followed it last, in their order.
   std::vector<std::size_t> chats() const {
     std::vector<std::size_t> chats;
     for (const Tab &tab : _kept)
@@ -180,16 +167,12 @@ public:
     return chats;
   }
 
-  // Whether its tabs are as the params name them, the own tab's as own_named gives it,
-  // as hold leaves them, so a frame finds them unchanged without allocating.
-  bool holds(std::string_view chats, std::size_t own) const {
-    if (this->own().chat != own)
-      return false;
+  // Whether its tabs are as the chats param names them, as hold leaves them, so a frame
+  // finds them unchanged without allocating.
+  bool holds(std::string_view chats) const {
     auto tab = std::next(_kept.begin());
     bool same = true;
     each_number(chats, [&](std::size_t chat) {
-      if (chat == own)
-        return;
       same = same && tab != _kept.end() && tab->chat == chat;
       if (tab != _kept.end())
         ++tab;
@@ -197,27 +180,23 @@ public:
     return same && tab == _kept.end();
   }
 
-  // The tabs the params name from now, the own tab's as own_named gives it: the own tab
-  // talking in that one; a tab made for each other conversation the chats param names,
-  // in that order; one let go for each no longer named, the tab shown named still, as the
-  // terminal shows its own first. Whether the own tab stopped talking in a conversation.
-  template <class Make>
-  bool hold(std::string_view chats, std::size_t own, const Make &made) {
+  // The tabs the chats param names from now: one made for each conversation it names, in
+  // that order, after the own tab; one let go for each no longer named, the tab shown
+  // named still, as the terminal shows its own first.
+  template <class Make> void hold(std::string_view chats, const Make &made) {
     for (auto tab = _kept.begin(); tab != _kept.end();)
-      if (!tab->own && !named(chats, own, tab->chat)) {
+      if (!tab->own && !lists(chats, tab->chat)) {
         if (!tab->field.drafted.empty())
           _undrafted.push_back(tab->chat);
         _parked.splice(_parked.end(), _kept, tab++);
       } else
         ++tab;
-    const bool stopped = std::exchange(this->own().chat, own) != 0 && own == 0;
     each_number(chats, [&](std::size_t chat) {
       if (Tab *const tab = of(chat); !tab)
         _kept.push_back(made(chat));
-      else if (!tab->own) // in the order named
+      else // in the order named
         _kept.splice(_kept.end(), _kept, iterator_of(*tab));
     });
-    return stopped;
   }
 
   // The tabs let go since asked last, for the chain's last to hand on.
@@ -236,10 +215,6 @@ public:
     for (auto tab = folding._kept.begin(); tab != folding._kept.end();)
       if (const auto each = tab++; !each->own && !of(each->chat))
         _kept.splice(_kept.end(), folding._kept, each);
-  }
-
-  void add(Tab &&tab) {
-    _kept.push_back(std::move(tab));
   }
 
   // The conversations whose tab went with its words kept in a file since asked last.
@@ -281,22 +256,15 @@ public:
     return _folder.empty() ? _folder : _folder / name(chat);
   }
 
-  // The file a tab keeps its words in, the own tab its own whatever it talks in; none
-  // where the terminal keeps none.
-  std::filesystem::path path_of(const Tab &tab) const {
-    return _folder.empty() ? _folder : _folder / name(tab);
-  }
-
-  template <class Head, class Begun>
-  void
-  keep(VP::Cook &frame, Tabs &tabs, Field &shown, const Head &head, const Begun &begun) {
+  template <class Head>
+  void keep(VP::Cook &frame, Tabs &tabs, Field &shown, const Head &head) {
     if (_folder.empty() || !frame.input().windowed()) {
       tabs.undrafted();
       return;
     }
     const bool first = !std::exchange(_read, true);
     if (std::ranges::any_of(tabs, &Tab::unread))
-      read(frame, tabs, shown, head, begun);
+      read(frame, tabs, shown, head);
     if (first)
       return;
     // A field emptied, as a line sent leaves it, is written at once, so a line that
@@ -349,19 +317,16 @@ private:
       } catch (const std::runtime_error &failure) {
         warn(frame, failure);
       }
-      if (Tab *const tab = tabs.of(chat); tab && !tab->own)
+      if (Tab *const tab = tabs.of(chat))
         (tab == &tabs.shown() ? shown : tab->field).drafted.clear();
     }
   }
 
   // The words each tab held, from its file, in place of a field holding no more than its
   // head, at the first cook and for a tab held anew after it, as one a terminal folding
-  // handed on with its file (Terminal::draft); the own tab talking in a conversation
-  // begins its head, as ai, where none came, so a line typed after a swap still goes to
-  // claude.
-  template <class Head, class Begun>
-  void
-  read(VP::Cook &frame, Tabs &tabs, Field &shown, const Head &head, const Begun &begun) {
+  // handed on with its file (Terminal::draft).
+  template <class Head>
+  void read(VP::Cook &frame, Tabs &tabs, Field &shown, const Head &head) {
     const std::vector<std::string> kept = frame.files().list(_folder.string());
     for (Tab &tab : tabs) {
       if (!std::exchange(tab.unread, false))
@@ -378,8 +343,6 @@ private:
           field.line.find_first_not_of(" \n", head(field.line)) != std::string::npos;
       if (!field.drafted.empty() && !words)
         field.line = field.drafted;
-      else if (field.line.empty() && tab.own && tab.chat != 0)
-        field.line = begun(tab.chat);
       field.caret = field.line.size();
       field.from.reset();
     }
@@ -391,7 +354,6 @@ private:
                 std::format("the words typed are not kept: {}", failure.what()));
   }
 
-  // The own tab's file is the own tab's whatever it talks in, so its words stay its own.
   static std::string name(const Tab &tab) {
     return tab.own ? std::format("{}.txt", own_draft) : name(tab.chat);
   }

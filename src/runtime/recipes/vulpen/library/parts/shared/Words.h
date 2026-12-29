@@ -7,6 +7,7 @@
 #include <charconv>
 #include <cstddef>
 #include <format>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -89,16 +90,78 @@ inline Run run_of(char byte) {
   return letter || digit || code == '_' || code >= past_ascii ? Run::word : Run::other;
 }
 
+inline bool is_digit(char byte) {
+  return byte >= '0' && byte <= '9';
+}
+
+// How much of a text's start is a decimal number: its digits, a point with digits after
+// it, an exponent, and the letters that end it, as the f of 0.5f; 0 for none.
+inline std::size_t number_length(std::string_view text) {
+  std::size_t at = 0;
+  const auto digits = [&] {
+    const std::size_t from = at;
+    while (at < text.size() && is_digit(text[at]))
+      ++at;
+    return at > from;
+  };
+  const bool whole = digits();
+  const std::size_t point = at;
+  if (at < text.size() && text[at] == '.' && (++at, !digits()))
+    at = point;
+  if (!whole && at == point)
+    return 0;
+  const std::size_t mantissa = at;
+  if (at < text.size() && (text[at] == 'e' || text[at] == 'E')) {
+    ++at;
+    if (at < text.size() && (text[at] == '+' || text[at] == '-'))
+      ++at;
+    if (!digits())
+      at = mantissa;
+  }
+  while (at < text.size() && run_of(text[at]) == Run::word)
+    ++at;
+  return at;
+}
+
+// The number a byte of a row is in, with its point and its exponent, as 0.65 or 1.5e-3f,
+// and not its sign, which may be an operator; none where what stands there without a gap
+// is no one number, as the version 1.2.3 or the name x.0.
+inline std::optional<std::pair<std::size_t, std::size_t>> number_at(std::string_view row,
+                                                                    std::size_t column) {
+  const auto inside = [&](std::size_t at) {
+    if (row[at] == '.' || run_of(row[at]) == Run::word)
+      return true;
+    return (row[at] == '+' || row[at] == '-') && at > 0 && at + 1 < row.size() &&
+           (row[at - 1] == 'e' || row[at - 1] == 'E') && is_digit(row[at + 1]);
+  };
+  std::size_t from = column;
+  std::size_t to = column;
+  while (from > 0 && inside(from - 1))
+    --from;
+  while (to < row.size() && inside(to))
+    ++to;
+  const std::size_t length = number_length(row.substr(from, to - from));
+  // The points after it end a sentence.
+  if (column >= from + length ||
+      row.substr(from + length, to - from - length).find_first_not_of('.') !=
+          std::string_view::npos)
+    return std::nullopt;
+  return std::pair{from, from + length};
+}
+
 // What a double click selects in a row, so the editor and the terminal select alike
-// (RV09): the run around the byte pressed of one kind, letters, digits and _, blanks, or
-// any other byte, so a press on a name takes the name and one on an operator the
-// operator. A byte past ASCII counts as a letter, so a run never splits a character. Past
-// the row's end, the run that ends it; none in an empty row.
+// (RV09): the number around the byte pressed, as number_at finds it, else the run around
+// it of one kind, letters, digits and _, blanks, or any other byte, so a press on a name
+// takes the name and one on an operator the operator. A byte past ASCII counts as a
+// letter, so a run never splits a character. Past the row's end, the run that ends it;
+// none in an empty row.
 inline std::pair<std::size_t, std::size_t> word_at(std::string_view row,
                                                    std::size_t column) {
   if (row.empty())
     return {0, 0};
   column = std::min(column, row.size() - 1);
+  if (const auto number = number_at(row, column))
+    return *number;
   const Run pressed = run_of(row[column]);
   std::size_t from = column;
   std::size_t to = column + 1;

@@ -392,8 +392,8 @@ struct Desk {
   }
 
   // The tabs of the terminals a content holds, as each names them in its strip: its own
-  // first unless it holds conversations alone, then each conversation's, but the one its
-  // own tab talks in, as ai typed there began, which is that tab; those in front current.
+  // first unless it holds conversations alone, then each conversation's; those in front
+  // current.
   void terminal_tabs(const VP::View &view,
                      const Content &content,
                      bool front,
@@ -412,10 +412,9 @@ struct Desk {
       tabs.push_back({.command = std::format("{} {}", focus_line, terminal->name()),
                       .current = front && terminal->shown() == 0,
                       .key = std::string(tab_key(terminal->name()))});
-    const std::string_view own = alone ? std::string_view() : terminal->own_in(view);
     for (const std::string &chat : chats_held(view, *terminal))
       if (const std::size_t number = VP::number_in<std::size_t>(chat).value_or(0);
-          number > 0 && chat != own)
+          number > 0)
         tabs.push_back({.command = terminal->chat_line(number),
                         .current = front && terminal->shown() == number,
                         .key = chat});

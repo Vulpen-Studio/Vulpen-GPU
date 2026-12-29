@@ -426,7 +426,9 @@ void Text::bind(VP::Bind &node) {
                                 "the editor in focus shows, but those with changes");
     _close_all = node.command("close all [<file>]",
                               "closes every file of the editor holding a file, or of the "
-                              "editor in focus, but those with changes");
+                              "editor in focus, but those with changes; with a folder, "
+                              "its path ending in /, every file in it, in every editor, "
+                              "but those with changes, as view remove does");
     _find =
         node.command("find <value>...",
                      "selects the next place the file the editor in focus shows holds "
@@ -479,10 +481,18 @@ void Text::cook(VP::Cook &frame) {
     take_going(*frame.view(_view));
   }
   const auto view_of = [&](std::string_view name) { return frame.view(name); };
+  // A file the param names as the node first cooks is what a replay's lines left it at,
+  // not one a person asks for now: held in another desk, it stays there without a word,
+  // and the log keeps nothing of it, so the replay's is the session's (V08).
+  const bool left = !std::exchange(_cooked, true);
   if (std::exchange(_opening, false)) {
     const std::string current(frame.commands().current());
     if (const std::string refused = held_elsewhere(view_of, current, _file);
-        !refused.empty()) {
+        !refused.empty() && left) {
+      _file.clear();
+      frame.commands().send_unkept(
+          std::format("{}: param unset {} {}", _view, _name, file_param));
+    } else if (!refused.empty()) {
       frame.log(VP::Level::error, refused);
       unname(frame.commands());
     } else {
@@ -524,7 +534,7 @@ void Text::cook(VP::Cook &frame) {
   if (_dragging && !_documents.empty() && grid.rows > 0)
     drift(_documents[_shown], grid);
   lay_out(frame, grid);
-  name_files(frame);
+  name_files(*frame.view(_view), frame.commands());
   if (!_unsaved.empty())
     frame.hold(_unsaved);
 }
@@ -828,11 +838,17 @@ void Text::lay_out(VP::Cook &frame, const Grid &grid) {
 }
 
 // The first row and column shown, scrolled so the caret shows once it moved; the wheel
-// alone may leave it out of view.
+// alone may leave it out of view. Where a jump or a find put it shows with the rows
+// around it, not at the edge a key would scroll it to.
 void Text::follow(Document &document) {
+  const bool landing = std::exchange(_landing, false);
   if (!std::exchange(_follow, false))
     return;
-  document.scroll.show(piece_of(document, document.caret));
+  const std::size_t row = piece_of(document, document.caret);
+  if (landing)
+    document.scroll.land(row);
+  else
+    document.scroll.show(row);
   document.columns.show(document.caret.column);
 }
 
@@ -1056,6 +1072,8 @@ void Text::command(VP::Call &call) {
              call.is(_close_right) || call.is(_close_all)) {
     const std::string_view named =
         call.arguments().empty() ? std::string_view() : call.arguments().front();
+    if (call.is(_close_all) && named.ends_with('/'))
+      return close_inside(call, named);
     VP_VIEW::Editor *const editor = named.empty() ? &acted_on() : holder(named);
     if (!editor)
       throw std::runtime_error(std::format("{} is not open in an editor", named));
@@ -1185,6 +1203,7 @@ void Text::reveal(VP::FilePort &files,
   Document &document = _documents[_shown];
   document.anchor = at(document, row, column);
   document.caret = at(document, row, column + length);
+  _landing = true;
 }
 
 // A place given as path:row, or path:row:column, as jump answers one and a build's errors
@@ -1787,7 +1806,7 @@ void Text::open_named(VP::Cook &frame, Text &last) {
 // as no file is there to open. Compared without a copy, as a frame allocates nothing
 // (CPP10); never while its node goes, as with its desk, nor while files it names wait for
 // the last of the chain to open them.
-void Text::name_files(VP::Cook &frame) {
+void Text::name_files(const VP::View &own, VP::CommandPort &commands) {
   const auto nameable = [](const Document &document) {
     return !document.unnamed &&
            document.path.find_first_of(unnamable) == std::string::npos;
@@ -1796,20 +1815,19 @@ void Text::name_files(VP::Cook &frame) {
       _documents | std::views::filter(nameable) | std::views::transform(&Document::path);
   if (!_reopening.empty())
     return;
-  if (std::ranges::equal(paths, _files_named) || !holding_node(*frame.view(_view), _name))
+  if (std::ranges::equal(paths, _files_named) || !holding_node(own, _name))
     return _dropped.clear();
   _dropped.clear();
   _files_named.clear();
   for (const std::string &path : paths)
     _files_named.push_back(path);
-  frame.commands().send(
-      _files_named.empty()
-          ? std::format("{}: param unset {} {}", _view, _name, files_param)
-          : std::format("{}: param set {} {} {}",
-                        _view,
-                        _name,
-                        files_param,
-                        VP::quoted(joined_names(_files_named))));
+  commands.send(_files_named.empty()
+                    ? std::format("{}: param unset {} {}", _view, _name, files_param)
+                    : std::format("{}: param set {} {} {}",
+                                  _view,
+                                  _name,
+                                  files_param,
+                                  VP::quoted(joined_names(_files_named))));
 }
 
 // A file a line moved, or the folder holding it, as node, file and view rename do, goes
@@ -1913,6 +1931,45 @@ void Text::close_beside(VP::Call &call, std::string_view path, VP_VIEW::Beside b
       kept.empty() ? "" : std::format("; kept {}, as they have changes", kept)));
 }
 
+// The files in a folder, in every editor of the chain, as view remove closes those of the
+// project it took away: one with changes stays, marked deleted once its file is, as its
+// text is nowhere else (A02). A line moving the files in the same frame is followed
+// first, so each is found where it is.
+void Text::close_inside(VP::Call &call, std::string_view folder) {
+  const std::filesystem::path whole(folder.substr(0, folder.size() - 1));
+  std::size_t closed = 0;
+  std::size_t kept = 0;
+  std::string names;
+  for (VP_VIEW::Editor *const editor : *_editors) {
+    Text &text = text_of(*editor);
+    text.follow(call.files(), call.commands());
+    for (std::size_t at = 0; at < text._documents.size();) {
+      const Document &document = text._documents[at];
+      const bool inside = VP::inside(document.path, whole);
+      if (inside && !document.changed) {
+        ++closed;
+        text.drop(call.commands(), at);
+        continue;
+      }
+      if (inside)
+        names.append(kept++ == 0 ? "" : ", ").append(label_of(document));
+      ++at;
+    }
+    // Named at once: the desk of a project that closed is gone by the next cook.
+    text.name_files(*call.view(text._view), call.commands());
+  }
+  if (!_file.empty() && !holder(_file))
+    unname(call.commands());
+  call.reply(std::format("closed {} file{} in {}{}",
+                         closed,
+                         closed == 1 ? "" : "s",
+                         from_start(whole),
+                         kept == 0 ? ""
+                                   : std::format("; kept {}, as {} changes",
+                                                 names,
+                                                 kept == 1 ? "it has" : "they have")));
+}
+
 // From the selection's end to the file's end, then from its start, so a find repeated
 // steps through every place in turn.
 void Text::find(VP::Call &call) {
@@ -1931,7 +1988,7 @@ void Text::find(VP::Call &call) {
     if (found != std::string::npos && (step < rows || found < from.column)) {
       document.anchor = {row, found};
       document.caret = {row, found + wanted.size()};
-      _follow = true;
+      _follow = _landing = true;
       call.reply(
           std::format("found {} in {}, row {}", wanted, label_of(document), row + 1));
       return;

@@ -127,6 +127,7 @@ class Text final : public VP::Operator, public VP_VIEW::Editor {
   void close(VP::Call &call, std::string_view path, bool force) override;
   void
   close_beside(VP::Call &call, std::string_view path, VP_VIEW::Beside beside) override;
+  void close_inside(VP::Call &call, std::string_view folder);
   void find(VP::Call &call) override;
   void move(std::string_view path, std::string_view to) override;
   std::span<const std::string> rows() const override;
@@ -192,7 +193,7 @@ class Text final : public VP::Operator, public VP_VIEW::Editor {
   std::string named(const VP::View &own) const;
   void reopen(VP::Cook &frame);
   void open_named(VP::Cook &frame, Text &last);
-  void name_files(VP::Cook &frame);
+  void name_files(const VP::View &own, VP::CommandPort &commands);
   void name_tabs();
 
   VP::Command _write;
@@ -225,6 +226,7 @@ class Text final : public VP::Operator, public VP_VIEW::Editor {
   std::string _file;
   VP::File _watched;     // its watch, which the editor showing it takes
   bool _opening = false; // the param named another file, which opens where the port is
+  bool _cooked = false;  // once, so the lines a replay began with are behind it
   // What its files param names, as it last set it or bound, and of those the files it
   // held not as it bound, to open as the last of its chain cooks.
   std::vector<std::string> _files_named;
@@ -252,6 +254,7 @@ class Text final : public VP::Operator, public VP_VIEW::Editor {
   bool _sideways = false; // shift held, as the window says, so the wheel scrolls across
   bool _control = false;  // held, so c, x and v copy, cut and paste
   bool _follow = false;   // the caret moved, so the next layout scrolls it into view
+  bool _landing = false;  // by a jump or a find, so it shows with the rows around it
   double _looks_at = 0.0; // the second it next looks for files gone
   Caret _blink;           // the caret's mark, as it blinks
   // The name jump looked for last, and where it found it, which a jump from one of those

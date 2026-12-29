@@ -15,3 +15,6 @@
 connect desks-dockings ide.desks.{desk}.docking.dockings ide.room.docking.before
 connect {desk}.here ide.desks.{desk}.graph.graph.here ide.menu.menus.place
 connect {desk}.terminals ide.desks.{desk}.terminal.command-line.terminals ide.menu.menus.terminals
+
+# What to type first, which its terminal shows while no project is open.
+param set ide.desks.{desk}.terminal.command-line greeting "`view load ray-cubes` opens a project to look at, `view new <name>` starts one of your own, `help` lists every command"

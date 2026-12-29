@@ -265,8 +265,8 @@ public:
   // back changes of its own, as the graph does its boxes' places, compares it to take
   // back whichever came last.
   virtual std::size_t done() const = 0;
-  // As send_typed, for a line a script piped to the terminal: its refusal ends the run
-  // with 1 too, as a script's mistake must not end as success, and the run's last line
+  // As send_at_terminal, for a line a script piped to the terminal: its refusal ends the
+  // run with 1 too, as a script's mistake must not end as success, and the run's last line
   // names the first (A02). A person's own refusals end the run with nothing.
   virtual std::string send_piped(std::string_view line, std::string_view folder) = 0;
   // As send, for lines answering a line that ran frames before, by what its command
@@ -281,6 +281,16 @@ public:
   // line of a file, of a script piped, of a replay, or of another command's. A command
   // that warns before it does what it is asked warns such a line alone.
   virtual bool asks_again() const = 0;
+  // As send, for a line that follows from what shows, which its part sends anew wherever
+  // it is not so yet, as which window goes to which pane: the session log keeps none of
+  // it, so a replay makes its own and its log is the session's (V08). A command's own
+  // line is part of the line it runs in, and kept as that is.
+  virtual std::string send_unkept(std::string_view line) = 0;
+  // As send_typed, for a line a person typed at the terminal vulpen was started from: the
+  // log marks its refusal as that terminal's, as it does a piped line's
+  // (Logged::at_terminal).
+  virtual std::string send_at_terminal(std::string_view line,
+                                       std::string_view folder) = 0;
 
 protected:
   ~CommandPort() = default;

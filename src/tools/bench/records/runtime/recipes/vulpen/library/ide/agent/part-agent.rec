@@ -85,6 +85,12 @@ the start view, life gone -> answered ["* #3   just now    0 turns  docking: ", 
 /remove 3 -> throws runtime_error: "job 1 of #3 still runs, and asks there once it ends; `ai /jobs stop 1` stops it first"
 the job ended, /remove 3 -> answered ["removed #3 with its log"]
 
+## Agent.cpp/Agent::resume, its tab
+a terminal with no conversation's tab -> sent []
+another's tab alone -> sent []
+its tab after another's -> sent [": type begin ai #1 \"\""]
+its tab in the terminal -> sent [": type begin ai #1 \"\""]
+
 ## Agent.cpp/Agent::run, undo of a setting of its own
 cli: undo, the step set this node -> sent ["cli: undo (typed at .)", "cli: redo (typed at .)"]; "refused: cli: undo there changes a setting of n, which the person alone makes; nothing changed"
 type cli: undo, the step set this node -> sent []; "refused: claude runs undo itself, not through type"
@@ -92,15 +98,15 @@ undo, the step set another -> sent ["undo (typed at .)"]; "ran undo (typed at .)
 undo, the step set this node -> sent ["undo (typed at .)", "redo (typed at .)"]; "refused: undo there changes a setting of n, which the person alone makes; nothing changed"
 
 ## Agent.cpp/Agent::take_up
-01 a new run -> sent ["type wait", "type asks", ": type begin ai #1 \"\"", "type wait", "type asks"], said ""; 1 mailbox: ["turn-1.again", "turn-1.turn"]
+01 a new run -> sent ["type wait", "type asks", "type wait", "type asks"], said ""; 1 mailbox: ["turn-1.again", "turn-1.turn"]
 02 steps and a line meanwhile -> sent [], said "\n\xc2\xb7 runs ls\n\xe2\x94\x82 a.txt\n\xc2\xb7 reads b.txt\n"; 1 mailbox: ["turn-1.again", "turn-1.turn"]
 03 its bridge answers -> sent ["type wait n #1", "type asks"], said "\xc2\xb7 in touch with claude again in #1 after <n> s: 2 steps came meanwhile\n"; 1 mailbox: ["turn-1.turn"]
 04 the line -> sent ["info (typed at .)"], said "\n> info\n  ran info (typed at .)\n\n"; 1 mailbox: ["4.ran", "turn-1.turn"]
 05 a question -> sent ["type wait", "type asks n #1"], said "claude asks to run `ls`: `ai #1 /yes`, or `ai #1 /no <words>` with what to do instead\n    ls\n"; 1 mailbox: ["4.ran", "turn-1.turn"]
-06 a new run -> sent ["type wait", "type asks n #1", ": type begin ai #1 \"\""], said ""; 1 mailbox: ["4.ran", "turn-1.again", "turn-1.turn"]
+06 a new run -> sent ["type wait", "type asks n #1"], said ""; 1 mailbox: ["4.ran", "turn-1.again", "turn-1.turn"]
 07 its bridge answers -> sent ["type wait", "type asks n #1"], said "\n\xc2\xb7 in touch with claude again in #1 after <n> s: no step came meanwhile\n"; 1 mailbox: ["4.ran", "turn-1.turn"]
 08 /yes -> sent [], said "\xc2\xb7 allowed claude to run `ls` in #1\n"; 1 mailbox: ["4.ran", "6.answer", "turn-1.turn"]
 09 its end -> sent ["type wait", "type asks"], said "\n"; 1 mailbox: ["4.ran", "6.answer", "turn-1.turn"]
-10 a turn more, a new run -> sent ["type wait", "type asks", ": type begin ai #1 \"\"", "type wait", "type asks"], said ""; 1 mailbox: ["4.ran", "6.answer", "turn-1.turn", "turn-2.again", "turn-2.turn"]
+10 a turn more, a new run -> sent ["type wait", "type asks", "type wait", "type asks"], said ""; 1 mailbox: ["4.ran", "6.answer", "turn-1.turn", "turn-2.again", "turn-2.turn"]
 11 another session's bridge -> sent ["type wait", "type asks"], said "claude's bridge works in another conversation than this one, so ai ends the answer and takes the next words\n\n"; 1 mailbox: ["4.ran", "6.answer", "turn-1.turn", "turn-2.stop", "turn-2.turn"]
-12 a new run, none in flight -> sent ["type wait", "type asks", ": type begin ai #1 \"\""], said ""; 2 mailboxes: ["4.ran", "6.answer", "turn-1.turn", "turn-2.turn"] and []
+12 a new run, none in flight -> sent ["type wait", "type asks"], said ""; 2 mailboxes: ["4.ran", "6.answer", "turn-1.turn", "turn-2.turn"] and []

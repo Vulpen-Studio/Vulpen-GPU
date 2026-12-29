@@ -66,13 +66,15 @@ void cases(Bench &bench) {
 
   bench.sweep("Words.h/word_at", word_at);
   bench.holds("Words.h/word_at",
-              "the run holds the byte pressed, or the last, and only bytes of its kind, "
-              "and ends where the kind does",
+              "the number the byte pressed, or the last, is in, or the run holding it, "
+              "only bytes of its kind, that ends where the kind does",
               [](std::string_view row, std::size_t column) {
                 const auto [from, to] = word_at(row, column);
                 if (row.empty())
                   return from == 0 && to == 0;
                 const std::size_t pressed = std::min(column, row.size() - 1);
+                if (const auto number = number_at(row, pressed))
+                  return number->first == from && number->second == to;
                 const ::Run run = run_of(row[pressed]);
                 return from <= pressed && pressed < to && to <= row.size() &&
                        std::all_of(row.begin() + static_cast<std::ptrdiff_t>(from),
@@ -81,6 +83,51 @@ void cases(Bench &bench) {
                        (from == 0 || run_of(row[from - 1]) != run) &&
                        (to == row.size() || run_of(row[to]) != run);
               });
+
+  bench.sweep("Words.h/number_length", number_length);
+  bench.sweep("Words.h/number_at", number_at);
+  bench.holds("Words.h/number_at",
+              "holds the byte asked for, starts at a digit or a point, and no letter, "
+              "digit or number goes on before it",
+              [](std::string_view row, std::size_t column) {
+                if (column >= row.size())
+                  return true;
+                const auto number = number_at(row, column);
+                if (!number)
+                  return true;
+                const auto [from, to] = *number;
+                return from <= column && column < to && to <= row.size() &&
+                       (is_digit(row[from]) || row[from] == '.') &&
+                       (from == 0 ||
+                        (row[from - 1] != '.' && run_of(row[from - 1]) != ::Run::word));
+              });
+  // Rows a person double clicks in: what is selected from each byte, between | where it
+  // changes.
+  bench.check("Words.h/word_at", [](Rows &rows) {
+    for (const std::string_view row : {"0.65",
+                                       "-0.65,1.",
+                                       "x = 1.5e-3f;",
+                                       "2e+10",
+                                       ".5f + a.5",
+                                       "1.2.3",
+                                       "0x1e-3",
+                                       "the-3",
+                                       "vec3(0.5).xy",
+                                       "in 2026.",
+                                       "wave.speed2",
+                                       "1..2",
+                                       "3D 1e 1e-"}) {
+      std::string took;
+      std::pair<std::size_t, std::size_t> last{row.size(), row.size()};
+      for (std::size_t at = 0; at < row.size(); ++at)
+        if (const auto word = word_at(row, at); word != last) {
+          took.append(took.empty() ? "" : "|")
+              .append(row.substr(word.first, word.second - word.first));
+          last = word;
+        }
+      rows.row(std::format("{} -> {}", row, took));
+    }
+  });
 
   bench.sweep("Words.h/word_before", word_before);
   bench.holds("Words.h/word_before",

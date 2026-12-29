@@ -77,7 +77,9 @@ public:
   // line runs, with the view it names, empty for none, as the start view's, and ended
   // after it, with the groups of the session log its primitives joined, none for none.
   virtual void begin_step(std::string_view line, std::string_view view) = 0;
-  virtual void end_step(std::optional<Groups> groups) = 0;
+  // Returns what the line's answer adds, a line, as the first to change the nodes of an
+  // app vulpen started with says so; empty for nothing.
+  virtual std::string end_step(std::optional<Groups> groups) = 0;
   // Ends the line's step keeping nothing, as a switch or a focus is no step.
   virtual void drop_step() = 0;
   // Around a part's line answering a person's, which end_step closes with the groups the
@@ -235,6 +237,7 @@ public:
   // registered, or words its usage does not take.
   std::string run(std::string_view line, std::string_view typed_at = {});
   std::string send(std::string_view line) override;
+  std::string send_unkept(std::string_view line) override;
   std::string send_typed(std::string_view line, std::string_view folder) override;
   std::vector<Usage> usages() const override;
   std::span<const Logged> log() const override;
@@ -326,6 +329,7 @@ public:
   std::string send_piped(std::string_view line, std::string_view folder) override;
   std::string send_answering(const Asked &asked,
                              std::span<const std::string> lines) override;
+  std::string send_at_terminal(std::string_view line, std::string_view folder) override;
   // The line running, as its command asks to be answered later (Call::asked).
   Asked asked();
   // Whether the log keeps what the line running changes: not an undo's answer's, nor a
@@ -398,6 +402,7 @@ private:
   std::uint64_t _frames = 0;
   bool _typed = false;        // a typed line ran this frame
   bool _piped = false;        // the line running came from a script piped
+  bool _at_terminal = false;  // it came from the terminal vulpen was started from
   bool _answers_undo = false; // the frames since are an undo's or a redo's
   bool _joining = false;      // the line about to run joins _answered's group
   bool _discarding = false;   // the line running keeps nothing

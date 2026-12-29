@@ -676,6 +676,84 @@ holds: the name without its dashes, each letter after one upper case, over 59 ro
 ~(["z\rAA\r,", "0z9\n.\n9"]) -> []
 ~(["z\xa9\r_\xff9\nz"]) -> []
 
+## Words.h/number_at
+!! exited -6
+!! printed after the last row: "/usr/include/c++/13/string_view:256: constexpr const std::basic_...M_len' failed.\n" (335 characters, hash 56bc2df1da8cd877)
+("a", 1) -> none
+
+## Words.h/number_length
+(" ") -> 0
+(" a") -> 0
+("") -> 0
+("#") -> 0
+(",") -> 0
+("-1") -> 0
+(".") -> 0
+("..") -> 0
+("/") -> 0
+("1") -> 1
+("\"") -> 0
+("\\") -> 0
+("\n") -> 0
+("\na") -> 0
+("\r") -> 0
+("\t") -> 0
+("\x00") -> 0
+("\xc3\xa9") -> 0
+("\xff") -> 0
+("a ") -> 0
+("a b") -> 0
+("a") -> 0
+("a.b") -> 0
+("a=b") -> 0
+("a\n") -> 0
+("a\nb") -> 0
+("a\r\n") -> 0
+("a\x00b") -> 0
+("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaa" (300 characters, hash ee7717eba7a17e21)) -> 0
+("ab") -> 0
+~(" ,\xff\xa9\xff/-") -> 0
+~(" \"\xff\xc3\x009A") -> 0
+~(" \x00-a=A\xa9") -> 0
+~(" \xffA.") -> 0
+~("##\\\t\\\xc3\"\xff#\r") -> 0
+~("#==0") -> 0
+~("#\xff _-A") -> 0
+~(",-A") -> 0
+~(",0\"#.0--_") -> 0
+~("-z9\xff\\a") -> 0
+~("-z\n=z/\t.\\0a") -> 0
+~(".,-#") -> 0
+~(".,\"9\xc3\xa9") -> 0
+~(".\xa9\xff") -> 0
+~("/.\xff,\"\r=") -> 0
+~("/\n\xa9") -> 0
+~("0\n=\xc3a\x00- \r\\\\") -> 1
+~("0\xa90z\xc3a\xff0_") -> 9
+~("0\xc3 \xa9z\r.") -> 2
+~("A\xc3") -> 0
+~("\"\x00\t\".-#\r,") -> 0
+~("\"_9,a9\n\n\xc3") -> 0
+~("\na-z_z0/\xff\"\"") -> 0
+~("\r\"a\t--\"\xc3\xff\x00.") -> 0
+~("\r\t\xff") -> 0
+~("\t0\xa9\xa9_") -> 0
+~("\t9\xc3\n/0a") -> 0
+~("\t\xc3/\xc3\x000\xa9\n\"") -> 0
+~("\t\xff\n/,") -> 0
+~("\x00\xa9\t\n") -> 0
+~("\x00\xc3,z0.\\") -> 0
+~("\xa9") -> 0
+~("\xa9#\xff\xc39\n\n\x00\xc3\x00,") -> 0
+~("\xa9=.00A") -> 0
+~("\xa9\\z,\xa9\"\xc3") -> 0
+~("\xa9\xff0a-\n\xa9") -> 0
+~("\xc3\xc30\t#_--") -> 0
+~("_ \xa9\x00z") -> 0
+~("_\xa9A   \xff\xff\n-") -> 0
+~("a\x00/0\n\n_ _#/") -> 0
+~("z\r-\r#\x00\n#") -> 0
+
 ## Words.h/numbered
 ("") -> ("", 2)
 ("-") -> ("-", 2)
@@ -1662,7 +1740,20 @@ holds: on from the column, never past the row's end, over 232 rows
 ("ab", 256) -> (0, 2)
 ("ab", 65536) -> (0, 2)
 ("ab", 7) -> (0, 2)
-holds: the run holds the byte pressed, or the last, and only bytes of its kind, and ends where the kind does, over 232 rows
+-0.65,1. -> -|0.65|,|1|.
+.5f + a.5 -> .5f| |+| |a|.|5
+0.65 -> 0.65
+0x1e-3 -> 0x1e|-|3
+1..2 -> 1|..|2
+1.2.3 -> 1|.|2|.|3
+2e+10 -> 2e+10
+3D 1e 1e- -> 3D| |1e| |1e|-
+holds: the number the byte pressed, or the last, is in, or the run holding it, only bytes of its kind, that ends where the kind does, over 232 rows
+in 2026. -> in| |2026|.
+the-3 -> the|-|3
+vec3(0.5).xy -> vec3|(|0.5|).|xy
+wave.speed2 -> wave|.|speed2
+x = 1.5e-3f; -> x| |=| |1.5e-3f|;
 ~(" \",A", 103848103538614809) -> (3, 4)
 ~("", 12) -> (0, 0)
 ~("", 13814958018040428979) -> (0, 0)

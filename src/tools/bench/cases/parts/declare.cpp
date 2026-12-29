@@ -151,6 +151,11 @@ void cases(Bench &bench) {
                        {frame.at("tide/tide.comp"), "float", "x"},
                        "projects/p/tide",
                        rows));
+    rows.row("5 param declare gone.comp float x, no such file -> " +
+             frame.ran(param_declared,
+                       {frame.at("gone/gone.comp"), "float", "x"},
+                       "projects/p/tide",
+                       rows));
   });
   // A field goes into each shader of its node that declares a block, as they share one,
   // with what declares its type: but a type the shader declares itself, a struct and its

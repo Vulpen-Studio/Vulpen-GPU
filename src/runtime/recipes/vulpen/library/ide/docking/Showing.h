@@ -33,9 +33,6 @@ namespace {
 // flesh, justified in the Spirit, seen of angels, preached unto the Gentiles, believed on
 // in the world, received up into glory." 1 Timothy 3:16
 
-// The param naming the conversation a terminal's own tab talks in, which goes with it.
-constexpr std::string_view own_param = "own";
-
 // The panel it showed: the one holding a node named, as a file opened shows its editor;
 // seated, one this line seated in a half that was empty.
 std::string show_panel(Edit &edit, const std::string &panel, bool seated = false) {
@@ -311,8 +308,7 @@ void maximize(Edit &edit, const std::string &named) {
 }
 
 // A terminal's own tab leaves its strip while conversations' tabs stay beside it, as
-// its x takes it, the terminal holding their tabs alone; one talking in a conversation
-// lets that one's tab go with it. Whether it went.
+// its x takes it, the terminal holding their tabs alone. Whether it went.
 bool take_own_tab(Edit &edit, const VP::View &view, const std::string &node) {
   const VP_VIEW::Terminal *terminal = nullptr;
   if (edit.desk.terminals && edit.desk.owns(node))
@@ -321,15 +317,8 @@ bool take_own_tab(Edit &edit, const VP::View &view, const std::string &node) {
         terminal = each;
   if (!terminal || holds_chats_alone(view, *terminal))
     return false;
-  std::vector<std::string> rest = chats_held(view, *terminal);
-  const std::string own(terminal->own_in(view));
-  const bool talks = std::erase(rest, own) > 0;
-  if (rest.empty())
+  if (chats_held(view, *terminal).empty())
     return false;
-  if (talks)
-    send(edit, chats_line(node, rest));
-  if (!own.empty())
-    send(edit, std::format("param unset {} {}", node, own_param));
   send(edit, std::format("param set {} {} {}", node, on_param, chats_alone));
   edit.call.reply(
       std::format("took the own tab of {}: its conversations' tabs stay", node));

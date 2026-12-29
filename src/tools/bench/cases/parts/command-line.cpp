@@ -35,7 +35,10 @@ struct Seated {
   std::vector<std::string>
       registered; // usages, numbered from 1 as the engine's come first
 
+  // Seated in a repository of its own, the folder the case runs in, so its prompt names
+  // that one, not the one the bench is built in, whose name differs a checkout.
   Seated() {
+    node.files.save((std::filesystem::current_path() / ".git").string(), "gitdir: here");
     node.bind.registers = [this](std::string_view usage, std::string_view) {
       registered.emplace_back(usage);
       return Command{static_cast<std::uint32_t>(registered.size())};
@@ -312,6 +315,56 @@ void cases(Bench &bench) {
                              terminal.rows(),
                              show(*terminal.commands.kept, rows.names())));
       }
+    }
+  });
+
+  // The problems of one frame, by the desk a terminal is in, or in none: a refusal of a
+  // line a button sent and a fault of another view's node show in each; the refusal of a
+  // line typed at the terminal vulpen was started from in no project's desk.
+  bench.check("CommandLine.cpp/CommandLine::ours", [](Rows &rows) {
+    for (const std::string_view desk : {":", "life", ""}) {
+      Seated terminal;
+      if (!desk.empty())
+        terminal.node.bind.params.emplace_back("project", desk);
+      terminal.node.bound();
+      const auto error = [](std::string text, bool refusal, bool at_terminal) {
+        return Logged{.level = Level::error,
+                      .text = "{!!!} " + std::move(text),
+                      .view = refusal ? "" : "wave",
+                      .refusal = refusal,
+                      .at_terminal = at_terminal};
+      };
+      terminal.commands.logged = {error("wave: a fault", false, false),
+                                  error("a button's line", true, false),
+                                  error("the start's own line", true, true)};
+      terminal.framed();
+      rows.row(
+          std::format("the desk of {} -> {}", desk.empty() ? "none" : desk, terminal.rows()));
+    }
+  });
+
+  // The app's words for what to type first: while the start view hosts no project but the
+  // app's own view, until a row comes or a project does, and not again once cleared.
+  bench.check("CommandLine.cpp/CommandLine::greet", [](Rows &rows) {
+    for (const std::string_view then : {"a line typed", "a project hosted", "cleared"}) {
+      Seated terminal;
+      terminal.node.bind.params.emplace_back("greeting", "`help` lists every command");
+      std::map<std::string, VP::View, std::less<>> &views = terminal.node.cook.views;
+      views[""] = {.name = "cli", .children = {{.name = "v"}}};
+      terminal.registered.clear();
+      terminal.node.bound();
+      terminal.framed();
+      rows.row(std::format("{}, before -> {}", then, terminal.rows()));
+      if (then == "a project hosted")
+        views[""].children.push_back({.name = "life"});
+      if (then == "cleared")
+        terminal.commands.answers = [](std::string_view) { return "\x1b[2J\x1b[H"; };
+      if (then != "a project hosted")
+        terminal.brought(type, {"status"});
+      terminal.registered.clear();
+      terminal.node.bound();
+      terminal.framed();
+      rows.row(std::format("{} -> {}", then, terminal.rows()));
     }
   });
 

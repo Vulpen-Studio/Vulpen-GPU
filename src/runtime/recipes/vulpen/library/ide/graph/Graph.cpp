@@ -54,8 +54,10 @@ void Graph::bind(VP::Bind &node) {
   _heating.bind(node);
   _manhattan =
       !node.sets("manhattan") || manhattan_of(node.param<std::string>("manhattan"));
-  _extras = !node.sets("extras") || extras_of(node.param<std::string>("extras"));
   _isolate = VP::unquoted(node.param<std::string>("isolate", ""));
+  // Unset, a level shows its own boxes, and boxes isolated what they use outside them.
+  _extras = node.sets("extras") ? extras_of(node.param<std::string>("extras"))
+                                : !_isolate.empty();
   write_bar();
   _tab.bind(node);
   _here = &node.output<VP_VIEW::Place>("here");

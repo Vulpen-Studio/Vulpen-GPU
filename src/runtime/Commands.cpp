@@ -246,6 +246,9 @@ private:
   std::string send(std::string_view line) override {
     return _port.run(line);
   }
+  std::string send_unkept(std::string_view line) override {
+    return _port.run(line);
+  }
   std::vector<Usage> usages() const override {
     return _port.usages();
   }
@@ -277,6 +280,9 @@ private:
     for (const std::string &line : lines)
       answered += _port.run(line);
     return answered;
+  }
+  std::string send_at_terminal(std::string_view line, std::string_view folder) override {
+    return _port.run(line, folder);
   }
 
   Commands &_port;
@@ -892,13 +898,23 @@ std::string Commands::send(std::string_view line) {
   return answer(line, {}, false);
 }
 
+std::string Commands::send_unkept(std::string_view line) {
+  const Restore discarding(_discarding, true);
+  return answer(line, {}, false);
+}
+
 std::string Commands::send_typed(std::string_view line, std::string_view folder) {
+  return answer(line, folder, true);
+}
+
+std::string Commands::send_at_terminal(std::string_view line, std::string_view folder) {
+  const Restore at_terminal(_at_terminal, true);
   return answer(line, folder, true);
 }
 
 std::string Commands::send_piped(std::string_view line, std::string_view folder) {
   const Restore piped(_piped, true);
-  std::string answered = answer(line, folder, true);
+  std::string answered = send_at_terminal(line, folder);
   if (_refused && !_refused_piped)
     _refused_piped = std::string(line);
   return answered;
@@ -980,36 +996,35 @@ std::string Commands::answer(std::string_view line, std::string_view folder, boo
   if (joins_step)
     _views->join_step(*_answered);
   const Restore discarding(_discarding, _discarding || (answers && _answers_undo));
-  const auto end_step = [&] {
+  const auto end_step = [&]() -> std::string {
     if (joins_step)
       _views->end_step(std::nullopt);
     if (!steps)
-      return;
+      return {};
     // A switch or a focus is no step, and what the parts answer it joins none (Call).
     if (std::exchange(_stepless, false)) {
       _answered.reset();
       _views->drop_step();
-      return;
+      return {};
     }
     std::optional<Groups> spanned;
     if (_session.size() > from) {
       spanned = Groups{.first = first, .last = _session.group()};
       opens_answers(spanned->last, false);
     }
-    _views->end_step(spanned);
+    return _views->end_step(spanned);
   };
   _refused = false;
   try {
     std::string answered = run(line, folder);
     if (typed)
       write_since(from);
-    end_step();
-    return answered;
+    return answered + end_step();
   } catch (const std::runtime_error &failure) {
     if (typed)
       write_since(from);
     end_step();
-    _log.refused(failure.what());
+    _log.refused(failure.what(), _at_terminal);
     _refused = true;
     return {};
   }

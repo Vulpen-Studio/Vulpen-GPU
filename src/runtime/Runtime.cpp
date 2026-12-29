@@ -872,15 +872,22 @@ int Runtime::ended() {
 // Each named for its folder, as view load names a project, by a line the log keeps (V08).
 // Built before the script runs, as the start view is, so the script may use
 // their commands, and the window opens as theirs draw; the views a manifest hosts build
-// with the first frame, after the script, as before.
+// with the first frame, after the script, as before. Lines go to the last project named,
+// and the start says so, as view load has them go to what it loads; an app takes none, as
+// the ide beside it, and a restart's log says itself where they went.
 void Runtime::host() {
   if (_options.hosted.empty())
     return;
+  std::string last;
   for (const std::filesystem::path &file : _options.hosted) {
     const std::string name =
         std::filesystem::absolute(file).parent_path().filename().string();
     _commands.run(std::format("view add {} {}", name, VP::quoted(file.string())));
+    if (const View *const view = _commands.view(name); view && !Manifest::app(*view))
+      last = name;
   }
+  if (!last.empty() && _options.restart.empty())
+    std::fputs(_commands.run(std::format("view switch {}", last)).c_str(), stdout);
   prepare();
 }
 

@@ -160,6 +160,7 @@ public:
   std::vector<std::string> unkept_files; // what unkept() answers for each view
   bool game_hosted = true;               // false once a close took it, as view close does
   bool played_alone = false;             // what played() answers: no app hosted
+  std::string adds;                      // to a step's answer
 
   const View *find(std::string_view name) override {
     return name.empty() ? &_start : name == "game" && game_hosted ? &_game : nullptr;
@@ -193,12 +194,13 @@ public:
     asked.push_back("begin step " + escaped(line) +
                     (view.empty() ? std::string() : " in " + std::string(view)));
   }
-  void end_step(std::optional<Groups> groups) override {
+  std::string end_step(std::optional<Groups> groups) override {
     asked.push_back(
         !groups ? std::string("end step, nothing kept")
         : groups->first == groups->last
             ? std::format("end step, group {}", groups->last)
             : std::format("end step, groups {} to {}", groups->first, groups->last));
+    return adds;
   }
   void drop_step() override {
     asked.emplace_back("drop step");
@@ -322,6 +324,7 @@ struct Port {
       if (each.level <= Level::warn)
         logged.append(logged.empty() ? "" : "; ")
             .append(each.refusal ? "refused " : "")
+            .append(each.at_terminal ? "at the terminal " : "")
             .append(escaped(slashed(each.text)));
     return here(std::format("{}; handed {}; asked {};{} log {}",
                             said,
@@ -392,6 +395,27 @@ void cases(Bench &bench) {
         });
       },
       domain::Line{});
+
+  // One of the terminal vulpen was started from, typed there or piped: as typed, but its
+  // refusal the log marks as that terminal's.
+  bench.check("Commands.cpp/Commands::send_at_terminal", [](Rows &rows) {
+    for (const bool piped : {false, true})
+      for (const std::string_view line : {"echo hi", "node add a lamp", "no such line"})
+        rows.row(std::format(
+            "{}, {} -> {}",
+            line,
+            piped ? "piped" : "typed",
+            with_port(rows, [&](Port &port, const std::filesystem::path &folder) {
+              std::string said = port.run(
+                  [&] {
+                    return piped ? port.port.send_piped(line, folder.string())
+                                 : port.port.send_at_terminal(line, folder.string());
+                  },
+                  folder);
+              const std::optional<std::string> &ends = port.port.refused_piped();
+              return said + (ends ? "; the run ends with 1 for " + *ends : "");
+            })));
+  });
 
   // A line a node sends: no step, nothing written, a refusal to the log.
   bench.sweep(
@@ -734,6 +758,32 @@ void cases(Bench &bench) {
             each.said,
             asking.asked->group,
             asking.asked->kept ? "" : " kept nowhere",
+            escaped(answered),
+            escaped((port.port.session().*reach(CommandLogText{}))(folder)),
+            joined(port.views.asked));
+      }),
+                    folder));
+  });
+
+  // A line a part sends as one no log keeps, alone and answering a line typed, and what
+  // the views add to a typed line's answer, as the first line to change an app does; a
+  // command's own such line is kept, as part of the line it runs in.
+  bench.check("Commands.cpp/send_unkept", [](Rows &rows) {
+    const std::filesystem::path folder = planted(rows, {});
+    for (const std::string_view typed : {"", "node add a lamp"})
+      rows.row(here(rows.quiet([&] {
+        Port port;
+        port.views.adds = "and more\n";
+        std::string answered;
+        for (int frame = 0; frame < 5; ++frame)
+          port.port.frame();
+        if (!typed.empty())
+          answered = port.port.send_typed(typed, folder.string());
+        port.views.asked.clear();
+        answered += port.port.send_unkept("node set a x=1");
+        return std::format(
+            "after {}: answered {}; log {}; asked {}",
+            typed.empty() ? "nothing" : typed,
             escaped(answered),
             escaped((port.port.session().*reach(CommandLogText{}))(folder)),
             joined(port.views.asked));
