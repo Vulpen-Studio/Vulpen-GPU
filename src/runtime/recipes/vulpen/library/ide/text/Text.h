@@ -225,6 +225,7 @@ class Text final : public VP::Operator, public VP_VIEW::Editor {
   std::string _file;
   VP::File _watched;     // its watch, which the editor showing it takes
   bool _opening = false; // the param named another file, which opens where the port is
+  bool _cooked = false;  // once, so the lines a replay began with are behind it
   // What its files param names, as it last set it or bound, and of those the files it
   // held not as it bound, to open as the last of its chain cooks.
   std::vector<std::string> _files_named;

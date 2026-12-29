@@ -479,10 +479,18 @@ void Text::cook(VP::Cook &frame) {
     take_going(*frame.view(_view));
   }
   const auto view_of = [&](std::string_view name) { return frame.view(name); };
+  // A file the param names as the node first cooks is what a replay's lines left it at,
+  // not one a person asks for now: held in another desk, it stays there without a word,
+  // and the log keeps nothing of it, so the replay's is the session's (V08).
+  const bool left = !std::exchange(_cooked, true);
   if (std::exchange(_opening, false)) {
     const std::string current(frame.commands().current());
     if (const std::string refused = held_elsewhere(view_of, current, _file);
-        !refused.empty()) {
+        !refused.empty() && left) {
+      _file.clear();
+      frame.commands().send_unkept(
+          std::format("{}: param unset {} {}", _view, _name, file_param));
+    } else if (!refused.empty()) {
       frame.log(VP::Level::error, refused);
       unname(frame.commands());
     } else {
