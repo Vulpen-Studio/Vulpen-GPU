@@ -771,8 +771,9 @@ void Shell::start(const std::string &program, std::span<const std::string> argum
     std::string line = quoted(program, true);
     for (const std::string &argument : arguments)
       line.append(" ").append(quoted(argument, true));
-    if (run(std::format("start \"\" /b {} <nul >nul 2>&1", line)) != 0)
-      fail("{} is not on the PATH", program);
+    if (const int ended = run(std::format("start \"\" /b {} <nul >nul 2>&1", line));
+        ended != 0)
+      fail("{} did not start: cmd ended with {}", file.string(), ended);
     return;
   }
   std::wstring line = quoted(file.wstring());
@@ -1103,9 +1104,14 @@ void Shell::start(const std::string &program, std::span<const std::string> argum
   std::string line = single_quoted(program);
   for (const std::string &argument : arguments)
     line.append(" ").append(single_quoted(argument));
-  if (run(std::format("command -v {} >/dev/null || exit 1; {} >/dev/null 2>&1 &",
+  const int ended =
+      run(std::format("command -v {} >/dev/null || exit 1; {} >/dev/null 2>&1 &",
                       single_quoted(program),
-                      line)) != 0)
+                      line));
+  if (ended == -1)
+    throw std::system_error(
+        errno, std::generic_category(), "a shell to start " + program);
+  if (ended != 0)
     fail("{} is not on the PATH", program);
 }
 
