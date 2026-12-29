@@ -344,6 +344,36 @@ void cases(Bench &bench) {
                              picture.at({{16, 26}, {48, 26}, {32, 50}, {2, 60}})));
         rows.row("barriers after it, the draws in one render pass -> " +
                  barriers(frames.engine));
+        // Two images more, each sharing one side with the first: a draw reads the size
+        // of the image it draws into as its resolution, by which Triangle.vert keeps the
+        // triangle square, so it is half as high in the narrow image and half as wide in
+        // the low one. The point named first lies inside the triangle only where the
+        // draw read another image's size.
+        const Drawn narrow_drawn(
+            pipelines, resources.image({32, 64}, VK_FORMAT_R8G8B8A8_UNORM, Fill::draw));
+        const Drawn low_drawn(
+            pipelines, resources.image({64, 32}, VK_FORMAT_R8G8B8A8_UNORM, Fill::draw));
+        const Offscreen narrow{.render_pass = sized.render_pass,
+                               .framebuffer = narrow_drawn.framebuffer(),
+                               .extent = {32, 64}};
+        const Offscreen low{.render_pass = sized.render_pass,
+                            .framebuffer = low_drawn.framebuffer(),
+                            .extent = {64, 32}};
+        const Picture narrow_picture(frames.engine, snapshot, narrow_drawn);
+        const Picture low_picture(frames.engine, snapshot, low_drawn);
+        const std::array sizes{triangle(sized, middle),
+                               triangle(narrow, middle),
+                               triangle(low, middle),
+                               picture.pass,
+                               narrow_picture.pass,
+                               low_picture.pass};
+        ran = frames.run({}, {}, sizes);
+        rows.row(std::format("the triangle into three sizes, each its resolution -> {}; "
+                             "64 by 64: {}; 32 by 64: {}; 64 by 32: {}",
+                             ran,
+                             picture.at({{32, 20}, {32, 32}}),
+                             narrow_picture.at({{32, 20}, {32, 32}}),
+                             low_picture.at({{20, 18}, {32, 18}})));
       } else {
         rows.row("no Snapshot.comp.spv: the debug build compiles it");
       }

@@ -40,6 +40,7 @@ the device goes -> done
 the triangle -> done
 the triangle given no instances -> done; untimed: true
 the triangle into an image with no size yet -> done
+the triangle into three sizes, each its resolution -> done; 64 by 64: (32,20) #adb269ff, (32,32) #838bbeff; 32 by 64: (32,20) #000000ff, (32,32) #7d8dc0ff; 64 by 32: (20,18) #000000ff, (32,18) #aeb956ff
 the triangle, then its picture -> done; (32,26) #9aa09bff, (16,26) #000000ff, (48,26) #000000ff, (2,60) #000000ff
 times after it: 1 pass, untimed: true
 two triangles into one image, in one render pass -> done

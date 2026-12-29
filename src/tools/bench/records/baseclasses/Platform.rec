@@ -1207,6 +1207,7 @@ a link into another folder -> done; then [d/, d/a=2, l -> d/a]
 a link to a file beside it -> done; then [a=2, l -> a]
 a link to a file not there yet -> done; then [l -> new, new=2]
 a link to a link -> done; then [a=2, l -> m, m -> a]
+linked: a link to a file true, a link to nothing true, a file false, nothing false
 two links to each other -> throws "<here>/l: cannot be written: its links lead on without end"; then [l -> m, m -> l]
 
 ## Platform.cpp/Files::save, the file's permissions

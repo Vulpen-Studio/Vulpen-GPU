@@ -214,6 +214,16 @@ void cases(Bench &bench) {
                              Files::save(folder / each.linked.front().first, "2");
                            })));
     }
+    // Whether a path is a link, wherever it leads; a file and a name of nothing are none.
+    const std::filesystem::path folder = planted(rows, {"a=1"});
+    std::filesystem::create_symlink("a", folder / "l");
+    std::filesystem::create_symlink("gone", folder / "m");
+    rows.row(std::format(
+        "linked: a link to a file {}, a link to nothing {}, a file {}, nothing {}",
+        Files::linked(folder / "l"),
+        Files::linked(folder / "m"),
+        Files::linked(folder / "a"),
+        Files::linked(folder / "none")));
   });
 
   // A file or a folder of a person's that is named as a save's or a copy's temp: what
