@@ -552,6 +552,7 @@ void cases(Bench &bench) {
              "connect feed wave.values probe.values",
              "node add more",
              "connect wave.values more.values",
+             "connect wave.values wave.speed",
              "disconnect feed",
              "connect wave.values wave.values probe.values"});
   });

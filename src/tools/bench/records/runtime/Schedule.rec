@@ -285,6 +285,26 @@ that build ended; wave: cooks false, runs true; probe: cooks false, runs true; v
 the build ended; wave: cooks false, runs true; probe: cooks false, runs true; views that waited []
 the device goes -> done
 
+## Schedule.cpp/a node whose shader is older than its headers
+a contract newer, in a folder with a blank: node probe: waits, "connection values: waits for wave, which the live build builds"
+a contract newer, in a folder with a blank: node wave: waits, "has a shader built before Shape.glsl changed: the live build builds it again, and says why if it cannot"
+a reader of what C++ fills: node rays: waits, "has a shader built before Gpu.glsl changed: the live build builds it again, and says why if it cannot"
+compiled after its header was saved: node probe: cooks false, runs true
+compiled after its header was saved: node wave: cooks false, runs true
+compiled as it was saved: node probe: cooks false, runs true
+compiled as it was saved: node wave: cooks false, runs true
+compiled before it, the start view: node probe: cooks false, runs true
+compiled before it, the start view: node wave: cooks false, runs true
+compiled before it: node probe: waits, "connection values: waits for wave, which the live build builds"
+compiled before it: node wave: waits, "has a shader built before Gpu.glsl changed: the live build builds it again, and says why if it cannot"
+compiled before its header, a build failed on it: node probe: cooks false, runs true
+compiled before its header, a build failed on it: node wave: cooks false, runs true
+no list of what it includes: node probe: cooks false, runs true
+no list of what it includes: node wave: cooks false, runs true
+the device goes -> done
+what it includes gone: node probe: cooks false, runs true
+what it includes gone: node wave: cooks false, runs true
+
 ## Schedule.cpp/a rebuild keeps what it can
 mistakes 1 started, a frame at 64 by 64: {mem} both: both.pairs of 64 bytes written by the CPU
 mistakes 1 started, a frame at 64 by 64: {mem} both: both.pairs of 64 bytes written by the CPU

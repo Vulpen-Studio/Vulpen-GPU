@@ -59,6 +59,12 @@ void check_stores(const Bound &bound) {
   }
 }
 
+// Whether a node has shaders, its bind cut short before it named them or not.
+bool has_shaders(const Node &node) {
+  return std::ranges::any_of(stages,
+                             [&](auto stage) { return holds_stage(node, stage); });
+}
+
 // One more reason a node waits for the build, rather than an error of its own.
 void waits(Bound &bound, std::string why) {
   if (bound.unbuilt)
@@ -872,13 +878,13 @@ void Schedule::check_before(const Connection &connection, std::string_view why) 
           why));
 }
 
-// An image reaches only Textures. A reader whose shaders did not load says why on its
-// own; one with none has no Texture to sample.
+// An image reaches only Textures. A reader whose shaders did not load, or are not built
+// yet, says why on its own; one with none has no Texture to sample.
 void Schedule::check_sampled(const Connection &connection, std::string_view drawn) {
   for (const Endpoint &to : connection.to) {
     Bound &reader = *find(to.node);
     const Field *const in = reader.field(to.port);
-    if ((reader.loaded() || reader.shaders_named.empty()) && (!in || !in->texture()))
+    if ((reader.loaded() || !has_shaders(*reader.node)) && (!in || !in->texture()))
       reader.errors.push_back(
           std::format("connection {}: {} an image, which {} is no Texture to sample",
                       connection.name,
@@ -889,15 +895,15 @@ void Schedule::check_sampled(const Connection &connection, std::string_view draw
 
 // A buffer reaches only buffers a shader reads, which hold what its writer writes, by
 // its C++ or by its shader, as holds_alike weighs them; none written, nothing writes it.
-// A reader whose shaders did not load says why on its own, and one with none is a
-// reader only of what C++ fills.
+// A reader whose shaders did not load, or are not built yet, says why on its own, and one
+// with none is a reader only of what C++ fills.
 void Schedule::check_readers(const Connection &connection,
                              const Field *written,
                              bool by_cpp) {
   for (const Endpoint &to : connection.to) {
     Bound &reader = *find(to.node);
     const Field *const in = reader.field(to.port);
-    if (!reader.loaded() && (!by_cpp || !reader.shaders_named.empty()))
+    if (!reader.loaded() && (!by_cpp || has_shaders(*reader.node)))
       continue;
     if (!written)
       reader.errors.push_back(

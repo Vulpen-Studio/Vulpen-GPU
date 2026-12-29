@@ -136,6 +136,49 @@ bool older_than_its_code(const Node &node,
          });
 }
 
+// What a shader includes, as the list its compile wrote beside its SPIR-V names it, after
+// the SPIR-V and the shader itself, a blank in a name behind a backslash; none where a
+// build wrote no list.
+std::vector<std::filesystem::path> included_by(const std::filesystem::path &spirv) {
+  const std::string text =
+      Files::text(std::filesystem::path(spirv).replace_extension(".d"));
+  std::vector<std::filesystem::path> files;
+  std::string name;
+  for (std::size_t at = 0; at <= text.size(); ++at) {
+    const char next = at < text.size() ? text[at] : '\n';
+    if (next == '\\' && at + 1 < text.size() && text[at + 1] == ' ')
+      name += text[++at];
+    else if (next != ' ' && next != '\n' && next != '\r')
+      name += next;
+    else if (!name.empty())
+      files.emplace_back(std::exchange(name, {}));
+  }
+  files.erase(files.begin(),
+              files.begin() + std::min<std::ptrdiff_t>(std::ssize(files), 2));
+  return files;
+}
+
+// The first file a shader of the node includes that changed since the build compiled the
+// shader, as a pull brings one while the project is not hosted, the engine's own header
+// or a contract: the build compiles it again by the same rule. Empty for none.
+std::filesystem::path newer_than_its_shader(const Node &node,
+                                            const std::filesystem::path &folder) {
+  for (const std::string &file : node.files) {
+    if (std::ranges::none_of(stages, [&](auto stage) { return file.ends_with(stage); }))
+      continue;
+    const std::filesystem::path spirv = spirv_of(folder, file);
+    std::error_code unread;
+    const auto built = std::filesystem::last_write_time(spirv, unread);
+    if (unread)
+      continue;
+    for (const std::filesystem::path &included : included_by(spirv))
+      if (const auto saved = std::filesystem::last_write_time(included, unread);
+          !unread && saved > built)
+        return included;
+  }
+  return {};
+}
+
 // The node's folder in the folder the build made all of its view from last, as the view's
 // mirror names it, where that is another folder than the node's own, as a second checkout
 // of one repository is; empty where it is the node's own, or no build said which.
@@ -786,6 +829,21 @@ Bound Schedule::bind(const Node &node,
                  "again, and says why if it cannot");
     return bound;
   }
+  // So does one with a shader older than what it includes, whose frame block or structs
+  // may be laid out otherwise now, unless the tree's engine headers are no longer this
+  // vulpen's, when the older shader is the one that fits it.
+  if (const std::filesystem::path changed =
+          waits && _project && !(old && old->loaded()) && Modules::builds_loadable()
+              ? newer_than_its_shader(node, folder)
+              : std::filesystem::path();
+      !changed.empty()) {
+    bound.unbuilt = true;
+    bound.errors.push_back(
+        std::format("has a shader built before {} changed: the live build builds it "
+                    "again, and says why if it cannot",
+                    changed.filename().string()));
+    return bound;
+  }
   // A module the running build wrote waits for its end; one a build of the view that
   // failed wrote, for a build of the view that succeeds, as no swap took that one.
   if (runs_operator(node) && !(old && old->op) &&
@@ -1126,11 +1184,19 @@ void Schedule::check_end(const View &view,
       ports, [&](const NodePort *each) { return each->name == end.port; });
   if (port != ports.end() && (!writes || (*port)->writes || node->uploads_to(end.port)))
     return;
-  if (const std::string fix = end_fix(_ports, view, connection, end, *node); !fix.empty())
-    throw std::runtime_error(fix);
-  const std::string_view why = port == ports.end()
-                                   ? "names no port of its node"
-                                   : "is a port its node reads, not one it writes";
+  const std::vector<const NodePort *> values = listed_ports(_ports, end.node, true);
+  const auto param = std::ranges::find(values, end.port, &NodePort::name);
+  if (param == values.end())
+    if (const std::string fix = end_fix(_ports, view, connection, end, *node);
+        !fix.empty())
+      throw std::runtime_error(fix);
+  const std::string why =
+      param != values.end()
+          ? std::format("is a param, which param set {} {} gives its value, and no wire",
+                        end.node,
+                        end.port)
+      : port == ports.end() ? "names no port of its node"
+                            : "is a port its node reads, not one it writes";
   std::erase_if(ports, [&](const NodePort *each) { return each->writes != writes; });
   fail("connection {}: {} {}; the ports {} {} are {}",
        connection.name,

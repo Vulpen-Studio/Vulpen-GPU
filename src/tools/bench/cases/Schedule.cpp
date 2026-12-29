@@ -588,6 +588,94 @@ void cases(Bench &bench) {
                    "release",
                    "a release build links its nodes in, so no build holds them");
 
+  // Wave hosted as a project, its shader's SPIR-V older than what it includes, as a pull
+  // brings the engine's header while no vulpen hosts wave: it waits for the build that
+  // compiles it again, and its reader with it, naming the file, one with a blank in its
+  // path too. It runs as it was built where nothing it includes is newer or is there,
+  // where a build wrote no list of that, after a build that failed on it, and as the
+  // start view. Then ray-cubes' rays, which read what C++ that is built fills, and say
+  // only that they wait. The case sets every time asked for, hours from now.
+  bench.check(
+      "Schedule.cpp/a node whose shader is older than its headers", [](Rows &rows) {
+        const std::filesystem::path folder =
+            planted(rows,
+                    {"start/view.vlp=[manifest]\nversion = 1\n",
+                     "engine/Gpu.glsl=// the engine's\n",
+                     "a b/Shape.glsl=// a contract\n"});
+        for (const std::string_view project : {"wave", "ray-cubes"}) {
+          copy_built(rows.repo() / "projects" / project, folder / project);
+          Files::copy(debug_mirror(rows) / project, folder / "views" / project);
+        }
+        const auto now = std::filesystem::file_time_type::clock::now();
+        const auto at = [&](const std::filesystem::path &file, int hours) {
+          std::filesystem::last_write_time(file, now + std::chrono::hours(hours));
+        };
+        // The list a compile writes beside the SPIR-V: it, the shader, then what that
+        // includes, a blank behind a backslash.
+        const auto lists = [&](const std::filesystem::path &built,
+                               std::string_view shader,
+                               const std::filesystem::path &included) {
+          std::string text = std::format("{0}.spv: {0}.glsl ", shader);
+          for (const char letter : included.generic_string())
+            text.append(letter == ' ' ? "\\ " : std::string(1, letter));
+          Files::save(built / std::format("{}.d", shader), text + "\n");
+        };
+        const std::filesystem::path built = folder / "views" / "wave" / "wave";
+        const std::filesystem::path spirv = built / "Wave.comp.spv";
+        const std::filesystem::path rays = folder / "views" / "ray-cubes" / "rays";
+        const std::filesystem::path header = folder / "engine" / "Gpu.glsl";
+        at(folder / "wave" / "wave" / "Wave.comp", -3);
+        at(folder / "ray-cubes" / "rays" / "Rays.comp", -3);
+        at(rays / "Rays.comp.spv", -2);
+        at(header, -1);
+        on_window(rows, [&](Gpu &, const Window &window) {
+          auto stage = rows.quiet([&] { return std::make_unique<Stage>(window); });
+          const std::filesystem::path wave = folder / "wave" / "view.vlp";
+          const auto step = [&](std::string_view what,
+                                const std::filesystem::path &manifest,
+                                const std::filesystem::path &beside,
+                                std::string_view node = {}) {
+            const std::vector<std::string> said = rows.quiet(
+                [&] { return scheduled(*stage, folder / "views", manifest, beside); });
+            for (const std::string &line : said)
+              if (line.starts_with(std::format("node {}", node)) ||
+                  line.starts_with("not built"))
+                rows.row(std::format("{}: {}", what, here(line, folder)));
+          };
+          const std::filesystem::path start = folder / "start" / "view.vlp";
+          lists(built, "Wave.comp", header);
+          at(spirv, 0);
+          step("compiled after its header was saved", start, wave);
+          at(spirv, -1);
+          step("compiled as it was saved", start, wave);
+          at(spirv, -2);
+          step("compiled before it", start, wave);
+          step("compiled before it, the start view", wave, {});
+          lists(built, "Wave.comp", folder / "a b" / "none.glsl");
+          step("what it includes gone", start, wave);
+          lists(built, "Wave.comp", folder / "a b" / "Shape.glsl");
+          step("a contract newer, in a folder with a blank", start, wave);
+          Files::remove(built / "Wave.comp.d");
+          step("no list of what it includes", start, wave);
+          lists(built, "Wave.comp", header);
+          const std::vector<std::string> views{"wave"};
+          stage->modules.builds_ended(views, views);
+          step("compiled before its header, a build failed on it", start, wave);
+          lists(rays, "Rays.comp", header);
+          step("a reader of what C++ fills",
+               start,
+               folder / "ray-cubes" / "view.vlp",
+               "rays");
+          rows.quiet([&] {
+            stage.reset();
+            return 0;
+          });
+        });
+      });
+  bench.leaves_out("Schedule.cpp/a node whose shader is older than its headers",
+                   "release",
+                   "a release build links its nodes in, and runs no build");
+
   // What a rebuild keeps of the schedule it replaces, which the log says at debug: a
   // buffer of the same size and memory with what it holds, a stored image of the same
   // size and format, an image the C++ fills, one a draw renders into (F-426), a node's
@@ -1207,20 +1295,22 @@ void cases(Bench &bench) {
       "release",
       "a release build inlines Buffer::bytes, which the debug build's module "
       "of the fail-loud view's scratch calls");
-  for (const char *const id : {"Schedule.cpp/every project",
-                               "Schedule.cpp/Schedule::time",
-                               "Schedule.cpp/a node whose module a build holds",
-                               "Schedule.cpp/a node whose shader a build writes",
-                               "Schedule.cpp/the fail-loud view",
-                               "Schedule.cpp/a rebuild keeps what it can",
-                               "Schedule.cpp/a buffer held for its writer",
-                               "Schedule.cpp/a node kept as it was bound",
-                               "Schedule.cpp/a mistake said once until its node changes",
-                               "Schedule.cpp/a cook's file and an end that throws",
-                               "Schedule.cpp/the fail-loud view, more mistakes",
-                               "Schedule.cpp/a draw counted on the GPU, its depth kept",
-                               "Schedule.cpp/a draw whose C++ asks for a run",
-                               "Schedule.cpp/a lone stage drawn alone"}) {
+  for (const char *const id :
+       {"Schedule.cpp/every project",
+        "Schedule.cpp/Schedule::time",
+        "Schedule.cpp/a node whose module a build holds",
+        "Schedule.cpp/a node whose shader a build writes",
+        "Schedule.cpp/a node whose shader is older than its headers",
+        "Schedule.cpp/the fail-loud view",
+        "Schedule.cpp/a rebuild keeps what it can",
+        "Schedule.cpp/a buffer held for its writer",
+        "Schedule.cpp/a node kept as it was bound",
+        "Schedule.cpp/a mistake said once until its node changes",
+        "Schedule.cpp/a cook's file and an end that throws",
+        "Schedule.cpp/the fail-loud view, more mistakes",
+        "Schedule.cpp/a draw counted on the GPU, its depth kept",
+        "Schedule.cpp/a draw whose C++ asks for a run",
+        "Schedule.cpp/a lone stage drawn alone"}) {
     carries_layer(bench, id);
     takes_the_main_thread(bench, id);
     bench.leaves_out(id,
