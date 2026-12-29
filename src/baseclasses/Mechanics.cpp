@@ -157,13 +157,14 @@ std::vector<VkQueueFamilyProperties> families_of(VkPhysicalDevice device) {
 // One queue runs everything, and it both computes and draws: a barrier names the
 // stages of a dispatch and of a draw alike, which Vulkan allows only on a queue that has
 // both (RVK00), and a draw into an image needs no window. So a window can open when a
-// draw appears. With a surface, the queue must present to it.
+// draw appears. With a surface, the queue must present to it, and a query that fails
+// leaves it not presenting, as presents() reads one.
 std::optional<std::uint32_t> queue_family(VkPhysicalDevice device, VkSurfaceKHR surface) {
   constexpr VkQueueFlags needed = VK_QUEUE_COMPUTE_BIT | VK_QUEUE_GRAPHICS_BIT;
   const std::vector<VkQueueFamilyProperties> families = families_of(device);
   const auto count = static_cast<std::uint32_t>(families.size());
   for (std::uint32_t index = 0; index < count; ++index) {
-    VkBool32 present = VK_TRUE;
+    VkBool32 present = surface ? VK_FALSE : VK_TRUE;
     if (surface)
       vkGetPhysicalDeviceSurfaceSupportKHR(device, index, surface, &present);
     if ((families[index].queueFlags & needed) == needed && present)
