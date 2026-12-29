@@ -1079,9 +1079,16 @@ void Undo::take_back(Call &call, std::string_view view, bool again) {
   else
     std::ranges::for_each(step.joined | std::views::reverse,
                           [](const auto &change) { change(false); });
+  // A manifest that cannot be written leaves its view unsaved, as after any line: the
+  // step is taken back all the same, in the log too, and the answer names it.
+  std::string unsaved;
   for (const Step::Viewed &viewed : step.views)
     if (viewed.project)
-      _views.write(viewed.name);
+      try {
+        _views.write(viewed.name);
+      } catch (const std::runtime_error &failure) {
+        unsaved += std::format("; {}", failure.what());
+      }
   // A line that moved where lines go, as view new and view close do, has them put back,
   // not handed to the view beside one undo closes. The parts answer the undo by the view
   // lines go to, and keep none of it, so it must be the one a replay without the line
@@ -1094,31 +1101,64 @@ void Undo::take_back(Call &call, std::string_view view, bool again) {
       _port.take_back(group, !again, step.apart);
   for (const std::size_t group : step.answered)
     _port.take_back(group, !again, step.apart);
-  call.reply(std::format("{} {}{}",
-                         again ? "redid" : "undid",
-                         step.line,
-                         again ? std::string() : later_app(step)));
+  const std::string said = std::format("{} {}{}",
+                                       again ? "redid" : "undid",
+                                       step.line,
+                                       again ? std::string() : later_app(step));
   (again ? _done : _undone).push_back(std::move(step));
+  if (!unsaved.empty())
+    fail("{}{}", said, unsaved);
+  call.reply(said);
 }
 
 // The views are built from the files, so the files go first, and the other way again
-// when a view would not unfold, or not be hosted, as one closed whose manifest does not
-// read now: then the step stays, for once it does (A02).
+// when one cannot be written or a view would not unfold, or not be hosted, as one closed
+// whose manifest does not read now: then the step stays, for once it does (A02).
 void Undo::restore(Step &step, bool again) {
-  const auto files = [&](bool forth) {
-    forth ? bring_files_again(step) : take_files_back(step);
-  };
-  files(again);
-  _restoring = true; // what undo puts back is no later line's change
+  std::size_t moved = 0;
   try {
+    move_files(step, again, moved);
+    _restoring = true; // what undo puts back is no later line's change
     restore_views(step, again, true);
     restore_views(step, again, false);
     _restoring = false;
-  } catch (...) {
+  } catch (const std::runtime_error &failure) {
     _restoring = false;
-    files(!again);
-    throw;
+    fail("{}{}", failure.what(), put_files_back(step, again, moved));
   }
+}
+
+// Each change once, undo from the last, counting those moved, so what fails part way, as
+// on a full disk or where another program holds a file, says how many to put back.
+void Undo::move_files(Step &step, bool again, std::size_t &moved) {
+  try {
+    for (const std::size_t count = step.changes.size(); moved < count; ++moved)
+      move_file(step, again ? moved : count - 1 - moved, again);
+    if (!again)
+      take_folders_back(step);
+  } catch (const std::runtime_error &failure) {
+    fail("{}; nothing changed", failure.what());
+  }
+}
+
+// The changes undo or redo moved the other way again, the last moved first. What cannot
+// be put back either is said, and the rest still is; empty where all of it was.
+std::string Undo::put_files_back(Step &step, bool again, std::size_t moved) {
+  std::string stuck;
+  const auto tried = [&](const auto &put) {
+    try {
+      put();
+    } catch (const std::runtime_error &failure) {
+      stuck += std::format(", but what it had moved stays: {}", failure.what());
+    }
+  };
+  while (moved-- != 0)
+    tried([&] {
+      move_file(step, again ? moved : step.changes.size() - 1 - moved, !again);
+    });
+  if (again)
+    tried([&] { take_folders_back(step); });
+  return stuck;
 }
 
 // Each path as the step left it, for undo, or found it, for redo, so neither writes over
@@ -1295,25 +1335,50 @@ bool Undo::made_by(const Step &step,
                              });
 }
 
-// The last change first. A hosted view's manifest is the view's, written as it comes
-// back. Then each folder the line made goes once empty, deepest first, and each that was
-// there comes back if a delete took it, as the port takes a folder its last file leaves.
-void Undo::take_files_back(const Step &step) {
+// One change to a file taken back, or made again. A hosted view's manifest is the view's,
+// written as it comes back. A copy made again brings files written now, which a later
+// undo compares with.
+void Undo::move_file(Step &step, std::size_t at, bool again) {
   using ChangeKind = Step::Change::Kind;
   FilePort &files = *_recorded;
-  for (const Step::Change &change : step.changes | std::views::reverse) {
-    const std::string path = change.path.string();
-    if (change.kind == ChangeKind::save && !kept_by_view(step, change.path, false))
-      change.before ? files.save(path, *change.before) : files.remove(path);
-    else if (change.kind == ChangeKind::remove)
-      change.before ? files.save(path, *change.before) : files.make(path);
-    else if (change.kind == ChangeKind::copy)
-      remove_tree(change.to);
-    else if (change.kind == ChangeKind::rename)
-      files.rename(change.to.string(), path);
-    else if (change.kind == ChangeKind::make)
-      remove_tree(change.path);
+  Step::Change &change = step.changes[at];
+  const std::string path = change.path.string();
+  switch (change.kind) {
+    case ChangeKind::save:
+      if (kept_by_view(step, change.path, again))
+        return;
+      if (again)
+        files.save(path, change.after);
+      else
+        change.before ? files.save(path, *change.before) : files.remove(path);
+      return;
+    case ChangeKind::remove:
+      if (!again)
+        change.before ? files.save(path, *change.before) : files.make(path);
+      else if (there(change.path))
+        files.remove(path);
+      return;
+    case ChangeKind::copy:
+      if (!again)
+        return remove_tree(change.to);
+      files.copy(path, change.to.string());
+      change.brought = brought_by(change.to, files.linked(change.to.string()));
+      return;
+    case ChangeKind::rename:
+      again ? files.rename(path, change.to.string())
+            : files.rename(change.to.string(), path);
+      return;
+    case ChangeKind::make:
+      again ? files.make(path) : remove_tree(change.path);
+      return;
   }
+}
+
+// Once the changes are back, each folder the line made goes where it is empty, deepest
+// first, and each that was there comes back if a delete took it, as the port takes a
+// folder its last file leaves.
+void Undo::take_folders_back(const Step &step) {
+  FilePort &files = *_recorded;
   std::vector<const Step::Folder *> folders;
   for (const Step::Folder &folder : step.folders)
     folders.push_back(&folder);
@@ -1329,27 +1394,6 @@ void Undo::take_files_back(const Step &step) {
   for (const Step::Folder *const folder : folders | std::views::reverse)
     if (folder->there && !there(folder->path))
       files.make(folder->path.string());
-}
-
-// A copy made again brings files written now, which a later undo compares with.
-void Undo::bring_files_again(Step &step) {
-  using ChangeKind = Step::Change::Kind;
-  FilePort &files = *_recorded;
-  for (Step::Change &change : step.changes) {
-    const std::string path = change.path.string();
-    if (change.kind == ChangeKind::save && !kept_by_view(step, change.path, true))
-      files.save(path, change.after);
-    else if (change.kind == ChangeKind::remove && there(change.path))
-      files.remove(path);
-    else if (change.kind == ChangeKind::copy) {
-      files.copy(path, change.to.string());
-      change.brought = brought_by(change.to, files.linked(change.to.string()));
-    } else if (change.kind == ChangeKind::rename) {
-      files.rename(path, change.to.string());
-    } else if (change.kind == ChangeKind::make) {
-      files.make(path);
-    }
-  }
 }
 
 // What a copy or a made folder left, deepest first, through the port, which takes a

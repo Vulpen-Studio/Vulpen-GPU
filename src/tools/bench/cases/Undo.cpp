@@ -19,7 +19,8 @@
 // runtime/Undo.cpp: a line's changes to files, taken back and run again (V08). Each row
 // plants a tree in a folder of its own, runs one step through the undo's file port, as a
 // line a person typed runs, then undo and redo, and shows the tree after each, with what
-// each answered. The views are none: a step changes files alone here.
+// each answered. The views are none: a step changes files alone here. It runs past 1200
+// lines (CPP12), as each case plants its own tree and is read by itself.
 
 namespace VP::bench {
 
@@ -598,6 +599,50 @@ void cases(Bench &bench) {
             Files::save(folder / since, "mine");
           })));
     }
+  });
+
+  // A folder nobody may write in stops the undo of the first of two saves, after the
+  // second's: what it had taken back is put back, and the step undoes whole once the
+  // folder is writable again (RV10).
+  bench.check("Undo.cpp/an undo that fails part way", [](Rows &rows) {
+    const std::filesystem::path folder = planted(rows, {"a=1", "d/", "d/b=1"});
+    const auto save_both = [](FilePort &files, const std::filesystem::path &in) {
+      files.save((in / "d" / "b").string(), "2");
+      files.save((in / "a").string(), "2");
+    };
+    const auto holds = [&] {
+      return std::format(
+          "a={} d/b={}", Files::text(folder / "a"), Files::text(folder / "d" / "b"));
+    };
+    rows.row(rows.quiet([&] {
+      Log log{Level::error, "bench"};
+      SandboxFiles files;
+      NoProcesses processes;
+      AppViews views{files};
+      Commands port{log, files, processes};
+      Undo undo{files, views, port};
+      views.undo = &undo;
+      port.look_in(views);
+      undo.begin("both", "");
+      save_both(undo.files(), folder);
+      undo.end(std::nullopt);
+      std::string said = "saved " + holds();
+      for (const bool writable : {false, true}) {
+        std::filesystem::permissions(folder / "d",
+                                     std::filesystem::perms::owner_write,
+                                     writable ? std::filesystem::perm_options::add
+                                              : std::filesystem::perm_options::remove);
+        ReplyCall call;
+        try {
+          undo.take_back(call, "", false);
+          said += " / undone";
+        } catch (const std::exception &failure) {
+          said += " / refused: " + here(escaped(failure.what()), folder);
+        }
+        said += ", " + holds();
+      }
+      return said;
+    }));
   });
 
   // Another program puts something where a redo would make a folder or a copy again, or

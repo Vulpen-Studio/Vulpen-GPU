@@ -109,8 +109,10 @@ private:
                       std::size_t made,
                       const std::filesystem::directory_entry &entry);
   void restore(Step &step, bool again);
-  void take_files_back(const Step &step);
-  void bring_files_again(Step &step);
+  void move_files(Step &step, bool again, std::size_t &moved);
+  void move_file(Step &step, std::size_t at, bool again);
+  void take_folders_back(const Step &step);
+  std::string put_files_back(Step &step, bool again, std::size_t moved);
   void remove_tree(const std::filesystem::path &path);
   void restore_views(const Step &step, bool again, bool check);
   bool kept_by_view(const Step &step, const std::filesystem::path &file, bool again);
