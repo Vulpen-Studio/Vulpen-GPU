@@ -32,11 +32,15 @@ RUNS: list[subprocess.Popen] = []  # each run started, stopped at the end if it 
 
 
 class Run:
-    def __init__(self, folder: Path, name: str, log: Path | None = None):
-        """log: the file the run keeps its log in, where a crash leaves its report."""
+    def __init__(self, folder: Path, name: str, log: Path | None = None,
+                 unread: bool = False):
+        """log: the file the run keeps its log in, where a crash leaves its report.
+        unread: its output goes into a pipe, whose reader goes once the run is up."""
         self.said = folder / f"{name}.out"
         kept = ["--log-file", str(log)] if log else []
-        with self.said.open("w") as out:
+        self.said.touch()
+        reader, writer = os.pipe() if unread else (None, None)
+        with os.fdopen(writer, "w") if unread else self.said.open("w") as out:
             self.process = subprocess.Popen(
                 [sys.argv[1], CLI, "--log", "info", *kept], stdin=subprocess.PIPE,
                 text=True,
@@ -50,6 +54,8 @@ class Run:
             if time.monotonic() > waited:
                 sys.exit(f"ends: expected {name} to save its log within {UP_S} s")
             time.sleep(0.1)
+        if unread:
+            os.close(reader)
 
     def type(self, line: str) -> None:
         self.process.stdin.write(line + "\n")
@@ -90,6 +96,14 @@ def main() -> None:
                 asked = f"stop asked by {how.name}" in said
                 expect(f"{name} to end the run as quit force, by its signal",
                        code == -how and asked and UNENDED not in said, said)
+            kept = folder / "unread-run.log"
+            unread = Run(folder, "unread", kept, unread=True)
+            unread.type("view list")
+            code = unread.process.wait(timeout=UP_S)
+            said = kept.read_text(errors="replace")
+            expect("a run whose output nobody reads any more to end as quit force, by "
+                   "SIGPIPE",
+                   code == -signal.SIGPIPE and "stop asked by SIGPIPE" in said, said)
             first, second = Run(folder, "first"), Run(folder, "second")
             code, said = first.end()
             expect("the first of two runs at once to end 0, having named no other",
@@ -134,7 +148,7 @@ def main() -> None:
                     process.kill()
                     process.wait()
                 unmark(CLI, process.pid)
-    print("ends: Ctrl+C, SIGTERM, a kill, a fault and two runs at once each ended as "
+    print("ends: Ctrl+C, SIGTERM, an output nobody reads, a kill, a fault and two runs at once each ended as "
           "they should")
 
 
