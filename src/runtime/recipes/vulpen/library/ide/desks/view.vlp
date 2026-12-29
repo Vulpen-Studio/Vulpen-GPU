@@ -61,7 +61,8 @@
 # inside itself, and a desk whose view draws nothing into the window, as the cli's: the
 # start view by its own nodes, as the projects it hosts have desks of their own, and a
 # project by its own or a view it hosts. Its button along the menubar, panel show, or a
-# line showing what goes there, as open of a picture or graph pin, shows it again.
+# line showing what goes there, as open of a picture, graph pin or view show of an
+# image, shows it again.
 [manifest]
 version = 1
 

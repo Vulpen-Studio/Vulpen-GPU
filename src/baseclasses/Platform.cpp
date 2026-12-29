@@ -1,5 +1,5 @@
 // The platform: every call to the OS (RA01) but the window's, which each kind of system
-// makes in a file of its own (PlatformDesktop.cpp). It runs past 1000 lines (CPP12), as
+// makes in a file of its own (PlatformDesktop.cpp). It runs past 1200 lines (CPP12), as
 // the files, the terminal, processes, a crash and how a module loads differ by system,
 // and each system's branch reads best beside the other's.
 #include "baseclasses/Platform.h"

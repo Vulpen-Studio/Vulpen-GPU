@@ -1,4 +1,4 @@
-// The desks part's operator. It runs past 1000 lines (CPP12), as a class in the unnamed
+// The desks part's operator. It runs past 1200 lines (CPP12), as a class in the unnamed
 // namespace, so that two copies of the part never clash, keeps its methods to one file:
 // the desks coming and going, the lines laying them, the panels they leave out and add
 // back, and the chains their members join all read the desks it keeps; what needs none
@@ -75,8 +75,8 @@ class Desks final : public VP::Operator {
   // node of it that had the keys last while it showed, empty for none; what its file
   // holds, as read or last written; whether writing it failed, which the log says once;
   // the kinds of panel it holds, as it came or a param set added one back; the parts
-  // of its lines waiting for a kind it left out, as marked; and whether it came from
-  // its file, its nodes not yet seen bound.
+  // of its lines waiting for a kind it left out, as marked; whether it came from its
+  // file, its nodes not yet seen bound; and how often view show asked for an image.
   struct Desk {
     std::string name;
     std::string view;
@@ -93,6 +93,9 @@ class Desks final : public VP::Operator {
     std::vector<std::string> held;
     std::vector<Part> waiting;
     bool checking = false;
+    // The lines of view show its view had when last looked at; none before the first
+    // look.
+    std::optional<std::uint64_t> asks;
   };
 
   // What a desk is laid by: the nodes the file of each kind of panel adds, the kinds it
@@ -230,6 +233,7 @@ class Desks final : public VP::Operator {
     come_and_go(frame);
     for (const std::string &line : std::exchange(_placing, {}))
       send(frame, line); // a refusal names itself in the log
+    show_asked(frame);
     show(frame);
     if (std::exchange(_changed, false)) {
       gain(frame);
@@ -766,6 +770,18 @@ class Desks final : public VP::Operator {
   void hide_pictureless(VP::Cook &frame, const Desk &desk) {
     if (!desk.checking && !_picture.empty() && pictureless(frame, desk.view))
       send(frame, std::format("panel hide {}.{}.{}", _name, desk.name, _picture));
+  }
+
+  // A line of view show asks to see an image where the view's picture shows, so the panel
+  // its picture param names comes back where the desk hid it or let it go, as open brings
+  // back the panel it goes to. Each such line does, so one typed again after the person
+  // hid the panel does too; what a restart or a replay brought back asks for nothing.
+  void show_asked(VP::Cook &frame) {
+    for (Desk &desk : _desks) {
+      const std::uint64_t asks = frame.image_asks(desk.view);
+      if (std::exchange(desk.asks, asks).value_or(asks) < asks && !_picture.empty())
+        send(frame, std::format("panel show {}.{}.{}", _name, desk.name, _picture));
+    }
   }
 
   // Whether a desk for the view has no picture for the panel its picture param names: it

@@ -391,7 +391,11 @@ void cases(Bench &bench) {
              (frame.place / "recipes" / "ide").string());
     removing("gone", "gone");
     removing("empty, holding no view", "empty");
+    removing("words that name none", "two words");
     frame.host("wave", frame.place / "projects" / "wave");
+    frame.host("inner", frame.place / "projects" / "wave" / "inner");
+    removing("wave, its folder holding another view that runs", "wave");
+    frame.hosted.erase("inner");
     removing("wave, hosted", "wave");
     frame.commands.steps = 1;
     removing("wave, hosted, once a line changed something", "wave");

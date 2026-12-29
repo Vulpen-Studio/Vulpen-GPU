@@ -31,6 +31,8 @@ public:
   virtual const View *find(std::string_view name) = 0;
   // The same view as the next frame runs it, each recipe a node uses unfolded.
   virtual const View *unfolded(std::string_view name) = 0;
+  // How many lines gave the view an image to show in its window's place.
+  virtual std::uint64_t image_asks(std::string_view name) = 0;
   // What each node of the view costs, as its running schedule measured it; none before
   // the view runs.
   virtual std::span<const Cost> costs(std::string_view name) = 0;
@@ -283,6 +285,8 @@ public:
   const View *view(std::string_view name);
   // The same view as the next frame runs it, each recipe a node uses unfolded.
   const View *unfolded(std::string_view name);
+  // How many lines gave it an image to show, which a node reads while it cooks.
+  std::uint64_t image_asks(std::string_view name);
   // What each node of the view costs, which a node reads while it cooks.
   std::span<const Cost> costs(std::string_view name);
   std::span<const NodePort> ports(std::string_view name);
@@ -379,6 +383,9 @@ private:
                                    std::vector<std::string_view> &arguments,
                                    const std::filesystem::path &from) const;
   std::filesystem::path paths_from(std::string_view typed_at) const;
+  std::filesystem::path logs_from(const Spec &spec,
+                                  std::span<const std::string_view> arguments,
+                                  const std::filesystem::path &from) const;
   std::filesystem::path resolved(const std::filesystem::path &file) const;
 
   const Log &_log;

@@ -1,5 +1,3 @@
-// Longer than a file should be (CPP12): the command port's cases share one fake of the
-// views, which a split would copy into each file.
 #include "runtime/Commands.cpp"
 
 #include "tools/bench/Bench.h"
@@ -257,7 +255,7 @@ public:
 
 // A port with commands like vulpen's, of every kind of placeholder.
 struct Port {
-  Log log{Level::warn, "bench"};
+  Log log;
   SandboxFiles files;
   NoProcesses processes;
   Views views{files};
@@ -268,8 +266,10 @@ struct Port {
   Handler of_game;
 
   // begun: past the frames a run starts in, as a person typing in a window is; a line
-  // run in them opens no frames a part's line answers.
-  explicit Port(bool begun = true) {
+  // run in them opens no frames a part's line answers. logged: the run's own log, empty
+  // for none.
+  explicit Port(bool begun = true, const std::string &logged = {})
+      : log(Level::warn, "bench", logged) {
     named.named = true;
     nests.nests = true;
     of_game.said = "ran for game";
@@ -523,6 +523,46 @@ void cases(Bench &bench) {
     rows.row(std::format("a path with a blank, in quotes -> {}; then {}",
                          ran,
                          escaped(here(tree_of(folder), folder))));
+  });
+  // A name alone, in a run that keeps a log: saved beside that log and found there by
+  // source, where the prompt's folder holds none; a path, and a script's line, as ever.
+  bench.check("Commands.cpp/log save, a name alone", [](Rows &rows) {
+    struct Case {
+      std::string_view said;
+      std::vector<std::string> tree;
+      std::string_view line;
+    };
+    const std::vector<Case> cases{
+        {"a name", {}, "log save s.log"},
+        {"a name, forced", {"logs/s=old"}, "log save force s"},
+        {"a path from the prompt's folder", {}, "log save ./s.log"},
+        {"a script's line, beside the script", {"at/t=log save s.log\n"}, "source t"},
+        {"the run's own log", {}, "log save run.log"},
+        {"source of a name there alone", {"logs/s.log=echo beside\n"}, "source s.log"},
+        {"source of a name in both",
+         {"at/s.log=echo prompt\n", "logs/s.log=echo beside\n"},
+         "source s.log"},
+        {"source of a name in neither", {}, "source s.log"},
+        {"source of a path from the prompt's folder",
+         {"logs/s.log=echo beside\n"},
+         "source ./s.log"},
+    };
+    for (const Case &each : cases) {
+      std::vector<std::string> tree{"at/", "logs/"};
+      tree.insert(tree.end(), each.tree.begin(), each.tree.end());
+      const std::filesystem::path folder = planted(rows, tree);
+      const std::string ran = rows.quiet([&] {
+        Port port(true, (folder / "logs" / "run.log").string());
+        return port.run(
+            [&] { return port.port.send_typed(each.line, (folder / "at").string()); },
+            folder);
+      });
+      std::string saved;
+      for (const std::string_view place : {"at/s.log", "at/s", "logs/s.log", "logs/s"})
+        if (std::filesystem::exists(folder / place))
+          saved += std::format(" {}", place);
+      rows.row(std::format("{}: {} -> {}; there:{}", each.said, each.line, ran, saved));
+    }
   });
 
   // Whether a person's line ran this frame, refused or not, which keeps a window from

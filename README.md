@@ -329,6 +329,7 @@ The tests run headless, and on lavapipe the `wave` golden reads the same on ever
 - **Upstream.** Vulpen stays with GLSL and carries its share of it. Whatever its development finds wrong in the shader compiler is reported and fixed upstream, in Khronos' [glslang](https://github.com/KhronosGroup/glslang).
   - Merged: [#4594](https://github.com/KhronosGroup/glslang/pull/4594), a write to a readonly member through a buffer reference is refused.
 - **Versions.** Vulpen's versions follow [Semantic Versioning](https://semver.org/). Its public API is the manifest language, the commands, the node API in C++ and GLSL, and the library parts' names, params and contracts. By [principle](docs/architecture/principles.md), a change keeps what a project touches as it was wherever it reasonably can. While the major version is 0, a minor release (0.2 to 0.3) may break a project, and its [release notes](https://github.com/Vulpen-Studio/Vulpen-GPU/releases) say what to change; a patch release (0.2.0 to 0.2.1) only fixes bugs.
+- **Thanks.** To [Sascha Willems](https://github.com/SaschaWillems) for the [Vulkan examples](https://github.com/SaschaWillems/Vulkan), and to [Johannes Unterguggenberger](https://github.com/johannesugb) and [Jos Onokiewicz](https://github.com/josokw) for their teaching and early contributions.
 
 <img src="docs/images/strip-closing.png" alt="Game of Life's cells on a sphere of light, rising over a dusk horizon" width="100%" />
 

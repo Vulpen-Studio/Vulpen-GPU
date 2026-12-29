@@ -150,6 +150,7 @@ private:
 
   const View *find(std::string_view name) override;
   const View *unfolded(std::string_view name) override;
+  std::uint64_t image_asks(std::string_view name) override;
   std::span<const Cost> costs(std::string_view name) override;
   std::span<const NodePort> ports(std::string_view name) override;
   std::optional<std::uint32_t>

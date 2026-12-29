@@ -1,4 +1,4 @@
-// How a schedule binds and cooks its nodes' operators. It runs past 1000 lines (CPP12):
+// How a schedule binds and cooks its nodes' operators. It runs past 1200 lines (CPP12):
 // the Bind and the Cook an operator reaches are two classes of the schedule's, each whole
 // in one place, beside the binds and the cooks that hand them to a node.
 #include "runtime/Schedule.h"
@@ -645,6 +645,9 @@ private:
   }
   const CrashBefore *crash_before() const override {
     return _schedule._wiring.crash_before;
+  }
+  std::uint64_t image_asks(std::string_view view) const override {
+    return _schedule._wiring.commands.image_asks(view);
   }
   Alone preview_alone(std::string_view view,
                       std::string_view node,

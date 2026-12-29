@@ -1,5 +1,3 @@
-// Longer than a file should be (CPP12): one engine file's cases, which one bench
-// builds, the views' sharing one fake of them and one driver of lines.
 #include "runtime/Undo.cpp"
 
 #include "tools/bench/Bench.h"

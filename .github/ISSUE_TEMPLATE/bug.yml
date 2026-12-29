@@ -14,8 +14,9 @@ body:
     attributes:
       label: The session's log
       description: >
-        Before quitting, type `log save bug.log` in Vulpen's terminal and attach the file
-        here. It replays to the same graph, so the bug can be seen again.
+        Before quitting, type `log save bug.log` in Vulpen's terminal and attach
+        `docs/logs/bug.log` here. It replays to the same graph, so the bug can be seen
+        again.
       placeholder: Drag bug.log here.
   - type: textarea
     id: run

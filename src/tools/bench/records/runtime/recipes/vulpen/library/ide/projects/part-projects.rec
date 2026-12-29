@@ -97,7 +97,9 @@ wave, hosted -> sent []; throws runtime_error: "wave is running, and view remove
 wave, hosted, again -> sent [": view close force wave", "remove force <here>/projects/wave/"]; answered ["removed"]
 wave, hosted, by a script's line -> sent [": view close force wave", "remove force <here>/projects/wave/"]; answered ["removed"]
 wave, hosted, once a line changed something -> sent []; throws runtime_error: "wave is running, and view remove wave ends it and moves its folder into the trash: the same line again removes it"
+wave, its folder holding another view that runs -> sent []; throws runtime_error: "<here>/projects/wave/ holds <here>/projects/wave/inner/, view in...s left as it was" (162 characters, hash a4efd5db7dee8d6c)
 wave, not hosted -> sent ["remove force <here>/projects/wave/"]; answered ["removed"]
+words that name none -> sent []; throws runtime_error: "two words is no project's name, which is letters, digits, _ and -, as view list shows it; a path to its folder holds a /"
 
 ## Projects.cpp/Projects::rename
 the cli as mine -> sent []; throws runtime_error: "cli is an app beside the library, not a project, so its folder stays as it is; recipe drop copies a recipe into a project"; then [empty/, repo/, repo/inner/, repo/inner/view.vlp=[manifest]\nversion = 1\n, triangles/, triangles/triangle-params/, triangles/triangle-params/view.vlp=[manifest]\nversion = 1\n, triangles/triangle/, triangles/triangle/view.vlp=[manifest]\nversion = 1\n, two/, two/a/, two/a/view.vlp=[manifest]\nversion = 1\n, two/b/, two/b/view.vlp=[manifest]\nversion = 1\n, wave/, wave/view.vlp=[manifest]\nversion = 1\n, wave/wave/, wave/wave/Wave.comp=]

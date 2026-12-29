@@ -564,6 +564,10 @@ private:
   const CrashBefore *crash_before() const override {
     return crash ? &*crash : nullptr;
   }
+  // As many as the views the case looks up say; none without them.
+  std::uint64_t image_asks(std::string_view view) const override {
+    return lookup ? lookup->image_asks(view) : 0;
+  }
   Alone preview_alone(std::string_view view,
                       std::string_view node,
                       glm::uvec2 extent,
@@ -803,6 +807,9 @@ public:
   }
   const View *unfolded(std::string_view) override {
     return nullptr;
+  }
+  std::uint64_t image_asks(std::string_view) override {
+    return 0;
   }
   std::span<const Cost> costs(std::string_view) override {
     return {};

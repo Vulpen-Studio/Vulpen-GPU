@@ -1,5 +1,15 @@
 # The rows of src/runtime/Views.h and src/runtime/Views.cpp, a call each (src/tools/bench/bench.py).
 
+## Views.cpp/Views::image_asks
+no view -> 0
+the device goes -> done
+tri: view show -> 2
+tri: view show nothing.here -> 2
+tri: view show raster.canvas -> 1
+tri: view show raster.canvas -> 2
+tri: view show raster.canvas -> 3
+view add tri ../triangle-compute/view.vlp -> 0
+
 ## Views.cpp/a line that moved where lines go, undone
 00 started: start [wave probe] (ok)
 01 view add tri ../triangle/view.vlp -> "hosts view tri, from <here>/triangle/view.vlp\n"; views start [wave probe]; tri [triangle] (ok,ok); manifest "# Headless compute: wave fills a buffer, probe samples it back t...= probe.values\n" (502 characters, hash f4ca7563331a8bea)

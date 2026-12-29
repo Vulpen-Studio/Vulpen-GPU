@@ -110,3 +110,27 @@ undo, the step set this node -> sent ["undo (typed at .)", "redo (typed at .)"];
 10 a turn more, a new run -> sent ["type wait", "type asks", "type wait", "type asks"], said ""; 1 mailbox: ["4.ran", "6.answer", "turn-1.turn", "turn-2.again", "turn-2.turn"]
 11 another session's bridge -> sent ["type wait", "type asks"], said "claude's bridge works in another conversation than this one, so ai ends the answer and takes the next words\n\n"; 1 mailbox: ["4.ran", "6.answer", "turn-1.turn", "turn-2.stop", "turn-2.turn"]
 12 a new run, none in flight -> sent ["type wait", "type asks"], said ""; 2 mailboxes: ["4.ran", "6.answer", "turn-1.turn", "turn-2.turn"] and []
+
+## Mailbox.h/Holder::other
+a run that beats -> another run's, since 100; holder theirs
+a run whose beat stopped -> its own; holder mine
+a run whose mailbox is gone -> its own; holder mine
+nobody holds them -> its own; holder mine
+one of another view -> another run's, since 100; holder theirs
+one of this run's view, from after it -> another run's, since 100; holder theirs
+one of this run's view, from before it -> its own; holder mine
+one that names no view -> another run's, since 100; holder theirs
+this run does -> its own; holder mine
+
+## Mailbox.h/Holder::take_left
+no run held them -> none; there []
+no run held them, again -> none; there []
+one that left turns -> theirs at 995, turns "chat 1\n"; there [holder=theirs, theirs/, theirs/.about=beat 990\nleft 995\n]
+one that left turns, again -> none; there [holder=theirs, theirs/, theirs/.about=beat 990\nleft 995\n]
+one that still beats -> none; there [holder=theirs, theirs/, theirs/.about=beat 990\n]
+one that still beats, again -> none; there [holder=theirs, theirs/, theirs/.about=beat 990\n]
+one whose turns another took -> none; there [holder=theirs, theirs/, theirs/.about=beat 990\nleft 995\n]
+one whose turns another took, again -> none; there [holder=theirs, theirs/, theirs/.about=beat 990\nleft 995\n]
+
+## Mailbox.h/clear_silent
+left: [1.log=said, beats/, beats/.about=beat 9990\n, made/, made/in=x, mine/, mine/.about=beat 1\n, silent/]

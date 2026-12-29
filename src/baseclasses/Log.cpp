@@ -157,6 +157,10 @@ Level Log::level() const {
   return _level;
 }
 
+const std::string &Log::file() const {
+  return _file;
+}
+
 void Log::pin() const {
   _start = _text.size();
 }
