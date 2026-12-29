@@ -224,6 +224,50 @@ void cases(Bench &bench) {
     step("v built again");
   });
 
+  // A shader's SPIR-V waits while the build that wrote it runs; and from the first build
+  // that ended with other engine headers than this vulpen's on, however many follow,
+  // till one finds the headers its own again.
+  bench.check("Modules.cpp/Modules::held, a shader", [](Rows &rows) {
+    const std::filesystem::path spirv = planted(rows, {}) / "v" / "a.comp.spv";
+    Modules modules;
+    const auto write = [&](std::chrono::seconds later) {
+      Files::save(spirv, "");
+      std::filesystem::last_write_time(
+          spirv, std::filesystem::file_time_type::clock::now() + later);
+    };
+    const auto step = [&](std::string_view what) {
+      const bool held = modules.held(spirv, "v");
+      rows.row(std::format("{}: held {}; headers changed {}; waited {}",
+                           what,
+                           held,
+                           modules.headers_changed(),
+                           joined(modules.waited())));
+    };
+    const std::vector<std::string> v{"v"};
+    write(std::chrono::seconds(-5));
+    step("written before any build");
+    modules.building(true);
+    step("a build runs and has not written it");
+    write(std::chrono::seconds(5));
+    step("the build wrote it");
+    modules.building(false);
+    modules.builds_ended(v, {});
+    step("it ended");
+    modules.building(true);
+    write(std::chrono::seconds(0));
+    modules.building(false);
+    modules.builds_ended(v, {}, false, false);
+    step("a build wrote it and ended with other engine headers");
+    modules.building(true);
+    modules.building(false);
+    modules.builds_ended(v, {}, false, false);
+    step("the next ended so too, the shader from the first");
+    modules.building(true);
+    modules.building(false);
+    modules.builds_ended(v, {});
+    step("a build found the headers its own again");
+  });
+
   for (const char *const id : {"Modules.cpp/Modules::sole and make",
                                "Modules.cpp/a module the build writes again",
                                "Modules.cpp/a module built against other headers"}) {

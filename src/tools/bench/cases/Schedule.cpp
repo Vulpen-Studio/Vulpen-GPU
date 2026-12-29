@@ -504,7 +504,8 @@ void cases(Bench &bench) {
   });
   // A shader the running build writes, here cut to its first bytes, waits for the build's
   // end: a node not bound yet says so, and one bound runs the shader it has, through a
-  // line that changes it too, till the build ended.
+  // line that changes it too, till the build ended. One a build wrote against other
+  // engine headers waits for a restart the same way.
   bench.check("Schedule.cpp/a node whose shader a build writes", [](Rows &rows) {
     const std::filesystem::path folder = planted(rows, {});
     copy_built(rows.repo() / "projects" / "wave", folder / "wave");
@@ -552,6 +553,23 @@ void cases(Bench &bench) {
         writes(false, whole);
         session->views->reload(wave);
         step("that build ended");
+        // A build that ended with other engine headers than this vulpen's, as a pull
+        // brings: the node bound runs the shader it has through a line that binds it
+        // anew, one not bound yet names the restart, and a build that finds the headers
+        // its own again brings the shader.
+        writes(true, whole.substr(0, 8));
+        stage->modules.building(false);
+        stage->modules.builds_ended(wave, {}, false, false);
+        session->commands.send_typed("param set wave speed 3",
+                                     (folder / "wave").string());
+        step("bound, as a build wrote it against other engine headers");
+        session.reset();
+        step("not bound yet, as a build wrote it against other engine headers");
+        writes(true, whole);
+        stage->modules.building(false);
+        stage->modules.builds_ended(wave, {});
+        session->views->reload(wave);
+        step("a build found the headers its own again");
         stage->engine.wait();
         return lines;
       });

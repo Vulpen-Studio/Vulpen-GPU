@@ -9,8 +9,11 @@
 
 # Every engine header, hashed into a module's entry name: a module built against other
 # headers than the running vulpen then fails to load, naming why, instead of crashing it.
+# The GLSL ones too, which every shader includes: the engine writes the frame block they
+# declare, so a shader built against others is not read either (Modules::held).
 file(GLOB engine_headers CONFIGURE_DEPENDS
-     ${PROJECT_SOURCE_DIR}/src/baseclasses/*.h ${PROJECT_SOURCE_DIR}/src/runtime/*.h)
+     ${PROJECT_SOURCE_DIR}/src/baseclasses/*.h ${PROJECT_SOURCE_DIR}/src/baseclasses/*.glsl
+     ${PROJECT_SOURCE_DIR}/src/runtime/*.h)
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${engine_headers})
 set(hashes "")
 foreach(header IN LISTS engine_headers)
@@ -19,8 +22,8 @@ foreach(header IN LISTS engine_headers)
 endforeach()
 string(SHA256 stamp "${hashes}")
 string(SUBSTRING ${stamp} 0 16 module_stamp)
-# Beside vulpen, for a live build's runtime to read before it swaps: modules built against
-# other engine headers than its own cannot load, so then it swaps none in.
+# Beside vulpen, for a live build's runtime to read before it swaps: modules and shaders
+# built against other engine headers than its own cannot load, so then it swaps none in.
 set(module_stamp_file module-stamp)
 file(CONFIGURE OUTPUT ${CMAKE_BINARY_DIR}/${module_stamp_file} CONTENT "${module_stamp}\n")
 # The files vulpen itself compiles, one a line, which no live build builds into the

@@ -1274,15 +1274,18 @@ void Runtime::watch() {
       // ended, and so their nodes need not wait on a build that may never come, as for
       // a view closed before the files settle.
       _modules.building(false);
-      _modules.builds_ended(
-          _live->built(), _live->failed(), build == Live::Build::unsettled);
-      // Each module would refuse to load, and every node with C++ would drop out.
-      if (!Modules::builds_loadable()) {
+      _modules.builds_ended(_live->built(),
+                            _live->failed(),
+                            build == Live::Build::unsettled,
+                            Modules::builds_loadable());
+      // Each module would refuse to load, and every node with C++ would drop out; a
+      // shader would read a frame block this engine does not write.
+      if (_modules.headers_changed()) {
         _log.write(Level::warn,
                    Tag::mod,
-                   "live: the engine's headers changed, so the modules built now cannot "
-                   "load into this vulpen, and none swaps in; quit restart builds the "
-                   "engine and runs it");
+                   "live: the engine's headers changed, so the modules and shaders built "
+                   "now cannot load into this vulpen, and none swaps in; quit restart "
+                   "builds the engine and runs it");
         _views->reload(_modules.waited());
         break;
       }

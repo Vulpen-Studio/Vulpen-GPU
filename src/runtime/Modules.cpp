@@ -100,7 +100,12 @@ Modules::built_at(const std::string &module) const {
 // the build wrote before the files moved holds the code the view's others do not.
 void Modules::builds_ended(std::span<const std::string> built,
                            std::span<const std::string> failed,
-                           bool unsettled) {
+                           bool unsettled,
+                           bool loadable) {
+  if (loadable)
+    _headers_changed_since.reset();
+  else if (!_headers_changed_since)
+    _headers_changed_since = _began;
   std::erase_if(_failed, [&](const std::string &view) {
     return std::ranges::find(built, view) != built.end();
   });
@@ -115,6 +120,10 @@ void Modules::builds_ended(std::span<const std::string> built,
 
 bool Modules::build_failed(std::string_view view) const {
   return std::ranges::find(_failed, view) != _failed.end();
+}
+
+bool Modules::headers_changed() const {
+  return _headers_changed_since.has_value();
 }
 
 bool Modules::builds_loadable() {
@@ -172,8 +181,12 @@ bool Modules::held(const std::string &module,
 }
 
 bool Modules::held(const std::filesystem::path &spirv, std::string_view view) {
+  const std::optional<std::filesystem::file_time_type> since =
+      _headers_changed_since ? _headers_changed_since
+      : _building            ? std::optional(_began)
+                             : std::nullopt;
   std::error_code unread;
-  if (!_building || std::filesystem::last_write_time(spirv, unread) < _began || unread)
+  if (!since || std::filesystem::last_write_time(spirv, unread) < *since || unread)
     return false;
   waits(view);
   return true;

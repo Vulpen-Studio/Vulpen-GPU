@@ -805,9 +805,12 @@ Bound Schedule::bind(const Node &node,
            _wiring.modules.held(spirv_of(folder, file), _view.name);
   });
   if (bound.being_written && !(old && old->loaded())) {
-    bound.unbuilt = true;
-    bound.errors.emplace_back("waits for its view's build to end, which writes its "
-                              "shaders");
+    // A build's end brings its shaders; only a restart those of other engine headers.
+    bound.unbuilt = !_wiring.modules.headers_changed();
+    bound.errors.emplace_back(
+        bound.unbuilt ? "waits for its view's build to end, which writes its shaders"
+                      : "its shaders were built against other engine headers than this "
+                        "vulpen's: quit restart builds the engine and runs it");
     return bound;
   }
   bound.invocations = counted(bound);

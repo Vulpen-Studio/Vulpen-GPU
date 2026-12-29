@@ -14,6 +14,15 @@ v built again as they settled: v/m held false, w/m held false; v failed false; w
 v built again: v/m held false, w/m held false; v failed false; waited 
 v failed: v/m held true, w/m held false; v failed true; waited v
 
+## Modules.cpp/Modules::held, a shader
+a build found the headers its own again: held false; headers changed false; waited 
+a build runs and has not written it: held false; headers changed false; waited 
+a build wrote it and ended with other engine headers: held true; headers changed true; waited v
+it ended: held false; headers changed false; waited 
+the build wrote it: held true; headers changed false; waited v
+the next ended so too, the shader from the first: held true; headers changed true; waited v
+written before any build: held false; headers changed false; waited 
+
 ## Modules.cpp/Modules::sole and make
 life/engine: built true; sole "Engine"; make Engine made; make Nope throws runtime_error: "the C++ of life/engine registers no operator Nope; it registers: Engine"
 mistakes/scratch: built true; sole "Scratch"; make Scratch made; make Nope throws runtime_error: "the C++ of mistakes/scratch registers no operator Nope; it registers: Scratch"

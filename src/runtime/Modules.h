@@ -73,11 +73,16 @@ public:
   // waited while a build could still make it (A02). A view no build was for keeps what
   // its last build ended as. Unsettled: it failed while files changed under the views, so
   // the views it failed on build again once the files settle, and their nodes wait for
-  // that build quietly, not in error.
+  // that build quietly, not in error. Not loadable: the build tree's engine headers are
+  // no longer this vulpen's (builds_loadable), so no shader a build wrote since this one
+  // began is read, till a build finds the headers its own again, or a restart.
   void builds_ended(std::span<const std::string> built,
                     std::span<const std::string> failed,
-                    bool unsettled = false);
+                    bool unsettled = false,
+                    bool loadable = true);
   bool build_failed(std::string_view view) const;
+  // Whether the last build ended not loadable.
+  bool headers_changed() const;
   // The next make() loads the rebuilt module. The caller has destroyed the module's
   // operators first: their code is in it.
   void unload(const std::string &module);
@@ -93,7 +98,9 @@ public:
             const std::filesystem::path &folder,
             std::string_view view);
   // The same for a shader's SPIR-V, which the running build wrote, or is writing still,
-  // so a node reading it now could read half of it.
+  // so a node reading it now could read half of it; and for one a build wrote against
+  // other engine headers than this vulpen's, whose frame block this engine does not
+  // write.
   bool held(const std::filesystem::path &spirv, std::string_view view);
   // The views whose nodes waited, given once, to bind again as the build ends.
   std::vector<std::string> waited();
@@ -122,6 +129,8 @@ private:
   std::filesystem::file_time_type _began; // as the last build began
   // A failed view's: as the first of its builds that failed in a row began.
   std::map<std::string, std::filesystem::file_time_type, std::less<>> _failed_since;
+  // As the first build began that ended with engine headers not this vulpen's.
+  std::optional<std::filesystem::file_time_type> _headers_changed_since;
   std::vector<std::string> _waited;
 };
 

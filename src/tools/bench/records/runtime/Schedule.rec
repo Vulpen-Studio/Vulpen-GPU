@@ -276,8 +276,11 @@ wave built: three frames -> done
 wave built: views that waited []
 
 ## Schedule.cpp/a node whose shader a build writes
+a build found the headers its own again; wave: cooks false, runs true; probe: cooks false, runs true; views that waited []
 bound, as a build writes it; wave: cooks false, runs true; probe: cooks false, runs true; views that waited [wave]
+bound, as a build wrote it against other engine headers; wave: cooks false, runs true; probe: cooks false, runs true; views that waited [wave]
 not bound yet, as a build writes it; wave: waits, "waits for its view's build to end, which writes its shaders"; probe: waits, "connection values: waits for wave, which the live build builds"; views that waited [wave]
+not bound yet, as a build wrote it against other engine headers; wave: left out, "its shaders were built against other engine headers than this vulpen's: quit restart builds the engine and runs it"; probe: left out, "connection values: nothing writes it"; views that waited [wave]
 that build ended; wave: cooks false, runs true; probe: cooks false, runs true; views that waited []
 the build ended; wave: cooks false, runs true; probe: cooks false, runs true; views that waited []
 the device goes -> done
