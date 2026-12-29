@@ -530,6 +530,15 @@ void cases(Bench &bench) {
          "~.output-panel"},
     };
     tell(rows, stories);
+    // Another desk's panel, hid by this docking while that desk's is not in the chain
+    // yet: its place is not this one's to keep.
+    static constexpr Story others[] = {
+        {"another desk's panel",
+         "host wave; panel hide ide.desks.wave.output-panel; panel show "
+         "ide.desks.wave.output-panel; panel hide ~.output-panel"},
+    };
+    static constexpr std::array<std::string_view, 1> projects{"wave"};
+    tell(rows, others, desk_docking, projects);
   });
   bench.check("Docking.cpp/panel maximize", [](Rows &rows) {
     static constexpr Story stories[] = {

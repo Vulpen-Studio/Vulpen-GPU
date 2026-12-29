@@ -123,13 +123,15 @@ void end_maximize(Edit &edit) {
 // Where each panel named that shows lies once every panel shows, kept as a line hides
 // it, so a show gives it that room back (F-366). Along an axis a dock seated in the
 // room a maximize holds shares, in that room as it is, as that maximize's end moves the
-// place with the dock.
+// place with the dock. Its own panels' alone: another desk's, hid by a line that came
+// before that desk's docking joined the chain, as one with no picture yet, would leave a
+// place here that no show reads and a restart drops.
 void keep_places(Edit &edit, std::span<const std::string> panels) {
   const VP::View &view = edit.view();
   std::vector<OldPlace> places = places_in(view, edit.desk.docking);
   const auto shows = [&](std::string_view panel) {
     const std::string bar = std::string(panel) + std::string(bar_node);
-    return seating_of(view, bar) && !hidden(view, bar);
+    return edit.desk.owns(panel) && seating_of(view, bar) && !hidden(view, bar);
   };
   std::erase_if(places, [&](const OldPlace &old) {
     return std::ranges::find(panels, old.panel) != panels.end() && shows(old.panel);
