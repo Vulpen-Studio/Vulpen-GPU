@@ -98,6 +98,38 @@ void cases(Bench &bench) {
       row("the file removed");
     }
   });
+
+  // What a manifest is made of, and what it gives its nodes: each node whose folder is
+  // there, a view hosted where its file is left out and where it is given, a param's
+  // file, and each param and image's format to the files taking it by its name.
+  bench.check("Relations.cpp/what a manifest names", [](Rows &rows) {
+    const std::filesystem::path folder = planted(
+        rows,
+        {"view.vlp=[manifest]\nversion = 1\n[node \"sim\"] # its own\ninvocations = 64\n"
+         "param = speed=0.5\nparam = unused=1\nimage = canvas=R16_SFLOAT\n"
+         "[node \"draw.shade\"]\n[node \"gone\"]\nparam = speed=1\n"
+         "[node \"root\"]\nparam = file=notes.txt\n"
+         "[view \"inner\"]\n[view \"other\"]\nfile = elsewhere/view.vlp\n[node \"\n",
+         "notes.txt=\n",
+         "sim/Sim.cpp=_speed = node.param<float>(\"speed\");\n",
+         "sim/Sim.comp=layout(set = 1, binding = 0) uniform Pass {\n  float speed;\n"
+         "  Image canvas;\n} pass;\n",
+         "draw/shade/Shade.comp=\n",
+         "inner/view.vlp=\n",
+         "elsewhere/view.vlp=\n"});
+    Framed frame(folder);
+    frame.seconds(1);
+    for (const VP_VIEW::Relation &link :
+         frame.node.port<VP_VIEW::Relations>("relations").relations)
+      rows.row(std::format(
+          "{}:{} {} -> {}, {}, drawn from the {}",
+          std::filesystem::path(link.from).lexically_relative(folder).generic_string(),
+          link.line,
+          link.said,
+          std::filesystem::path(link.to).lexically_relative(folder).generic_string(),
+          VP_VIEW::layer_names[static_cast<std::size_t>(link.layer)],
+          link.onward || link.layer == VP_VIEW::Layer::engine ? "manifest" : "file"));
+  });
 }
 
 } // namespace VP::bench

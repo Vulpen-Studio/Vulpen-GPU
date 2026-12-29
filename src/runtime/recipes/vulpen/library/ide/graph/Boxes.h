@@ -385,14 +385,15 @@ std::filesystem::path folder_path(std::string_view top, std::string_view name) {
 }
 
 // The boxes showing a path: a file's box, or each box showing a node whose folder holds
-// it, the deepest such folder's, as two nodes using one recipe share its folder; of a
-// folder's, a folder named is its own, as a CMake word naming src/external-libraries
-// names that folder's box, not the one holding it. None for a path no box shows.
+// it, the deepest such folder's, as two nodes using one recipe share its folder; a
+// folder named is its own, as a CMake word naming src/external-libraries names that
+// folder's box, not the one holding it, and a manifest's node its node's. None for a path
+// no box shows.
 std::vector<std::size_t> boxes_showing(const Building &building, std::string_view path) {
   std::vector<std::size_t> showing;
   if (const auto file = building.file_boxes.find(path); file != building.file_boxes.end())
     return {file->second};
-  for (std::string_view folder = building.folders ? path : folder_holding(path);
+  for (std::string_view folder = path;
        showing.empty() && !folder.empty() && folder != "/";
        folder = folder_holding(folder)) {
     const auto [first, last] = building.nodes_in.equal_range(folder);
@@ -427,8 +428,9 @@ void relate(Boxes &boxes,
   boxes.told.resize(boxes.ends.size());
   for (std::size_t told = 0; told < relations.size(); ++told) {
     const VP_VIEW::Relation &relation = relations[told];
-    // What the engine carries runs from the file the data leaves, as its relation says.
-    const bool carried = relation.layer == VP_VIEW::Layer::engine;
+    // What the engine carries runs from the file the data leaves, as its relation says,
+    // and a manifest's nodes from the manifest.
+    const bool carried = relation.layer == VP_VIEW::Layer::engine || relation.onward;
     const std::string &used = carried ? relation.from : relation.to;
     const std::string &user = carried ? relation.to : relation.from;
     std::vector<std::size_t> froms = boxes_showing(building, used);
@@ -666,9 +668,15 @@ void node_boxes(Boxes &boxes,
   }
 }
 
+// Has a path's relations land on the box made last, as a file's do on its own.
+void lands(const Boxes &boxes, Building &building, const std::filesystem::path &file) {
+  building.file_boxes.emplace(file.lexically_normal().generic_string(),
+                              boxes.boxes.size() - 1);
+}
+
 // The boxes at the top that are no node's: the manifest's, which opens it, and one each
-// view it hosts.
-void top_boxes(Boxes &boxes, const Building &building, const VP::View &edited) {
+// view it hosts, which that view's own manifest shows as.
+void top_boxes(Boxes &boxes, Building &building, const VP::View &edited) {
   if (const std::string manifest = edited.file.filename().generic_string();
       !building.folders && !manifest.empty() && boxes.boxes.size() < node_room &&
       kept(building, std::format("/{}", manifest), edited.file)) {
@@ -677,19 +685,22 @@ void top_boxes(Boxes &boxes, const Building &building, const VP::View &edited) {
                            .role = file_role(manifest),
                            .opens = edited.file});
     mark_git(boxes.boxes.back(), git_of(building, edited.file));
+    lands(boxes, building, edited.file);
   }
   for (const VP::Child &child : edited.children)
-    if (boxes.boxes.size() < node_room && kept(building, child.name, child.file))
+    if (boxes.boxes.size() < node_room && kept(building, child.name, child.file)) {
       boxes.boxes.push_back({.name = child.name,
                              .title = child.name,
                              .role = VP_VIEW::role("view"),
                              .view = true});
+      lands(boxes, building, child.file);
+    }
 }
 
 // The strays' boxes: a file's, which opens it, and a folder's, named as a node inside the
 // scope would be, which isolate names by that name.
 void stray_boxes(Boxes &boxes,
-                 const Building &building,
+                 Building &building,
                  const VP::View &edited,
                  std::span<const std::string> strays) {
   for (const std::string &stray : strays) {
@@ -700,11 +711,13 @@ void stray_boxes(Boxes &boxes,
     if (!stray.ends_with('/')) {
       std::string name = std::format("/{}", stray);
       const std::filesystem::path file = edited.file.parent_path() / stray;
-      if (kept(building, name, file))
+      if (kept(building, name, file)) {
         boxes.boxes.push_back({.name = std::move(name),
                                .title = stray,
                                .role = file_role(stray),
                                .opens = file});
+        lands(boxes, building, file);
+      }
       continue;
     }
     const std::string bare = stray.substr(0, stray.size() - 1);

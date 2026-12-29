@@ -420,11 +420,12 @@ struct Binding {
   std::string_view call;
   bool sends = false;
   bool pass = false;
+  bool param = false;
 };
 
 // The names a C++ file binds: those quoted after the calls of the Bind that reach its
-// node's shaders' pass block, value, upload, texture and readback, and those of its C++
-// connections, output and input.
+// node's shaders' pass block, value, upload, texture and readback, those of its C++
+// connections, output and input, and its params.
 void bind_names(std::string_view text,
                 const std::filesystem::path &file,
                 std::uint32_t before,
@@ -435,7 +436,8 @@ void bind_names(std::string_view text,
                               {.call = ".texture<", .sends = true, .pass = true},
                               {.call = ".readback<", .sends = false, .pass = true},
                               {.call = ".output<", .sends = true, .pass = false},
-                              {.call = ".input<", .sends = false, .pass = false}});
+                              {.call = ".input<", .sends = false, .pass = false},
+                              {.call = ".param<", .param = true}});
   each_line(
       text,
       [&](std::string_view line, std::uint32_t number) {
@@ -451,7 +453,8 @@ void bind_names(std::string_view text,
                    .name = std::string(line.substr(open + 2, close - open - 2)),
                    .line = number,
                    .sends = binding.sends,
-                   .pass = binding.pass});
+                   .pass = binding.pass,
+                   .param = binding.param});
           }
       },
       before);
@@ -527,6 +530,84 @@ std::vector<Wired> wired_of(std::string_view text,
       connection_key(line, number, wired.back());
   });
   return wired;
+}
+
+// The folder of a manifest's node, as RV08 places it, by its name; the manifest's own for
+// the top node, a project's top.
+std::filesystem::path node_folder(const std::filesystem::path &manifest,
+                                  std::string_view node) {
+  const std::filesystem::path top = manifest.parent_path();
+  return node.empty() || node == VP::top_node ? top : top / VP::path_of(node);
+}
+
+// What a manifest is made of, past the recipes line_relations finds: each node whose
+// folder is there, as one using a recipe of the library has none, and each view it hosts,
+// from inner/view.vlp where its file is left out, both after the manifest; and before it
+// each file a param names from its node's folder. And what it gives its nodes, a param or
+// an image's format each.
+void sections_of(Listed &listed,
+                 std::string_view text,
+                 const std::filesystem::path &manifest,
+                 std::vector<VP_VIEW::Relation> &found,
+                 std::vector<Given> &given) {
+  std::filesystem::path folder; // of the node whose section it is; empty in any other
+  std::string view;             // the view whose section it is; empty in any other
+  const auto add =
+      [&](std::string to, std::uint32_t line, std::string said, bool onward) {
+        if (!to.empty())
+          found.push_back({.from = manifest.generic_string(),
+                           .to = std::move(to),
+                           .layer = VP_VIEW::Layer::structure,
+                           .line = line,
+                           .said = std::move(said),
+                           .onward = onward});
+        return !to.empty();
+      };
+  const auto there = [&](const std::filesystem::path &path) {
+    const std::filesystem::path at = as_listed(path);
+    return listed.there(at) ? at.generic_string() : std::string();
+  };
+  bool hosted = false; // whether the view's file is found where it is when left out
+  each_line(text, [&](std::string_view line, std::uint32_t number) {
+    line = VP::trim(line.substr(0, line.find('#')));
+    if (line.starts_with('[')) {
+      const std::size_t open = std::min(line.find('"'), line.size() - 1);
+      const std::size_t close = line.find('"', open + 1);
+      const std::string name(
+          close == line.npos ? "" : line.substr(open + 1, close - open - 1));
+      folder.clear();
+      view.clear();
+      if (name.empty())
+        return;
+      if (line.starts_with("[node")) {
+        folder = node_folder(manifest, name);
+        add(there(folder), number, std::format("node {}", name), true);
+      } else if (line.starts_with("[view")) {
+        view = std::format("view {}", name);
+        hosted = add(
+            there(manifest.parent_path() / name / VP::manifest_file), number, view, true);
+      }
+      return;
+    }
+    const std::size_t equals = std::min(line.find('='), line.size());
+    const std::string_view key = VP::trim(line.substr(0, equals));
+    const std::string_view value =
+        equals < line.size() ? VP::trim(line.substr(equals + 1)) : std::string_view();
+    if (!view.empty() && key == "file") {
+      if (hosted)
+        found.pop_back();
+      hosted = add(there(manifest.parent_path() / value), number, view, true);
+    } else if (!folder.empty() && (key == "param" || key == "image")) {
+      const std::size_t set = std::min(value.find('='), value.size());
+      const std::string name(VP::trim(value.substr(0, set)));
+      given.push_back(
+          {.manifest = manifest, .folder = folder, .name = name, .line = number});
+      const std::string_view to =
+          set < value.size() ? VP::trim(value.substr(set + 1)) : std::string_view();
+      if (key == "param" && to.find_first_of("./") != to.npos)
+        add(resolved(listed, folder, to, false), number, std::string(value), false);
+    }
+  });
 }
 
 // The folder shown as a view's nodes, as the graph shows its inside: a node for it and
@@ -695,6 +776,8 @@ void Relations::start(VP::FilePort &files, const VP::View *view) {
   _sources.clear();
   if (!_folder.empty())
     _walk.emplace_back(_folder);
+  if (_folder.empty() && view && !view->file.empty())
+    _sources.push_back(view->file.lexically_normal());
   for (std::size_t node = 0; _folder.empty() && view && node < view->nodes.size(); ++node)
     for (const std::string &file : view->nodes[node].files)
       if (language_of(file) != Language::none)
@@ -712,6 +795,7 @@ void Relations::start(VP::FilePort &files, const VP::View *view) {
   _declared.clear();
   _varyings.clear();
   _wired.clear();
+  _given.clear();
   for (const std::string &name : files.list(_docs))
     if (name.ends_with(".md"))
       define(files.read((std::filesystem::path(_docs) / name).string()),
@@ -751,7 +835,7 @@ bool Relations::step(VP::FilePort &files, std::chrono::steady_clock::time_point 
 // read whole once its first slice comes; whether the file is done, as one gone since it
 // was listed is, and one larger than largest, whose lines are not read. Once its last
 // slice is read, what only the whole file says: a shader's pass block and what its stage
-// passes on, and the connections of a manifest.
+// passes on, and a manifest's sections and connections.
 bool Relations::read_slice(VP::FilePort &files, Listed &listed) {
   const std::filesystem::path &file = _sources[_next];
   if (_sliced == 0) {
@@ -783,8 +867,10 @@ bool Relations::read_slice(VP::FilePort &files, Listed &listed) {
       std::ranges::move(builtins_of(_text), std::back_inserter(passed));
       _varyings.emplace(file, std::move(passed));
     }
-  } else if (!_folder.empty() && language_of(file) == Language::manifest) {
-    std::ranges::move(wired_of(_text, file), std::back_inserter(_wired));
+  } else if (language_of(file) == Language::manifest) {
+    sections_of(listed, _text, file, _found, _given);
+    if (!_folder.empty())
+      std::ranges::move(wired_of(_text, file), std::back_inserter(_wired));
   }
   _sliced = 0;
   _lines = 0;
@@ -836,6 +922,7 @@ void Relations::publish(VP::Cook &frame) {
   relate_seams();
   relate_stages();
   relate_wires();
+  relate_given();
   _in_folder.clear();
   const auto said = [](const VP_VIEW::Relation &relation) {
     return std::tie(relation.from, relation.to, relation.layer, relation.said);
@@ -953,11 +1040,9 @@ void Relations::relate_stages() {
 // the port, at the line doing so, to the file of each reader's node that reads it, so a
 // project's C++ and shaders show joined where its manifest joins them.
 void Relations::relate_wires() {
-  // A port of the top node, as .color, is the manifest's folder's, a project's top.
+  // A port of the top node, as .color, is the manifest's folder's.
   const auto folder_of = [](const Wired &wired, std::string_view end) {
-    const std::filesystem::path top = wired.manifest.parent_path();
-    const std::string_view node = VP::port_node(end);
-    return node.empty() || node == VP::top_node ? top : top / VP::path_of(node);
+    return node_folder(wired.manifest, VP::port_node(end));
   };
   for (const Wired &wired : _wired) {
     if (wired.from.find('.') == std::string::npos)
@@ -979,6 +1064,30 @@ void Relations::relate_wires() {
   }
 }
 
+// What a manifest gives a node, the engine hands to the files of its folder taking it by
+// its name: a param to the C++ asking for it and to each shader whose pass block declares
+// it, as an image's format too.
+void Relations::relate_given() {
+  for (const Given &given : _given) {
+    const auto in = _in_folder.find(given.folder);
+    if (in == _in_folder.end())
+      continue;
+    const auto hand = [&](const std::filesystem::path &file) {
+      _found.push_back({.from = given.manifest.generic_string(),
+                        .to = file.generic_string(),
+                        .layer = VP_VIEW::Layer::engine,
+                        .line = given.line,
+                        .said = given.name});
+    };
+    for (const Bound *bind : in->second.bound)
+      if (bind->param && bind->name == given.name)
+        hand(bind->file);
+    for (const auto &[file, names] : in->second.declared)
+      if (std::ranges::find(*names, given.name, &Declared::name) != names->end())
+        hand(*file);
+  }
+}
+
 // The file of a node's folder that writes a port, or reads it, and the line saying so:
 // C++ binding it as data leaving it, or reaching it, else a shader whose pass block
 // declares it, or whose stage writes it out, or reads it in; none for none.
@@ -988,7 +1097,7 @@ std::optional<std::pair<std::filesystem::path, std::uint32_t>> Relations::port_f
   if (in == _in_folder.end())
     return std::nullopt;
   for (const Bound *bind : in->second.bound)
-    if (bind->name == port && bind->sends == writes)
+    if (!bind->param && bind->name == port && bind->sends == writes)
       return std::pair(bind->file, bind->line);
   for (const auto &[file, names] : in->second.declared)
     if (const auto declared = std::ranges::find(*names, port, &Declared::name);

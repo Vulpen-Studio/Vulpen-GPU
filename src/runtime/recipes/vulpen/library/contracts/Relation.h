@@ -18,11 +18,13 @@ namespace VP_VIEW {
 
 // What links two files, by the layer the graph draws it in, a hue of the theme each,
 // which its relations param turns on and off: flow, a connection, which the graph reads
-// from the view itself; structure, a recipe a node uses; code, a file including or
+// from the view itself; structure, what a manifest is made of, its nodes, the recipes
+// they use, the views it hosts and the files its params name; code, a file including or
 // importing another; build, a CMake file naming a file or a folder; docs, a document
 // linking a file, or a file citing an id a document defines; engine, data the engine
 // carries from one file to another, which no line of either shows whole, as a node's C++
-// to the shader whose pass block takes what it binds.
+// to the shader whose pass block takes what it binds, or a manifest's param to the file
+// taking it.
 enum class Layer : std::uint8_t { flow, structure, code, build, docs, engine };
 inline constexpr auto layer_names = std::to_array<std::string_view>(
     {"flow", "structure", "code", "build", "docs", "engine"});
@@ -39,6 +41,9 @@ struct Relation {
   Layer layer = Layer::code;
   std::uint32_t line = 0;
   std::string said;
+  // Drawn from the file that says it, in the structure layer too, as a manifest comes
+  // before its nodes, which run as its sections say.
+  bool onward = false;
 
   auto operator<=>(const Relation &) const = default;
 };

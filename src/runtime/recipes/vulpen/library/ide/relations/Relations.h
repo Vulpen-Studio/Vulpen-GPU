@@ -28,13 +28,14 @@ namespace {
 // A name a node's C++ binds, as upload<glm::vec2>("corners"), by the file and the line
 // that bind it: in its shaders' pass block, which the shader declaring it takes, or a
 // port of a C++ connection, input or output; and whether the data leaves the C++ there,
-// as an upload's, or reaches it, as a readback's.
+// as an upload's, or reaches it, as a readback's; or a param, which the manifest gives.
 struct Bound {
   std::filesystem::path file;
   std::string name;
   std::uint32_t line = 0;
   bool sends = false;
   bool pass = false;
+  bool param = false;
 };
 
 // A member a shader's pass block declares, by its name and its line.
@@ -50,6 +51,15 @@ struct Wired {
   std::string name;
   std::string from;
   std::vector<std::string> to;
+  std::uint32_t line = 0;
+};
+
+// A param or an image's format a manifest gives a node, by its name and its line, and the
+// folder whose files take it.
+struct Given {
+  std::filesystem::path manifest;
+  std::filesystem::path folder;
+  std::string name;
   std::uint32_t line = 0;
 };
 
@@ -84,9 +94,10 @@ struct Known {
 // a level deep, hidden ones too, and the top of its repository. A relation is a file
 // including or importing another, a CMake file naming one, a document linking one or
 // citing an id a document of its docs param's folder defines, or a manifest naming a
-// recipe it uses. Or it is what the engine carries between files: a node's C++ binding a
-// name its shader's pass block declares, a stage of a draw reading what the stage before
-// it writes, C++ loading a shader by its SPIR-V's name, and in a folder shown, a
+// node, a recipe it uses, a view it hosts or a param's file. Or it is what the engine
+// carries between files: a node's C++ binding a name its shader's pass block declares, a
+// stage of a draw reading what the stage before it writes, C++ loading a shader by its
+// SPIR-V's name, a manifest's param to the files taking it, and in a folder shown, a
 // manifest's connection between the files of its nodes. No compiler is asked: it reads
 // the lines that say so, as they are on disk, a little a frame, again as what is shown
 // changes and as Poll says, a large folder only once a name in it changed. A folder read
@@ -108,6 +119,7 @@ private:
   void relate_seams();
   void relate_stages();
   void relate_wires();
+  void relate_given();
   std::optional<std::pair<std::filesystem::path, std::uint32_t>> port_file(
       const std::filesystem::path &folder, std::string_view port, bool writes) const;
 
@@ -155,6 +167,7 @@ private:
   std::map<std::filesystem::path, std::vector<Varying>> _varyings;
   // And between the nodes of a folder shown, which its manifests join.
   std::vector<Wired> _wired;
+  std::vector<Given> _given; // and what each manifest gives its nodes
   // Those of each folder, while a reading is handed on.
   std::map<std::filesystem::path, InFolder> _in_folder;
   // The folders read last, the newest last.

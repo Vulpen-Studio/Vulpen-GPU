@@ -9,3 +9,14 @@
 6 large, a file made, seven seconds -> read 1 times; files [a.h, b.cpp, n.cpp]; links [b.cpp > a.h, n.cpp > a.h]
 7 large, a file's include gone, seven seconds -> read 0 times; files [a.h, b.cpp, n.cpp]; links [b.cpp > a.h, n.cpp > a.h]
 8 large, the file removed, seven seconds -> read 1 times; files [a.h, b.cpp]; links []
+
+## Relations.cpp/what a manifest names
+view.vlp:11 node root -> ., structure, drawn from the manifest
+view.vlp:12 file=notes.txt -> notes.txt, structure, drawn from the file
+view.vlp:13 view inner -> inner/view.vlp, structure, drawn from the manifest
+view.vlp:15 view other -> elsewhere/view.vlp, structure, drawn from the manifest
+view.vlp:3 node sim -> sim, structure, drawn from the manifest
+view.vlp:5 speed -> sim/Sim.comp, engine, drawn from the manifest
+view.vlp:5 speed -> sim/Sim.cpp, engine, drawn from the manifest
+view.vlp:7 canvas -> sim/Sim.comp, engine, drawn from the manifest
+view.vlp:8 node draw.shade -> draw/shade, structure, drawn from the manifest
