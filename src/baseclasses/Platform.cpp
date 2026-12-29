@@ -73,9 +73,11 @@ constexpr std::uint32_t continuation_mask = (1u << continuation_bits) - 1;
 // By the character's length in bytes: the largest it holds, and its first byte's mark.
 constexpr std::array<std::uint32_t, 3> length_ends{0x800, 0x10000, 0x110000};
 constexpr std::array<std::uint32_t, 3> first_marks{0xC0, 0xE0, 0xF0};
-// U+FFFD stands for a point past Unicode's last, which UTF-8 cannot write and only a
-// malformed string from an input method hands on.
+// U+FFFD stands for a point past Unicode's last, or half of a UTF-16 pair, neither of
+// which UTF-8 can write and only a malformed string from an input method hands on.
 constexpr std::uint32_t replacement = 0xFFFD;
+constexpr std::uint32_t surrogates_begin = 0xD800;
+constexpr std::uint32_t surrogates_end = 0xE000;
 
 std::size_t utf8_length(unsigned char first) {
   if (first < ascii_end)
@@ -102,7 +104,8 @@ void make_folder_of(const std::filesystem::path &file) {
 std::string utf8(std::uint32_t point) {
   if (point < ascii_end)
     return std::string(1, static_cast<char>(point));
-  if (point >= length_ends.back())
+  if (point >= length_ends.back() ||
+      (point >= surrogates_begin && point < surrogates_end))
     point = replacement;
   const auto end = std::ranges::find_if(
       length_ends, [&](std::uint32_t largest) { return point < largest; });
@@ -152,6 +155,9 @@ void on_sokol(const char *,
 
 Speakers::Speakers(std::uint32_t rate, std::uint32_t channels, std::uint32_t buffered)
     : _trouble(std::make_unique<SpeakersTrouble>()), _channels(channels) {
+  // sokol_audio opens one channel where none is asked, and play divides by them.
+  if (channels == 0)
+    fail("a sound output of no channels plays nothing");
   const std::uint32_t packets =
       std::min((buffered + packet_frames - 1) / packet_frames, most_packets);
   const saudio_desc desc{.sample_rate = static_cast<int>(rate),
@@ -1263,7 +1269,9 @@ void Files::remove(const std::filesystem::path &file) {
     std::filesystem::remove(file.parent_path(), failed);
 }
 
-// Listed first, as a folder walked while its files go may skip some.
+// Listed first, as a folder walked while its files go may skip some. A listing that
+// stops early is said before a file goes, as the rest would stay unseen (A02); a folder
+// that is not there holds nothing to clear.
 void Files::clear(const std::filesystem::path &folder) {
   std::error_code failed;
   std::vector<std::filesystem::path> files;
@@ -1272,6 +1280,8 @@ void Files::clear(const std::filesystem::path &folder) {
        entry.increment(failed))
     if (entry->is_regular_file(failed))
       files.push_back(entry->path());
+  if (failed && failed != std::errc::no_such_file_or_directory)
+    fail("{}: cannot be listed: {}", folder.string(), failed.message());
   for (const std::filesystem::path &file : files)
     if (!std::filesystem::remove(file, failed) && failed)
       fail("{}: cannot be deleted: {}", file.string(), failed.message());

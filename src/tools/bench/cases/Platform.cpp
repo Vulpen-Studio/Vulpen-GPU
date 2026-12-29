@@ -68,7 +68,10 @@ template <> struct Gen<domain::CodePoint> {
             0x80,
             0x7ff,
             0x800,
+            0xd7ff,
             0xd800,
+            0xdfff,
+            0xe000,
             0xffff,
             0x10000,
             0x20ac,
@@ -433,6 +436,13 @@ void cases(Bench &bench) {
     on_sokol("saudio", 2, 11, nullptr, 0, nullptr, &trouble);
     rows.row("a warning of no message -> " + kept());
     rows.row(std::format("this build hears sound -> {}", Speakers::heard()));
+    // Refused before sokol_audio is asked, so this too reaches no sound server.
+    try {
+      const Speakers none(48000, 0, 512);
+      rows.row("speakers of no channels -> opened");
+    } catch (...) {
+      rows.row("speakers of no channels -> " + thrown());
+    }
   });
 
   bench.leaves_out(
