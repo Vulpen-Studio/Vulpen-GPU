@@ -654,10 +654,12 @@ void Mechanics::submit(VkSemaphore acquired, VkSemaphore rendered) const {
                             .pCommandBuffers = &_commands,
                             .signalSemaphoreCount = rendered ? 1u : 0u,
                             .pSignalSemaphores = &rendered};
-  check_lost(vkQueueSubmit(_queue, 1, &submit, _fence),
-             "vkQueueSubmit",
-             _device,
-             _choice.device);
+  const VkResult submitted = vkQueueSubmit(_queue, 1, &submit, _fence);
+  // Refused, nothing would signal the fence reset above, and the run's end waits on it
+  // without end: a submit of no batch signals it.
+  if (submitted != VK_SUCCESS)
+    vkQueueSubmit(_queue, 0, nullptr, _fence);
+  check_lost(submitted, "vkQueueSubmit", _device, _choice.device);
 }
 
 } // namespace VP
