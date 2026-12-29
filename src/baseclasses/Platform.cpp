@@ -26,6 +26,7 @@
 #include <signal.h>
 #include <sys/file.h>
 #include <sys/ioctl.h>
+#include <sys/utsname.h>
 #include <termios.h>
 #include <unistd.h>
 #endif
@@ -936,22 +937,17 @@ value_of(std::string_view text, std::string_view key, std::string_view separator
   return {};
 }
 
-// What the kernel tells of itself in a file of /proc/sys/kernel, one line.
-std::string kernel(std::string_view name) {
-  std::string text = Files::text(std::filesystem::path("/proc/sys/kernel") / name);
-  text.erase(text.find_last_not_of('\n') + 1);
-  return text;
-}
-
 } // namespace
 
 // A CPU that names no model, as many Arm boards, is named by its architecture alone.
 std::string describe_machine() {
   const std::string cpu = value_of(Files::text("/proc/cpuinfo"), "model name", ": ");
+  utsname kernel{};
+  uname(&kernel);
   return std::format("{} {} {} ({}); {} with {} threads; {:.1f} GB of memory",
-                     kernel("ostype"),
-                     kernel("osrelease"),
-                     kernel("arch"),
+                     kernel.sysname,
+                     kernel.release,
+                     kernel.machine,
                      value_of(Files::text("/etc/os-release"), "PRETTY_NAME", "="),
                      cpu.empty() ? std::string("a CPU") : cpu,
                      std::thread::hardware_concurrency(),
