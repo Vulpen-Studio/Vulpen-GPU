@@ -148,6 +148,10 @@ public:
   // Whether a draw may run a shader of the stage: a geometry or a tessellation stage
   // needs a feature past the Vulkan floor, which the device enables where the GPU has it.
   bool runs(VkShaderStageFlagBits stage) const;
+  // The stages this GPU's shaders run in, which a barrier names for what they read and
+  // write (V10): vertex, fragment and compute, and a geometry and the tessellation
+  // stages where the GPU has them, as a stage it lacks may not be named (RVK00).
+  VkPipelineStageFlags shader_stages() const;
 
 private:
   const VkPhysicalDevice _physical_device;

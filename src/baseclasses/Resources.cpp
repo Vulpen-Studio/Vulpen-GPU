@@ -401,6 +401,18 @@ bool Resources::runs(VkShaderStageFlagBits stage) const {
   return true;
 }
 
+VkPipelineStageFlags Resources::shader_stages() const {
+  VkPipelineStageFlags stages = VK_PIPELINE_STAGE_VERTEX_SHADER_BIT |
+                                VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT |
+                                VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT;
+  if (runs(VK_SHADER_STAGE_GEOMETRY_BIT))
+    stages |= VK_PIPELINE_STAGE_GEOMETRY_SHADER_BIT;
+  if (runs(VK_SHADER_STAGE_TESSELLATION_CONTROL_BIT))
+    stages |= VK_PIPELINE_STAGE_TESSELLATION_CONTROL_SHADER_BIT |
+              VK_PIPELINE_STAGE_TESSELLATION_EVALUATION_SHADER_BIT;
+  return stages;
+}
+
 namespace {
 
 constexpr std::uint32_t pixel_max = 255;    // an 8-bit channel at its brightest

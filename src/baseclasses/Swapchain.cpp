@@ -64,7 +64,8 @@ VkRenderPass window_pass(VkDevice device,
                           resources.depth_format(),
                           false,
                           samples,
-                          VK_IMAGE_LAYOUT_PRESENT_SRC_KHR);
+                          VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,
+                          0); // presented, so no pass samples it
 }
 
 // The window's surface, which only a device whose queue presents to it can show.

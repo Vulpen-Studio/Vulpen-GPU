@@ -438,7 +438,8 @@ VkRenderPass make_render_pass(VkDevice device,
                               VkFormat depth_format,
                               bool depth_kept,
                               VkSampleCountFlagBits samples,
-                              VkImageLayout ends) {
+                              VkImageLayout ends,
+                              VkPipelineStageFlags sampled_in) {
   const bool depth = depth_format != VK_FORMAT_UNDEFINED;
   const bool kept = depth && depth_kept;
   const bool resolves = samples != VK_SAMPLE_COUNT_1_BIT;
@@ -512,9 +513,7 @@ VkRenderPass make_render_pass(VkDevice device,
           .srcSubpass = 0,
           .dstSubpass = VK_SUBPASS_EXTERNAL,
           .srcStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT | kept_tests,
-          .dstStageMask = VK_PIPELINE_STAGE_VERTEX_SHADER_BIT |
-                          VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT |
-                          VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
+          .dstStageMask = sampled_in,
           .srcAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT | kept_written,
           .dstAccessMask = VK_ACCESS_SHADER_READ_BIT}};
   const VkRenderPassCreateInfo info{.sType = VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO,

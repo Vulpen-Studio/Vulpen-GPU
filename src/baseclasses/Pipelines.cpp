@@ -234,18 +234,19 @@ VkRenderPass Pipelines::render_pass(VkFormat format,
     throw std::runtime_error("this GPU tests depth in none of D32_SFLOAT, "
                              "X8_D24_UNORM_PACK32 and D16_UNORM");
   return _render_passes
-      .emplace_back(Made{
-          .format = format,
-          .depth = depth,
-          .samples = samples,
-          .render_pass = {_device,
-                          make_render_pass(_device,
-                                           format,
-                                           depth == Depth::none ? VK_FORMAT_UNDEFINED
-                                                                : depth_format,
-                                           depth == Depth::kept,
-                                           samples,
-                                           VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL)}})
+      .emplace_back(
+          Made{.format = format,
+               .depth = depth,
+               .samples = samples,
+               .render_pass = {_device,
+                               make_render_pass(_device,
+                                                format,
+                                                depth == Depth::none ? VK_FORMAT_UNDEFINED
+                                                                     : depth_format,
+                                                depth == Depth::kept,
+                                                samples,
+                                                VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+                                                _resources.shader_stages())}})
       .render_pass;
 }
 

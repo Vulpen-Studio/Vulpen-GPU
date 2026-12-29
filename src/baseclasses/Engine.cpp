@@ -22,11 +22,6 @@ namespace {
 // "And, Thou, Lord, in the beginning hast laid the foundation of the earth; and the
 // heavens are the works of thine hands:" Hebrews 1:10
 
-// The stages that reach buffers, so a pass after a dispatch or a draw waits for it
-// whichever it is.
-constexpr VkPipelineStageFlags shader_stages = VK_PIPELINE_STAGE_VERTEX_SHADER_BIT |
-                                               VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT |
-                                               VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT;
 // A draw's image starts as nothing at all, so what the draw leaves uncovered samples as
 // transparent.
 constexpr VkClearColorValue transparent{.float32 = {0.0f, 0.0f, 0.0f, 0.0f}};
@@ -76,15 +71,18 @@ bool draws(const Pass &pass) {
 
 // An indirect draw's count lands in its command, past the vertex count, from where the
 // dispatches left it, before the render pass that reads it starts (copies run outside
-// one).
-void count_draws(VkCommandBuffer commands, std::span<const Pass> passes, bool window) {
+// one). shaders: the stages that left the counts.
+void count_draws(VkCommandBuffer commands,
+                 std::span<const Pass> passes,
+                 bool window,
+                 VkPipelineStageFlags shaders) {
   const auto counted = [&](const Pass &pass) {
     return pass.indirect && (pass.offscreen == nullptr) == window;
   };
   if (std::ranges::none_of(passes, counted))
     return;
   barrier(commands,
-          shader_stages | VK_PIPELINE_STAGE_TRANSFER_BIT,
+          shaders | VK_PIPELINE_STAGE_TRANSFER_BIT,
           VK_ACCESS_SHADER_WRITE_BIT | VK_ACCESS_TRANSFER_WRITE_BIT,
           VK_PIPELINE_STAGE_TRANSFER_BIT,
           VK_ACCESS_TRANSFER_READ_BIT);
@@ -189,6 +187,7 @@ struct Engine::Gpu {
                   mechanics.device(),
                   mechanics.budget()),
         pipelines(mechanics.device(), resources),
+        shader_stages(resources.shader_stages()),
         tick(mechanics.timestamp_bits() == 0
                  ? 0.0
                  : mechanics.timestamp_period() / nanoseconds_per_millisecond),
@@ -213,6 +212,10 @@ struct Engine::Gpu {
   Mechanics mechanics;
   Resources resources;
   Pipelines pipelines;
+  // The stages that reach buffers and images on this GPU, a geometry and the
+  // tessellation stages among them where it has them, so a pass after a dispatch or a
+  // draw waits for it whichever it is (V10).
+  const VkPipelineStageFlags shader_stages;
   std::optional<Swapchain> swapchain;
   // What the window takes, and a window opened later too.
   VkSampleCountFlagBits samples = VK_SAMPLE_COUNT_1_BIT;
@@ -332,7 +335,7 @@ void Engine::run(std::span<const VkBuffer> clears,
     barrier(commands,
             VK_PIPELINE_STAGE_TRANSFER_BIT,
             VK_ACCESS_TRANSFER_WRITE_BIT,
-            shader_stages,
+            _gpu->shader_stages,
             VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT);
   for (const Copy &copy : copies)
     upload(commands, copy);
@@ -417,7 +420,7 @@ void Engine::Gpu::record(VkCommandBuffer commands, std::span<const Pass> passes)
               VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT);
     }
     if (records && draw) {
-      count_draws(commands, run, false);
+      count_draws(commands, run, false, shader_stages);
       begin(commands, *pass.offscreen);
     }
     for (std::size_t each = 0; each < run.size(); ++each) {
@@ -536,9 +539,9 @@ void Engine::Gpu::draw(VkCommandBuffer commands,
   barrier(commands,
           VK_PIPELINE_STAGE_TRANSFER_BIT | VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
           VK_ACCESS_TRANSFER_WRITE_BIT | VK_ACCESS_SHADER_WRITE_BIT,
-          VK_PIPELINE_STAGE_VERTEX_SHADER_BIT | VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
+          shader_stages,
           VK_ACCESS_SHADER_READ_BIT);
-  count_draws(commands, passes, true);
+  count_draws(commands, passes, true, shader_stages);
   swapchain->begin(commands, target);
   fill(commands, target.extent);
   // A draw given nothing this frame records nothing, not even its timestamp, while its

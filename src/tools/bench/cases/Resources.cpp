@@ -265,6 +265,7 @@ void cases(Bench &bench) {
           [](Gpu &on, VkShaderStageFlagBits stage) { return on.resources.runs(stage); });
       rows.row(std::format("max_compute_work_group_count() -> {}",
                            gpu.resources.max_compute_work_group_count()));
+      rows.row(std::format("shader_stages() -> {:#x}", gpu.resources.shader_stages()));
     });
   });
 

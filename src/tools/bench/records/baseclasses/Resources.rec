@@ -393,6 +393,7 @@ the device goes -> done
 (enum 4) -> true
 (enum 8) -> true
 max_compute_work_group_count() -> 65535
+shader_stages() -> 0x8f8
 the device goes -> done
 
 ## Resources.cpp/Resources::samples
