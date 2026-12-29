@@ -68,7 +68,7 @@ A handle is an index into a set 0 array; 0 means unbound. UBOs are std140, buffe
 - **RP00** Linux first: Linux is the primary platform for development and testing.
 - **RP01** Builds without C++ warnings and passes the tests.
 - **RP02** Paths in code and data files resolve against a known root (the executable or the file that names them), never the working directory.
-- **RP03** Uses the host toolchain and never bundles a compiler.
+- **RP03** Builds with the host's toolchain. Where the host has none that fits, Vulpen may fetch one compiler, of a pinned version and checked, into a folder of its own, and only when a person asks for it. A build folder holds the work of one compiler, never of two.
 
 ## Documentation
 
