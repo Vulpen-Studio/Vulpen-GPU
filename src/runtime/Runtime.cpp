@@ -1030,6 +1030,7 @@ void Runtime::loop() {
       [this](std::string_view view, std::string_view node, std::string_view port) {
         return _ports.was_unread(view, node, port);
       };
+  VkExtent2D resolution{}; // the frame's, which its C++ and its shaders read alike
   std::uint64_t frames = 0;
   auto heard = started;     // when input came last, the start counting as some
   std::uint64_t passed = 0; // the frames' numbers an idling window drew none for
@@ -1096,8 +1097,11 @@ void Runtime::loop() {
     const std::uint64_t frame = _options.first_frame + frames;
     const double seconds = static_cast<double>(frame) / rate;
     _ports.start_sound(sound_frames(frame, static_cast<std::uint64_t>(rate)));
-    // Read as the swapchain will be made for it, so C++ lays out what shaders map.
-    const VkExtent2D resolution = _window ? _window->size() : _options.size;
+    // Read as the swapchain will be made for it, so C++ lays out what shaders map. A
+    // window with no size, as one minimized on Windows, keeps the last it had.
+    if (const VkExtent2D size = _window ? _window->size() : _options.size;
+        !_window || (size.width != 0 && size.height != 0))
+      resolution = size;
     _clears.clear();
     _copies.clear();
     // A view resting that a view cooked before it shows now, as a desk shown this frame
@@ -1113,7 +1117,7 @@ void Runtime::loop() {
       gather();
     const glm::vec2 cursor = static_cast<const InputPort &>(_ports).pointer();
     _engine->run(
-        _clears, _copies, _passes, frame, seconds, {cursor.x, cursor.y}, _options.size);
+        _clears, _copies, _passes, frame, seconds, {cursor.x, cursor.y}, resolution);
     _ports.play_sound();
     const auto now = Clocks::steady();
     if (_ports.heard() || _commands.typed())

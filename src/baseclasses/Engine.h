@@ -64,7 +64,7 @@ public:
   // How long each pass of the last run took on the GPU, in milliseconds, by its place
   // among the passes given: from the timestamp of the pass recorded before it, or for
   // the first from one once all before it was done, to its own once it was done; NaN
-  // for one not timed, as where the queue keeps no time. So no two times overlap and
+  // for one not timed; empty where the queue keeps no time. So no two times overlap and
   // they sum to what the run's passes took: a pass's holds the barrier or the clear
   // recorded before it, and of two that ran side by side the later one's is what it
   // added past the earlier one's end. Valid from wait() until the next run.
@@ -80,8 +80,8 @@ public:
   // next, in the order given, the draws that follow one another into one image in one
   // render pass; the draws into the window, which nothing reads, follow in one render
   // pass. frame, time and cursor: what the frame block tells every pass (RV02); size: its
-  // resolution while no window is open, zero for none. A draw into an image reads the
-  // image's size as its resolution instead.
+  // resolution where the frame draws no window, zero for none. A draw into an image reads
+  // the image's size as its resolution instead.
   void run(std::span<const VkBuffer> clears,
            std::span<const Copy> copies,
            std::span<const Pass> passes,
