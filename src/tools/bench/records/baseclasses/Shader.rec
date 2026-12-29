@@ -49,3 +49,27 @@ views/mistakes/sum/Sum.comp.spv -> fields [float values at 0 stride 4 read, floa
 views/mistakes/tally/Tally.frag.spv -> fields [DrawCount drawn at 0 stride 4 read members [uint instance_count at 0]] block 16 frame [uvec2 resolution at 0, vec2 cursor at 8, float time at 16, uint index at 20] frame_size 24 workgroup [0, 0, 0] outputs [vec4 color at 0] inputs []
 views/mistakes/tally/Tally.vert.spv -> fields [DrawCount drawn at 0 stride 4 read members [uint instance_count at 0]] block 16 frame [uvec2 resolution at 0, vec2 cursor at 8, float time at 16, uint index at 20] frame_size 24 workgroup [0, 0, 0] outputs [] inputs []
 views/mistakes/wrong/Wrong.comp.spv -> fields [float amount at 0, float values at 8 stride 4 write] block 16 frame [uvec2 resolution at 0, vec2 cursor at 8, float time at 16, uint index at 20] frame_size 24 workgroup [64, 1, 1] outputs [] inputs []
+
+## Shader.cpp/Shader::Shader words made by hand
+a buffer of 64-bit ints -> fields [ x at 0 stride 8 read_write] block 16 frame [] frame_size 0 workgroup [0, 0, 0] outputs [] inputs []
+a buffer of 64-bit uints -> fields [ x at 0 stride 8 read_write] block 16 frame [] frame_size 0 workgroup [0, 0, 0] outputs [] inputs []
+a buffer of doubles -> fields [ x at 0 stride 8 read_write] block 16 frame [] frame_size 0 workgroup [0, 0, 0] outputs [] inputs []
+a double -> throws runtime_error: "<root>/made.spv is damaged: pass block field x has a type this b... or a DepthWrite" (183 characters, hash 1b41ce83cfd6ad99)
+a float at offset 0 -> fields [float x at 0] block 16 frame [] frame_size 0 workgroup [0, 0, 0] outputs [] inputs []
+a float at offset 4294967276 -> fields [float x at 4294967276] block 4294967280 frame [] frame_size 0 workgroup [0, 0, 0] outputs [] inputs []
+a float at offset 4294967277 -> fields [float x at 4294967277] block 0 frame [] frame_size 0 workgroup [0, 0, 0] outputs [] inputs []
+a float at offset 4294967295 -> fields [float x at 4294967295] block 16 frame [] frame_size 0 workgroup [0, 0, 0] outputs [] inputs []
+a read through a parameter -> fields [] block 0 frame [] frame_size 0 workgroup [0, 0, 0] outputs [] inputs []
+a store into an image of format 15 -> fields [] block 0 frame [] frame_size 0 workgroup [0, 0, 0] outputs [] inputs [] stores ["r8"]
+a store into an image of format 16 -> fields [] block 0 frame [] frame_size 0 workgroup [0, 0, 0] outputs [] inputs [] stores ["no"]
+a store through a parameter -> throws runtime_error: "made writes a In, a buffer VP_READS declares read only, so no barrier guards the write (V10): declare it VP_BUFFER to read and write it, or VP_WRITES"
+a struct of no member and no name -> throws runtime_error: "<root>/made.spv is damaged: pass block field x has a type this b... or a DepthWrite" (183 characters, hash 1b41ce83cfd6ad99)
+a struct's member 16382 -> fields [] block 0 frame [] frame_size 0 workgroup [0, 0, 0] outputs [] inputs []
+a struct's member 16383 -> throws runtime_error: "<root>/made.spv is damaged: a struct's member 16383 is past the 16383 SPIR-V allows"
+an atomic exchange through a parameter -> throws runtime_error: "made writes a In, a buffer VP_READS declares read only, so no barrier guards the write (V10): declare it VP_BUFFER to read and write it, or VP_WRITES"
+an atomic load through a parameter -> fields [] block 0 frame [] frame_size 0 workgroup [0, 0, 0] outputs [] inputs []
+an atomic xor through a parameter -> throws runtime_error: "made writes a In, a buffer VP_READS declares read only, so no barrier guards the write (V10): declare it VP_BUFFER to read and write it, or VP_WRITES"
+eight words, the first not SPIR-V's -> throws runtime_error: "<root>/made.spv is not SPIR-V"
+no word at all -> throws runtime_error: "<root>/made.spv is not SPIR-V"
+the header alone -> fields [] block 0 frame [] frame_size 0 workgroup [0, 0, 0] outputs [] inputs []
+three words of the header -> throws runtime_error: "<root>/made.spv is not SPIR-V"

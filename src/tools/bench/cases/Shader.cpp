@@ -112,6 +112,49 @@ std::string damaged(const std::string &bytes, Random &random, std::string &how) 
   return copy;
 }
 
+// An instruction of a module made by hand: its count of words is set as it is packed.
+struct Instruction {
+  std::uint32_t opcode;
+  std::vector<std::uint32_t> operands;
+};
+
+std::string module_of(const std::vector<Instruction> &instructions) {
+  std::vector<std::uint32_t> words{spirv::magic, 0x00010300, 0, 100, 0};
+  for (const Instruction &instruction : instructions) {
+    words.push_back(static_cast<std::uint32_t>(instruction.operands.size() + 1)
+                        << spirv::word_count_shift |
+                    instruction.opcode);
+    words.insert(words.end(), instruction.operands.begin(), instruction.operands.end());
+  }
+  return std::string(reinterpret_cast<const char *>(words.data()),
+                     words.size() * sizeof(std::uint32_t));
+}
+
+std::vector<Instruction> with(std::vector<Instruction> first,
+                              const std::vector<Instruction> &rest) {
+  first.insert(first.end(), rest.begin(), rest.end());
+  return first;
+}
+
+// A name of up to three characters, as the one word a literal holds it in.
+std::uint32_t word(std::string_view name) {
+  std::uint32_t packed = 0;
+  std::memcpy(&packed, name.data(), std::min<std::size_t>(name.size(), 3));
+  return packed;
+}
+
+void says(Rows &rows, std::string_view what, const std::string &bytes) {
+  const std::filesystem::path file = rows.root() / "made.spv";
+  Files::save(file, bytes);
+  std::string said;
+  try {
+    said = reflected(Shader(file));
+  } catch (...) {
+    said = thrown();
+  }
+  rows.row(std::format("{} -> {}", what, said));
+}
+
 } // namespace
 
 void cases(Bench &bench) {
@@ -189,6 +232,121 @@ void cases(Bench &bench) {
                            "xyz"[operand],
                            said));
     }
+  });
+
+  // Modules made by hand, each of the few instructions its question needs: reflection
+  // reads the words and never runs them, so a row stands at the exact edge it asks
+  // about, which no shader of the build reaches: a limit and one past it, a type no
+  // shader holds, and each way a write gets through a buffer declared read only (V10).
+  bench.check("Shader.cpp/Shader::Shader words made by hand", [](Rows &rows) {
+    enum : std::uint32_t {
+      real = 1, // a float
+      wide,     // a float or an int of 64 bits
+      reals,
+      wides,
+      in, // a buffer declared read only, and a pointer to it
+      in_pointer,
+      loose, // a buffer that reads and writes
+      loose_pointer,
+      out, // a buffer of wides
+      out_pointer,
+      bare, // a struct of no member and no name
+      image,
+      pass,
+      pass_pointer,
+      variable,
+      given,
+      made,
+      chain,
+      other, // what nothing here declares
+    };
+    constexpr std::uint32_t buffer = spirv::storage_physical_storage_buffer;
+
+    says(rows, "the header alone", module_of({}));
+    says(rows, "three words of the header", module_of({}).substr(0, 12));
+    says(rows, "no word at all", "");
+    std::string wrong = module_of({{spirv::op_name, {real, word("a")}}});
+    wrong[0] ^= 1;
+    says(rows, "eight words, the first not SPIR-V's", wrong);
+
+    for (const std::uint32_t index :
+         {spirv::struct_members_most - 1, spirv::struct_members_most})
+      says(rows,
+           std::format("a struct's member {}", index),
+           module_of({{spirv::op_member_name, {bare, index, word("m")}}}));
+
+    for (const std::uint32_t format : {15u, 16u})
+      says(rows,
+           std::format("a store into an image of format {}", format),
+           module_of({{spirv::op_type_image,
+                       {image, real, 1, 0, 0, 0, spirv::sampled_no, format}},
+                      {spirv::op_load, {image, made, other}}}));
+
+    // The pass block, of one field x of a type at an offset.
+    const auto block = [](std::uint32_t type,
+                          std::uint32_t offset,
+                          std::vector<Instruction> types) {
+      return module_of(with(
+          std::move(types),
+          {{spirv::op_decorate, {variable, spirv::decoration_descriptor_set, pass_set}},
+           {spirv::op_decorate, {variable, spirv::decoration_binding, pass_binding}},
+           {spirv::op_member_name, {pass, 0, word("x")}},
+           {spirv::op_member_decorate, {pass, 0, spirv::decoration_offset, offset}},
+           {spirv::op_type_struct, {pass, type}},
+           {spirv::op_type_pointer, {pass_pointer, spirv::storage_uniform, pass}},
+           {spirv::op_variable, {pass_pointer, variable, spirv::storage_uniform}}}));
+    };
+    const std::vector<Instruction> a_float{{spirv::op_type_float, {real, 32}}};
+    // The last offset whose field and block still end within 32 bits, and the next.
+    for (const std::uint32_t offset : {0u, 4294967276u, 4294967277u, 4294967295u})
+      says(rows,
+           std::format("a float at offset {}", offset),
+           block(real, offset, a_float));
+    says(rows, "a double", block(wide, 0, {{spirv::op_type_float, {wide, 64}}}));
+    says(rows,
+         "a struct of no member and no name",
+         block(bare, 0, {{spirv::op_type_struct, {bare}}}));
+    const auto buffer_of = [&](Instruction element) {
+      return block(out_pointer,
+                   0,
+                   {element,
+                    {spirv::op_decorate, {wides, spirv::decoration_array_stride, 8}},
+                    {spirv::op_type_runtime_array, {wides, wide}},
+                    {spirv::op_member_decorate, {out, 0, spirv::decoration_offset, 0}},
+                    {spirv::op_type_struct, {out, wides}},
+                    {spirv::op_type_pointer, {out_pointer, buffer, out}}});
+    };
+    says(rows, "a buffer of doubles", buffer_of({spirv::op_type_float, {wide, 64}}));
+    says(rows, "a buffer of 64-bit ints", buffer_of({spirv::op_type_int, {wide, 64, 1}}));
+    says(
+        rows, "a buffer of 64-bit uints", buffer_of({spirv::op_type_int, {wide, 64, 0}}));
+
+    // A buffer In declared read only, one that is not, and what a shader does with a
+    // pointer to In that each way of getting one gives.
+    const std::vector<Instruction> buffers{
+        {spirv::op_name, {in, word("In")}},
+        {spirv::op_member_decorate, {in, 0, spirv::decoration_non_writable}},
+        {spirv::op_type_float, {real, 32}},
+        {spirv::op_type_runtime_array, {reals, real}},
+        {spirv::op_type_struct, {in, reals}},
+        {spirv::op_type_pointer, {in_pointer, buffer, in}},
+        {spirv::op_type_struct, {loose, reals}},
+        {spirv::op_type_pointer, {loose_pointer, buffer, loose}}};
+    const Instruction element{spirv::op_access_chain, {other, chain, made, 0, 0}};
+    const Instruction store{spirv::op_store, {chain, other}};
+    const auto does = [&](std::string_view what, const std::vector<Instruction> &after) {
+      says(rows, what, module_of(with(buffers, after)));
+    };
+    const Instruction parameter{spirv::op_function_parameter, {in_pointer, made}};
+    does("a read through a parameter", {parameter, element});
+    does("a store through a parameter", {parameter, element, store});
+    // The atomics that write lie in one run of opcodes; an atomic load, one before it,
+    // writes nothing.
+    for (const auto &[name, opcode] : {std::pair{"load", spirv::op_atomic_exchange - 2},
+                                       std::pair{"exchange", spirv::op_atomic_exchange},
+                                       std::pair{"xor", spirv::op_atomic_xor}})
+      does(std::format("an atomic {} through a parameter", name),
+           {parameter, element, {opcode, {real, other, chain, 0, 0, other}}});
   });
 
   // Thirty damaged copies of each shader, each seeded by the shader's path.
