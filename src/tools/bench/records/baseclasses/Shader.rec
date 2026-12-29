@@ -59,8 +59,8 @@ a cast to a buffer that writes -> throws runtime_error: "made casts a In, a buff
 a double -> throws runtime_error: "<root>/made.spv is damaged: pass block field x has a type this b... or a DepthWrite" (183 characters, hash 1b41ce83cfd6ad99)
 a float at offset 0 -> fields [float x at 0] block 16 frame [] frame_size 0 workgroup [0, 0, 0] outputs [] inputs []
 a float at offset 4294967276 -> fields [float x at 4294967276] block 4294967280 frame [] frame_size 0 workgroup [0, 0, 0] outputs [] inputs []
-a float at offset 4294967277 -> fields [float x at 4294967277] block 0 frame [] frame_size 0 workgroup [0, 0, 0] outputs [] inputs []
-a float at offset 4294967295 -> fields [float x at 4294967295] block 16 frame [] frame_size 0 workgroup [0, 0, 0] outputs [] inputs []
+a float at offset 4294967277 -> throws runtime_error: "<root>/made.spv is damaged: field x at offset 4294967277 ends past what a block's 32 bits count"
+a float at offset 4294967295 -> throws runtime_error: "<root>/made.spv is damaged: field x at offset 4294967295 ends past what a block's 32 bits count"
 a read through a parameter -> fields [] block 0 frame [] frame_size 0 workgroup [0, 0, 0] outputs [] inputs []
 a store into an image of format 15 -> fields [] block 0 frame [] frame_size 0 workgroup [0, 0, 0] outputs [] inputs [] stores ["r8"]
 a store into an image of format 16 -> fields [] block 0 frame [] frame_size 0 workgroup [0, 0, 0] outputs [] inputs [] stores ["no"]
