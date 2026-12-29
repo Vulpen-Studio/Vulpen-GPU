@@ -447,6 +447,11 @@ void rename_over(const std::filesystem::path &from,
   }
 }
 
+bool writable(const std::filesystem::path &file) {
+  constexpr int may_write = 2; // _waccess's own number for it, which no header names
+  return _waccess(file.c_str(), may_write) == 0;
+}
+
 } // namespace
 
 unsigned long process_id() {
@@ -957,6 +962,12 @@ void rename_over(const std::filesystem::path &from,
   std::filesystem::rename(from, to, failed);
 }
 
+// Whether this process may write the file, as its owner, its group and its file system
+// decide together.
+bool writable(const std::filesystem::path &file) {
+  return access(file.c_str(), W_OK) == 0;
+}
+
 // Whether standard input is a terminal another job holds, as a run started in the
 // background finds it: a read would stop the run (SIGTTIN), and what is typed there is
 // that job's.
@@ -1212,24 +1223,24 @@ std::string Files::text(const std::filesystem::path &file) {
 void Files::save(const std::filesystem::path &named, std::string_view text) {
   const std::filesystem::path file = written(named);
   // The file it replaces is a new one under the old name, so what the old one was is
-  // carried over by hand: one nobody may write is left as it is, and the new one takes
-  // the old one's permissions, as a script's to run.
+  // carried over by hand: one this process may not write is left as it is, and the new
+  // one takes the old one's permissions, as a script's to run.
   std::error_code absent;
   const std::filesystem::file_status old = std::filesystem::status(file, absent);
   const bool replaces = std::filesystem::is_regular_file(old);
-  constexpr std::filesystem::perms writers = std::filesystem::perms::owner_write |
-                                             std::filesystem::perms::group_write |
-                                             std::filesystem::perms::others_write;
-  if (replaces && (old.permissions() & writers) == std::filesystem::perms::none)
+  if (replaces && !writable(file))
     fail("{}: cannot be written: it is read-only", file.string());
   std::error_code failed;
   // A new view's folder exists once its first save writes it.
   if (file.has_parent_path())
     std::filesystem::create_directories(file.parent_path(), failed);
   const std::filesystem::path temp = temp_beside(file);
+  errno = 0; // a stream tells no cause, but the call under it that failed left one
   std::ofstream out(temp, std::ios::binary);
   out.write(text.data(), static_cast<std::streamsize>(text.size()));
   out.close();
+  if (!out && !failed)
+    failed = {errno, std::generic_category()};
   if (out && !failed && replaces)
     std::filesystem::permissions(temp, old.permissions(), failed);
   if (out && !failed)
