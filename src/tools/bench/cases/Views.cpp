@@ -586,6 +586,42 @@ void cases(Bench &bench) {
              "image clear wave.values",
              "image clear probe.nothing"});
   });
+  // How many lines asked for an image of a view, which a part reads to bring back the
+  // panel it shows in: each that named one does, the same one again too; none back to
+  // the window, none refused, and none of a view that is not hosted.
+  bench.check("Views.cpp/Views::image_asks", [](Rows &rows) {
+    on_window(rows, [&](Gpu &, const Window &window) {
+      const std::filesystem::path folder = planted(rows, {});
+      for (const std::string_view name : {"triangle", "triangle-compute"})
+        copy_built(rows.repo() / "projects" / "triangles" / name, folder / name);
+      auto stage = rows.quiet([&] { return std::make_unique<Stage>(window); });
+      auto run = rows.quiet(
+          [&] { return std::make_unique<Session>(*stage, debug_mirror(rows)); });
+      rows.quiet([&] {
+        run->start(*stage, folder / "triangle" / "view.vlp");
+        return 0;
+      });
+      for (const std::string_view line : {"view add tri ../triangle-compute/view.vlp",
+                                          "tri: view show raster.canvas",
+                                          "tri: view show raster.canvas",
+                                          "tri: view show nothing.here",
+                                          "tri: view show",
+                                          "tri: view show raster.canvas"}) {
+        rows.quiet([&] {
+          run->commands.send_typed(line, (folder / "triangle").string());
+          run->views->rebuild();
+          return 0;
+        });
+        rows.row(std::format("{} -> {}", line, run->commands.image_asks("tri")));
+      }
+      rows.row(std::format("no view -> {}", run->commands.image_asks("nothing")));
+      rows.quiet([&] {
+        run.reset();
+        stage.reset();
+        return 0;
+      });
+    });
+  });
   // What a forced close or quit force puts back of a project's files, as kept at its
   // hosting: each file changed, made or deleted since, and a file too large to keep then,
   // past kept_most, which then shrank. No GPU: the functions a session reaches them by.

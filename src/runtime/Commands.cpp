@@ -1176,6 +1176,10 @@ const View *Commands::unfolded(std::string_view name) {
   return _views ? _views->unfolded(name) : nullptr;
 }
 
+std::uint64_t Commands::image_asks(std::string_view name) {
+  return _views ? _views->image_asks(name) : 0;
+}
+
 std::span<const Cost> Commands::costs(std::string_view name) {
   return _views ? _views->costs(name) : std::span<const Cost>();
 }

@@ -829,6 +829,11 @@ public:
   // leaves out the one whose node it names, or each of them where it names no project's,
   // so what crashed that run does not end this one as it starts.
   virtual const CrashBefore *crash_before() const = 0;
+  // How many lines of view show gave a view an image of its own to show in its window's
+  // place since it was hosted, by its name as costs takes it; 0 for no such view. One
+  // more than the frame before is a line asking to see it, which a GUI then gives its
+  // room.
+  virtual std::uint64_t image_asks(std::string_view view) const = 0;
 };
 
 // The most runs of its compute a node's C++ asks for in a frame, so a count gone wrong

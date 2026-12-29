@@ -283,8 +283,9 @@ struct Views::Hosted {
   bool presented = false;
   bool resting = false; // nothing showed it the frame before (pull)
   // The image of its own it shows in its window's place (view show), empty for none, and
-  // its slot as the views taking its window last took it.
+  // its slot as the views taking its window last took it; and how many lines named one.
   std::string shows;
+  std::uint64_t image_asks = 0;
   std::optional<std::uint32_t> shown_slot;
   bool removed = false; // its schedule goes before the next frame
 
@@ -620,6 +621,7 @@ void Views::show_image(Call &call) {
          names.empty() ? "it has none" : std::format("its images are {}", names));
   }
   found->shows = image;
+  ++found->image_asks;
   call.reply(std::format("{} shows {} in its window's place, running only what it needs",
                          found->name,
                          image));
@@ -1072,6 +1074,11 @@ const View *Views::find(std::string_view name) {
 const View *Views::unfolded(std::string_view name) {
   const Hosted *const found = hosted(name);
   return found ? &found->next() : nullptr;
+}
+
+std::uint64_t Views::image_asks(std::string_view name) {
+  const Hosted *const found = hosted(name);
+  return found ? found->image_asks : 0;
 }
 
 std::span<const Cost> Views::costs(std::string_view name) {
