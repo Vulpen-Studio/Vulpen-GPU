@@ -79,8 +79,10 @@ info a
 : node add other
 : undo
 : undo
+view close
 quit
 """
+# Closed before the quit, as SCRIPT's: a node whose build has not ended ends a run with 1.
 TOLD = "that changed cli, the view vulpen started with"
 # The speeds the sourced file's lines set, each its own group of the session log. The
 # file's lines name the project, as a file's lines naming none go to the start view.
