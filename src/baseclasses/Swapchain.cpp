@@ -197,7 +197,6 @@ void Swapchain::present(const Target &target) {
     check_lost(result, "vkQueuePresentKHR", _device, _physical_device);
 }
 
-// The old swapchain, if any, hands its images over to the new one.
 // At the start, and at the first frame after the mode or the samples changed, once for
 // both: a resize is said at debug alone, as a drag resizes it every frame. So the log
 // says what the window does (C09).
@@ -214,6 +213,7 @@ void Swapchain::presents() const {
                   _samples == VK_SAMPLE_COUNT_1_BIT ? "" : "s"));
 }
 
+// The old swapchain, where it has the new one's size, hands its images over to it.
 void Swapchain::make() {
   VkSurfaceCapabilitiesKHR capabilities{};
   check(vkGetPhysicalDeviceSurfaceCapabilitiesKHR(
