@@ -47,9 +47,11 @@ two triangles into one image, in one render pass -> done
 
 ## Engine.cpp/Engine::run into the window
 closed: render pass null; a frame -> done
+closed: vsync on -> "", kept true
 frame 0, the triangle into the window -> done
 frame 1, the triangle into the window -> done
 frame 2, the triangle into the window -> done
 made with a window: its render pass #1
 opened again: a frame -> done
 the device goes -> done
+vsync on -> FIFO; off -> mailbox

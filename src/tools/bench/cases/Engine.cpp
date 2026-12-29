@@ -496,10 +496,17 @@ void cases(Bench &bench) {
       for (std::uint64_t index = 0; index < 3; ++index)
         rows.row(std::format(
             "frame {}, the triangle into the window -> {}", index, frame(index)));
+      // What the window presents by, as the answer to `window vsync` says it; with no
+      // window nothing is said and the choice is kept for the next.
+      rows.row(std::format(
+          "vsync on -> {}; off -> {}", engine.vsync(true), engine.vsync(false)));
       engine.close();
       rows.row(std::format("closed: render pass {}; a frame -> {}",
                            show(engine.render_pass(), rows.names()),
                            frame(3)));
+      rows.row(std::format(
+          "closed: vsync on -> \"{}\", kept {}", engine.vsync(true), engine.vsync()));
+      engine.vsync(false);
       engine.open(window);
       rows.row("opened again: a frame -> " + frame(4));
     });
