@@ -51,9 +51,12 @@ views/mistakes/tally/Tally.vert.spv -> fields [DrawCount drawn at 0 stride 4 rea
 views/mistakes/wrong/Wrong.comp.spv -> fields [float amount at 0, float values at 8 stride 4 write] block 16 frame [uvec2 resolution at 0, vec2 cursor at 8, float time at 16, uint index at 20] frame_size 24 workgroup [64, 1, 1] outputs [] inputs []
 
 ## Shader.cpp/Shader::Shader words made by hand
+a buffer declared read only made from two uints -> throws runtime_error: "made makes a In from a number, a buffer no declaration follows, ... it by its index" (167 characters, hash c43b2652f8ef92b7)
+a buffer made from a 64-bit uint -> throws runtime_error: "made makes a buffer from a number, a buffer no declaration follo... it by its index" (171 characters, hash 99aa0d48c2235536)
 a buffer of 64-bit ints -> fields [ x at 0 stride 8 read_write] block 16 frame [] frame_size 0 workgroup [0, 0, 0] outputs [] inputs []
 a buffer of 64-bit uints -> fields [ x at 0 stride 8 read_write] block 16 frame [] frame_size 0 workgroup [0, 0, 0] outputs [] inputs []
 a buffer of doubles -> fields [ x at 0 stride 8 read_write] block 16 frame [] frame_size 0 workgroup [0, 0, 0] outputs [] inputs []
+a buffer that writes made from two uints -> throws runtime_error: "made makes a buffer from a number, a buffer no declaration follo... it by its index" (171 characters, hash 99aa0d48c2235536)
 a cast to a buffer declared read only -> fields [] block 0 frame [] frame_size 0 workgroup [0, 0, 0] outputs [] inputs []
 a cast to a buffer that writes -> throws runtime_error: "made casts a In, a buffer VP_READS declares read only, to one th...P_READS declares" (184 characters, hash db01dc0118e088b0)
 a double -> throws runtime_error: "<root>/made.spv is damaged: pass block field x has a type this b... or a DepthWrite" (183 characters, hash 1b41ce83cfd6ad99)
@@ -78,3 +81,4 @@ eight words, the first not SPIR-V's -> throws runtime_error: "<root>/made.spv is
 no word at all -> throws runtime_error: "<root>/made.spv is not SPIR-V"
 the header alone -> fields [] block 0 frame [] frame_size 0 workgroup [0, 0, 0] outputs [] inputs []
 three words of the header -> throws runtime_error: "<root>/made.spv is not SPIR-V"
+two uints taken from a buffer declared read only -> fields [] block 0 frame [] frame_size 0 workgroup [0, 0, 0] outputs [] inputs []

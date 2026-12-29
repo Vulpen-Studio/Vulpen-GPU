@@ -48,6 +48,7 @@ constexpr std::uint32_t op_ptr_access_chain = 67;
 constexpr std::uint32_t op_in_bounds_ptr_access_chain = 70;
 constexpr std::uint32_t op_composite_extract = 81;
 constexpr std::uint32_t op_copy_object = 83;
+constexpr std::uint32_t op_convert_u_to_ptr = 120;
 constexpr std::uint32_t op_bitcast = 124;
 constexpr std::uint32_t op_atomic_store = 228;
 // The atomics that write, each with its pointer third: exchange to xor in one run.
@@ -124,12 +125,12 @@ struct Module {
   std::array<std::uint32_t, 3> workgroup_size{};
   // The type of each pointer a load, a parameter, a call or a member taken from a value
   // makes, and the block of the buffer each pointer into a read-only one reaches; the
-  // blocks a store or an atomic writes through one, and those cast to a buffer that
-  // writes, whose type hides them from then on. glslang lets a shader write a
-  // buffer_reference it declares readonly, while the engine places the barriers from
-  // that declaration (V10).
+  // blocks a store or an atomic writes through one, those cast to a buffer that writes,
+  // whose type hides them from then on, and those made from a number, which no
+  // declaration follows at all. glslang lets a shader write a buffer_reference it
+  // declares readonly, while the engine places the barriers from that declaration (V10).
   std::unordered_map<std::uint32_t, std::uint32_t> pointer_types, read_only;
-  std::vector<std::uint32_t> written_read_only, cast_read_only;
+  std::vector<std::uint32_t> written_read_only, cast_read_only, from_number;
   std::vector<std::string_view> stores; // the formats of the images it stores into
 
   // An index past what SPIR-V allows comes only from a damaged file, which would ask for
@@ -198,23 +199,45 @@ void decorate_member(Module &module, std::span<const std::uint32_t> operands) {
   }
 }
 
+// The block of the buffer a type points to; 0 for any other type.
+std::uint32_t buffer_of(const Module &module, std::uint32_t type_id) {
+  const auto pointed = module.types.find(type_id);
+  return pointed != module.types.end() &&
+                 pointed->second.at(0) == spirv::op_type_pointer &&
+                 pointed->second.at(1) == spirv::storage_physical_storage_buffer
+             ? pointed->second.at(2)
+             : 0;
+}
+
+bool declared_read_only(const Module &module, std::uint32_t block) {
+  const auto members = module.members.find(block);
+  return members != module.members.end() && !members->second.empty() &&
+         members->second.front().non_writable;
+}
+
 // The block of the read-only buffer a pointer reaches into; 0 for any other pointer.
 std::uint32_t read_only_block(const Module &module, std::uint32_t pointer) {
   if (const auto into = module.read_only.find(pointer); into != module.read_only.end())
     return into->second;
   const auto type = module.pointer_types.find(pointer);
-  if (type == module.pointer_types.end())
-    return 0;
-  const auto pointed = module.types.find(type->second);
-  if (pointed == module.types.end() || pointed->second.at(0) != spirv::op_type_pointer ||
-      pointed->second.at(1) != spirv::storage_physical_storage_buffer)
-    return 0;
-  const std::uint32_t block = pointed->second.at(2);
-  const auto members = module.members.find(block);
-  return members != module.members.end() && !members->second.empty() &&
-                 members->second.front().non_writable
-             ? block
-             : 0;
+  const std::uint32_t block =
+      type == module.pointer_types.end() ? 0 : buffer_of(module, type->second);
+  return declared_read_only(module, block) ? block : 0;
+}
+
+// A cast whose result is a buffer. From a number, as a uvec2, it is one no declaration
+// follows; from a read-only buffer to one that is not, it sheds the declaration. A
+// number taken from a buffer harms nothing.
+void casts(Module &module, std::uint32_t type_id, std::uint32_t from) {
+  const std::uint32_t to = buffer_of(module, type_id);
+  if (to == 0)
+    return;
+  const auto type = module.pointer_types.find(from);
+  if (type == module.pointer_types.end() || buffer_of(module, type->second) == 0)
+    module.from_number.push_back(to);
+  else if (const std::uint32_t block = read_only_block(module, from);
+           block != 0 && !declared_read_only(module, to))
+    module.cast_read_only.push_back(block);
 }
 
 // A store, an atomic or a copy writing through a pointer into a read-only buffer.
@@ -251,10 +274,12 @@ void read(Module &module, std::uint32_t opcode, std::span<const std::uint32_t> o
       module.pointer_types[at(operands, 1)] = at(operands, 0);
       break;
     case spirv::op_bitcast:
+      casts(module, at(operands, 0), at(operands, 2));
       module.pointer_types[at(operands, 1)] = at(operands, 0);
-      if (const std::uint32_t block = read_only_block(module, at(operands, 2));
-          block != 0 && read_only_block(module, at(operands, 1)) == 0)
-        module.cast_read_only.push_back(block);
+      break;
+    case spirv::op_convert_u_to_ptr:
+      if (const std::uint32_t to = buffer_of(module, at(operands, 0)); to != 0)
+        module.from_number.push_back(to);
       break;
     case spirv::op_access_chain:
     case spirv::op_in_bounds_access_chain:
@@ -575,6 +600,12 @@ Shader::Shader(const std::filesystem::path &spirv) : _words(read_words(spirv)) {
          "a buffer VP_READS declares",
          spirv.stem().string(),
          named(module.cast_read_only.front()));
+  if (!module.from_number.empty())
+    fail("{} makes a {} from a number, a buffer no declaration follows, so no barrier "
+         "guards it (V10): reach a buffer through the pass block, and an element of it "
+         "by its index",
+         spirv.stem().string(),
+         named(module.from_number.front()));
 }
 
 std::span<const std::uint32_t> Shader::words() const {

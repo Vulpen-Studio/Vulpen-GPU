@@ -351,6 +351,17 @@ void cases(Bench &bench) {
          {held, {spirv::op_bitcast, {in_pointer, made, given}}});
     does("a store through a cast to a buffer declared read only",
          {held, {spirv::op_bitcast, {in_pointer, made, given}}, element, store});
+    // A buffer comes from the pass block alone: one made from a number follows no
+    // declaration, by two uints or by one of 64 bits, while a number taken from a
+    // buffer harms nothing.
+    does("a buffer that writes made from two uints",
+         {{spirv::op_bitcast, {loose_pointer, made, other}}});
+    does("a buffer declared read only made from two uints",
+         {{spirv::op_bitcast, {in_pointer, made, other}}});
+    does("a buffer made from a 64-bit uint",
+         {{spirv::op_convert_u_to_ptr, {loose_pointer, made, other}}});
+    does("two uints taken from a buffer declared read only",
+         {held, {spirv::op_bitcast, {real, made, given}}});
     // The atomics that write lie in one run of opcodes; an atomic load, one before it,
     // writes nothing.
     for (const auto &[name, opcode] : {std::pair{"load", spirv::op_atomic_exchange - 2},
