@@ -459,6 +459,17 @@ in a folder, paths from there -> answers "saved the session to <here>/d/s.log\n"
 over a file not named .log -> throws "<here>/s.txt is there and its name does not end in .log, so log save leaves it; log save force writes over it"; handed ["a", "<here>/d/b"] ["a", "lamp"]; asked begin step "files copy a d/b"; write the start view; end step, group 0; begin step "node add a lamp"; write the start view; end step, group 1; log "files copy a d/b\nnode add a lamp\n"; then "[s.txt=mine]"
 over a log -> answers "saved the session to <here>/s.log\n"; handed ["a", "<here>/d/b"] ["a", "lamp"]; asked begin step "files copy a d/b"; write the start view; end step, group 0; begin step "node add a lamp"; write the start view; end step, group 1; log "files copy a d/b\nnode add a lamp\n"; then "[s.log=files copy a d/b\nnode add a lamp\nview switch\n]"
 
+## Commands.cpp/log save, a name alone
+a name, forced: log save force s -> answers "saved the session to <here>/logs/s\n"; handed nothing; asked begin step "log save force s"; end step, nothing kept; log ""; there: logs/s
+a name: log save s.log -> answers "saved the session to <here>/logs/s.log\n"; handed nothing; asked begin step "log save s.log"; end step, nothing kept; log ""; there: logs/s.log
+a path from the prompt's folder: log save ./s.log -> answers "saved the session to <here>/at/s.log\n"; handed nothing; asked begin step "log save ./s.log"; end step, nothing kept; log ""; there: at/s.log
+a script's line, beside the script: source t -> answers ""; handed nothing; asked begin step "source t"; end step, nothing kept; log ""; there: at/s.log
+source of a name in both: source s.log -> answers ""; handed ["prompt"]; asked begin step "source s.log"; end step, nothing kept; log ""; there: at/s.log logs/s.log
+source of a name in neither: source s.log -> answers ""; handed nothing; asked begin step "source s.log"; end step, nothing kept; logged refused "{!!!} <here>/at/s.log: cannot be read"; log ""; there:
+source of a name there alone: source s.log -> answers ""; handed ["beside"]; asked begin step "source s.log"; end step, nothing kept; log ""; there: logs/s.log
+source of a path from the prompt's folder: source ./s.log -> answers ""; handed nothing; asked begin step "source ./s.log"; end step, nothing kept; logged refused "{!!!} <here>/at/s.log: cannot be read"; log ""; there: logs/s.log
+the run's own log: log save run.log -> answers ""; handed nothing; asked begin step "log save run.log"; end step, nothing kept; logged refused "{!!!} <here>/logs/run.log is the run's own log, which it keeps writing; save the session by another name"; log ""; there:
+
 ## Commands.cpp/placeholder
 (" 1") -> false
 ("") -> false

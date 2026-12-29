@@ -588,7 +588,8 @@ Commands::Commands(const Log &log, FilePort &files, ProcessPort &processes)
                   "those naming another, as `<view>: <command>`",
                   *this)),
       _log_save(add("log save <file>",
-                    "writes the session's edits to a file, which source replays, and "
+                    "writes the session's edits to a file, which source replays, a name "
+                    "alone going beside the run's own log, where source finds it, and "
                     "last the view lines go to now; a log holds lines, not the files "
                     "they made, so it replays where its projects' files are; refused "
                     "over a file there whose name does not end in .log",
@@ -709,7 +710,8 @@ std::string Commands::run(std::string_view line, std::string_view typed_at) {
     }
   _log.write(Level::debug, Tag::run, std::format("command: {}", typed));
   std::filesystem::path from = paths_from(typed_at);
-  const std::vector<std::string> paths = resolve(*spec, arguments, from);
+  const std::vector<std::string> paths =
+      resolve(*spec, arguments, logs_from(*spec, arguments, from));
   // Read first: a handler that rebuilds a view binds operators, which may register
   // commands and so move the specs.
   const Primitive primitive = spec->primitive;
@@ -1249,6 +1251,12 @@ void Commands::command(Call &call) {
     std::error_code unread;
     if (std::filesystem::is_directory(file, unread))
       fail("{} is a folder; log save writes a file", file);
+    // The run writes that one whole again and again, so the session would be gone at
+    // once.
+    if (std::filesystem::equivalent(file, _log.file(), unread))
+      fail("{} is the run's own log, which it keeps writing; save the session by "
+           "another name",
+           file);
     // A slip of the name would write over any file, a binary as soon as a log.
     if (call.is(_log_save) && std::filesystem::exists(file, unread) &&
         std::filesystem::path(file).extension() != ".log")
@@ -1401,6 +1409,27 @@ std::optional<std::size_t> Commands::reaches(std::string_view address,
 std::filesystem::path Commands::paths_from(std::string_view typed_at) const {
   return _sourcing.empty() ? std::filesystem::path(typed_at)
                            : _sourcing.back().file.parent_path();
+}
+
+// Where log save writes a name given alone, and source finds it again: beside the run's
+// own log, so a session saved lies where a person looks for logs and git leaves it out,
+// not in the folder the prompt shows, as the app's own is. A file there by that name is
+// what source takes first, as any typed path; a script's line keeps to the script's
+// folder (RP02), and so does a run that keeps no log.
+std::filesystem::path Commands::logs_from(const Spec &spec,
+                                          std::span<const std::string_view> arguments,
+                                          const std::filesystem::path &from) const {
+  const bool saves = spec.command.index == _log_save.index ||
+                     spec.command.index == _log_save_force.index;
+  if ((!saves && spec.command.index != _source.index) || !_sourcing.empty() ||
+      _log.file().empty() || std::filesystem::path(arguments.front()).has_parent_path())
+    return from;
+  const std::filesystem::path logs = resolved_from({}, _log.file()).parent_path();
+  const auto there = [&](const std::filesystem::path &folder) {
+    std::error_code unread;
+    return std::filesystem::exists(resolved_from(folder, arguments.front()), unread);
+  };
+  return saves || (!there(from) && there(logs)) ? logs : from;
 }
 
 std::filesystem::path Commands::resolved(const std::filesystem::path &file) const {

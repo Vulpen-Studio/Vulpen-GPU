@@ -117,6 +117,8 @@ public:
   };
 
   Level level() const;
+  // The file it keeps what it prints in too, as it was named; empty for none.
+  const std::string &file() const;
   // The lines so far stay in the file however long the run, as its start names what a
   // failure is read by: the view, the GPU, the window. Const, as keep_to is.
   void pin() const;

@@ -383,6 +383,9 @@ private:
                                    std::vector<std::string_view> &arguments,
                                    const std::filesystem::path &from) const;
   std::filesystem::path paths_from(std::string_view typed_at) const;
+  std::filesystem::path logs_from(const Spec &spec,
+                                  std::span<const std::string_view> arguments,
+                                  const std::filesystem::path &from) const;
   std::filesystem::path resolved(const std::filesystem::path &file) const;
 
   const Log &_log;
