@@ -38,6 +38,10 @@ walks and seen (command-sweep.py --only tab,walk,seen), about eight minutes: no 
 tier runs them. A fix either finds moves the commit, so the whole release would run again.
 install-hook: a git pre-push hook running quick, which stops a push it fails (opt-in).
 
+Where the review's private notes hold units.tsv, the files a person read, every tier
+names at its end each one that changed since, a change failing nothing, and release
+refuses to start while one waits to be read again.
+
 Each step runs unless the step it needs did not pass, once that step ended, and the run
 fails unless every step passed: one that raised failed, and one never reached is skipped.
 Each configure and build holds its build folder's build.lock, as run.sh, run.ps1 and a
@@ -74,6 +78,7 @@ PICTURES = "docs/images"  # the README's, which a release build takes again
 # The review's notes, ledger and pages.py, which git ignores: where they are, nightly says
 # which engine functions wait for a verdict; a clone has none.
 PRIVATE = ROOT / "docs" / "logs" / "code-review"
+UNITS = "units.tsv"  # there too: each file a person read, with its hash as read
 STAMP = re.compile(r"\{run\} vulpen (\S+)")  # the commit a vulpen says it was built from
 # A build's count of jobs: with none, CMake hands Unix Makefiles make -j, which starts
 # every compile at once, as a fresh tree's or every module's after an engine header
@@ -283,10 +288,7 @@ def reviewed(log, out: Path) -> bool:
     are copied from the repository's own tree; with none there either, nothing shows the
     review read this commit."""
     if not (PRIVATE / "pages.py").is_file():
-        said = subprocess.run(["git", "rev-parse", "--path-format=absolute",
-                               "--git-common-dir"], cwd=ROOT, capture_output=True,
-                              text=True).stdout.strip()
-        own = Path(said).parent / PRIVATE.relative_to(ROOT)
+        own = own_notes()
         if not (own / "pages.py").is_file():
             log.write(f"no review notes in {PRIVATE} or {own}\n")
             return False
@@ -295,6 +297,43 @@ def reviewed(log, out: Path) -> bool:
         return False
     log.write((out / "unjudged.md").read_text(encoding="utf-8"))
     return not waiting()
+
+
+def own_notes() -> Path:
+    """The review's notes in the repository's own tree, where a worktree finds them."""
+    said = subprocess.run(["git", "rev-parse", "--path-format=absolute",
+                           "--git-common-dir"], cwd=ROOT, capture_output=True,
+                          text=True).stdout.strip()
+    return Path(said).parent / PRIVATE.relative_to(ROOT)
+
+
+def changed_since_read() -> list[str]:
+    """The files a person read whose text is no longer what they read, a line each with
+    the command that shows the change, so a read file never changes unseen (A00). The
+    review's units.tsv holds a row a file: its path from the repository's top and, in the
+    column its heading row names hash, git's hash of the file as read; a - there is a
+    file not read yet. None without the table, as a clone has none."""
+    table = next((folder / UNITS for folder in (PRIVATE, own_notes())
+                  if (folder / UNITS).is_file()), None)
+    if table is None:
+        return []
+    rows = [row.split("\t") for row in table.read_text(encoding="utf-8").splitlines()]
+    heads = [row for row in rows if row[0].startswith("#") and "hash" in row]
+    if not heads:
+        sys.exit(f"{table}: no heading row from a # names the column hash")
+    column = heads[-1].index("hash")
+    read = {row[0]: row[column] for row in rows
+            if len(row) > column and not row[0].startswith("#") and row[column] != "-"}
+    changed = []
+    for path, as_read in read.items():
+        said = subprocess.run(["git", "hash-object", "--", path], cwd=ROOT,
+                              capture_output=True, text=True)
+        if said.returncode:
+            changed.append(f"{path} is gone since it was read")
+        elif said.stdout.strip() != as_read:
+            changed.append(f"{path} changed since it was read: "
+                           f"git diff {as_read} HEAD:{path}")
+    return changed
 
 
 def mutate(log, out: Path) -> bool:
@@ -401,10 +440,11 @@ def download(log, out: Path) -> bool:
         shutil.rmtree(folder, ignore_errors=True)  # a whole build, which the log holds
 
 
-def unreleasable() -> str | None:
+def unreleasable(changed: list[str]) -> str | None:
     """Why main could not move to what a release run checks: the tree differs from its
     commit, as an untracked file reaches a build and the README's pictures, so what ran
-    would not be the commit; or main is not behind it, so it could not fast-forward."""
+    would not be the commit; or main is not behind it, so it could not fast-forward; or a
+    file a person read changed since, as main takes none of those unread."""
     said = subprocess.run(["git", "status", "--porcelain"], cwd=ROOT, capture_output=True,
                           text=True).stdout
     if said:
@@ -412,6 +452,9 @@ def unreleasable() -> str | None:
     if subprocess.run(["git", "merge-base", "--is-ancestor", MAIN, "HEAD"],
                       cwd=ROOT).returncode:
         return f"{MAIN} is not behind HEAD, so it could not fast-forward to it"
+    if changed:
+        return "\n".join([*changed, f"read each change, then write the file's new hash "
+                                    f"(git hash-object) into {UNITS}"])
     return None
 
 
@@ -584,7 +627,7 @@ def released(out: Path, named: str) -> list[str]:
 
 
 def report(tier: str, done: list[Step], out: Path, began: datetime, named: str,
-           took: float) -> str:
+           took: float, changed: list[str]) -> str:
     lines = [f"# check {tier} at {named}, {began:%Y-%m-%d %H:%M} UTC", "",
              "| Step | Result | Time |", "| --- | --- | --: |"]
     lines += [f"| {step.name} | {step.result} | {step.seconds:.0f} s |"
@@ -599,12 +642,16 @@ def report(tier: str, done: list[Step], out: Path, began: datetime, named: str,
                       *(["..."] if errors else []), *said[-TAIL:], "```"]
     if tier == "release":
         lines += released(out, named)
+    if changed:
+        lines += ["", "## Changed since a person read them", "",
+                  *(f"- {line}" for line in changed)]
     lines += ["", f"What each step said: {out.relative_to(ROOT)}/", ""]
     return "\n".join(lines)
 
 
 def check(tier: str) -> int:
-    if tier == "release" and (refused := unreleasable()):
+    changed = changed_since_read()  # first, as a table it cannot read ends the run
+    if tier == "release" and (refused := unreleasable(changed)):
         sys.exit(refused)
     began = datetime.now(timezone.utc)
     named = commit()  # before the builds, which rewrite the statistics
@@ -629,7 +676,7 @@ def check(tier: str) -> int:
             thread.start()
         for thread in beside:
             thread.join()
-    text = report(tier, done, out, began, named, time.monotonic() - started)
+    text = report(tier, done, out, began, named, time.monotonic() - started, changed)
     (out / "report.md").write_text(text)
     if tier in ("nightly", "release"):
         REPORTS.mkdir(parents=True, exist_ok=True)
@@ -637,7 +684,8 @@ def check(tier: str) -> int:
         shutil.copy(out / "report.md", REPORTS / f"check-{tier}-{kept}.md")
     failed = [step.name for step in done if step.result != "passed"]
     said = "all passed" if not failed else "not passed: " + ", ".join(failed)
-    print(f"{tier}: {said}; {(out / 'report.md').relative_to(ROOT)}")
+    print("\n".join([*changed, f"{tier}: {said}; "
+                                f"{(out / 'report.md').relative_to(ROOT)}"]))
     return 1 if failed else 0
 
 
