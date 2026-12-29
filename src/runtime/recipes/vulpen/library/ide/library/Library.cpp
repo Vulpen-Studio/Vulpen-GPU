@@ -126,8 +126,7 @@ class Library final : public VP::Operator {
     VP::FilePort &files = frame.files();
     const auto [from, print] = origin(view, root);
     const std::string address = name.empty() ? "" : std::format("{}: ", name);
-    if (fingerprint(files, copy_in(files, view, view.file.parent_path(), root)) !=
-        print) {
+    if (!as_dropped(files, copy_in(files, view, view.file.parent_path(), root), print)) {
       frame.log(VP::Level::warn,
                 std::format("node {}{} changed since it was dropped from {}{}{}: "
                             "{}recipe make {} makes it the view's own recipe",
@@ -736,15 +735,16 @@ class Library final : public VP::Operator {
   // params keep the values the view set, and its connections to the rest of the view
   // stay; a param the recipe's code no longer reads goes, and the answer names it. A
   // change made inside the copy is the view's own, which a sync would lose, so it
-  // refuses.
+  // refuses; a file a param of it names is its user's, and stays.
   void sync(VP::Call &call) const {
     const std::string root(call.arguments().front());
     const VP::View view = call.view();
     const auto [from, print] = origin(view, root);
     VP::FilePort &files = call.files();
     const std::filesystem::path folder = view_folder(call);
-    const Copy mine = copy_in(files, view, folder, root);
-    if (fingerprint(files, mine) != print)
+    const std::optional<Copy> kept =
+        as_dropped(files, copy_in(files, view, folder, root), print);
+    if (!kept)
       throw std::runtime_error(
           std::format("node {} changed since it was dropped from {}, and a sync would "
                       "lose that; drop {} beside it to take the recipe's, and make the "
@@ -752,6 +752,7 @@ class Library final : public VP::Operator {
                       root,
                       from,
                       from));
+    const Copy &mine = *kept;
     const Found found = find(files, from);
     const Copy fresh = recipe(files, found);
     const std::string now = fingerprint(files, fresh);

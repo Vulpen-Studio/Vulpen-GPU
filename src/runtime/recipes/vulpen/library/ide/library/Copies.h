@@ -15,6 +15,7 @@
 #include <filesystem>
 #include <format>
 #include <optional>
+#include <ranges>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -260,6 +261,33 @@ std::string fingerprint(VP::FilePort &files, const Copy &copy) {
       hash_in(hash, to.reader_text());
   }
   return std::format("{:08x}", static_cast<std::uint32_t>(hash ^ (hash >> half_bits)));
+}
+
+// A copy without the files a param of their node names, as the picture a person put
+// beside picture's code for its file param: they are its user's, as the param is (V02).
+Copy without_given(Copy copy) {
+  for (Inner &inner : copy.nodes)
+    std::erase_if(inner.node.files, [&](const std::string &file) {
+      return std::ranges::any_of(inner.node.params, [&](const VP::Param &param) {
+        for (const auto piece : std::views::split(VP::unquoted(param.value), ','))
+          if (std::filesystem::path(std::string_view(piece.begin(), piece.end()))
+                  .lexically_normal() == std::filesystem::path(file))
+            return true;
+        return false;
+      });
+    });
+  return copy;
+}
+
+// The copy as the drop left it, by the fingerprint its node records: whole, as one of a
+// recipe holding such a file itself, or without what its user gave it, which a sync then
+// neither refuses for nor takes away. None once the copy changed otherwise.
+std::optional<Copy> as_dropped(VP::FilePort &files, Copy copy, std::string_view print) {
+  if (fingerprint(files, copy) == print)
+    return copy;
+  copy = without_given(std::move(copy));
+  return fingerprint(files, copy) == print ? std::optional(std::move(copy))
+                                           : std::nullopt;
 }
 
 // The lines setting the params no word of node add holds, in quotes, which param set

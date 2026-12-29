@@ -515,6 +515,27 @@ void cases(Bench &bench) {
              frame.ran(synced, {"probe"}, "projects/p/probe", rows));
   });
 
+  // A file a person put beside a drop's code for a param of it is theirs: the load's
+  // check says nothing of it and a sync leaves it, where one no param names is a change.
+  bench.check("Copies.h/as_dropped", [](Rows &rows) {
+    Framed frame(rows);
+    const std::filesystem::path probe = plant_probe(frame.recipes);
+    Files::save(probe / "Probe.cpp", "  _file = node.sets(\"file\") ? 1 : 0;\n");
+    const std::filesystem::path mine = frame.place / "projects" / "p" / "probe";
+    rows.row("1 probe -> " + frame.ran(dropped, {"probe"}, "projects/p/probe", rows));
+    Files::save(mine / "cat.png", "a cat");
+    rows.row("2 cat.png beside it, no param naming it, sync probe -> " +
+             frame.ran(synced, {"probe"}, "projects/p/probe", rows));
+    apply(frame.project, "node set probe param=file=dog.png,./cat.png");
+    rows.row("3 its param file naming it, the load's check -> " + frame.cooked(rows));
+    Files::save(probe / "probe.comp", "// two\n");
+    rows.row("4 sync probe, the recipe's shader changed since -> " +
+             frame.ran(synced, {"probe"}, "projects/p/probe", rows));
+    Files::save(mine / "Probe.cpp", "// mine\n");
+    rows.row("5 its C++ changed too, sync probe -> " +
+             frame.ran(synced, {"probe"}, "projects/p/probe", rows));
+  });
+
   // A sync keeps each param the view set that the recipe's code reads, its manifest
   // naming it or not, as picture's file, which no manifest can give (F-431); one its
   // code names no longer, or in a comment alone, goes, and the answer says so.
