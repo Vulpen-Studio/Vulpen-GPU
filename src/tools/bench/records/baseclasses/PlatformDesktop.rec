@@ -22,3 +22,58 @@ two polls, no gamepad present -> 0 keys or axes handed on
 
 ## PlatformDesktop.cpp/resting
 buttons 000000000000000; axes 0 0 0 0 -1 -1
+
+## PlatformDesktop.cpp/what GLFW hands on
+a pad held, then none present -> key gamepad_a false axis gamepad_left 0 0 axis gamepad_right 0 0 axis gamepad_left_trigger 0 0
+an input set, button -1 action 0 -> nothing
+an input set, button -1 action 1 -> nothing
+an input set, button 0 action 0 -> button left false
+an input set, button 0 action 1 -> button left true
+an input set, button 2 action 0 -> button middle false
+an input set, button 2 action 1 -> button middle true
+an input set, button 3 action 0 -> nothing
+an input set, button 3 action 1 -> nothing
+an input set, button 7 action 0 -> nothing
+an input set, button 7 action 1 -> nothing
+an input set, focus 0 -> focus false
+an input set, focus 1 -> focus true
+an input set, key 290 action 0 -> key f1 false
+an input set, key 290 action 1 -> key f1 true
+an input set, key 301 action 0 -> key f12 false
+an input set, key 301 action 1 -> key f12 true
+an input set, key 302 action 0 -> nothing
+an input set, key 302 action 1 -> nothing
+an input set, key 340 action 0 -> key shift false
+an input set, key 340 action 1 -> key shift true
+an input set, key 348 action 0 -> nothing
+an input set, key 348 action 1 -> nothing
+an input set, pointer 12.5 40 -> pointer 12.5 40
+an input set, text e9 -> text "\xc3\xa9"
+an input set, wheel 0.5 -1 -> wheel 0.5 -1
+no input set, button -1 action 0 -> nothing
+no input set, button -1 action 1 -> nothing
+no input set, button 0 action 0 -> nothing
+no input set, button 0 action 1 -> nothing
+no input set, button 2 action 0 -> nothing
+no input set, button 2 action 1 -> nothing
+no input set, button 3 action 0 -> nothing
+no input set, button 3 action 1 -> nothing
+no input set, button 7 action 0 -> nothing
+no input set, button 7 action 1 -> nothing
+no input set, focus 0 -> nothing
+no input set, focus 1 -> nothing
+no input set, key 290 action 0 -> nothing
+no input set, key 290 action 1 -> nothing
+no input set, key 301 action 0 -> nothing
+no input set, key 301 action 1 -> nothing
+no input set, key 302 action 0 -> nothing
+no input set, key 302 action 1 -> nothing
+no input set, key 340 action 0 -> nothing
+no input set, key 340 action 1 -> nothing
+no input set, key 348 action 0 -> nothing
+no input set, key 348 action 1 -> nothing
+no input set, pointer 12.5 40 -> nothing
+no input set, text e9 -> nothing
+no input set, wheel 0.5 -1 -> nothing
+the device goes -> done
+the poll after -> nothing
