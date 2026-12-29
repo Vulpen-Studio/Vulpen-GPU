@@ -173,10 +173,9 @@ void cases(Bench &bench) {
     on_gpu(rows, [&](Gpu &gpu) {
       const Frames frames(gpu.log);
       const Engine &engine = frames.engine;
-      rows.row(std::format("headless: device {}, kind {}, takes {} for discrete, render "
-                           "pass {}, {} times",
+      rows.row(std::format("headless: device {}, takes {} for discrete, render pass "
+                           "{}, {} times",
                            escaped(engine.device()),
-                           engine.kind(),
                            engine.takes("discrete"),
                            show(engine.render_pass(), rows.names()),
                            engine.times().size()));

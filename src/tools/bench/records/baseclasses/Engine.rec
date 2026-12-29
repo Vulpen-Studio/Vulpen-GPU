@@ -1,7 +1,7 @@
 # The rows of src/baseclasses/Engine.h and src/baseclasses/Engine.cpp, a call each (src/tools/bench/bench.py).
 
 ## Engine.cpp/Engine::Engine
-headless: device "llvmpipe (LLVM 20.1.2, 256 bits): cpu, Vulkan 1.4.318", kind cpu, takes cpu for discrete, render pass null, 0 times
+headless: device "llvmpipe (LLVM 20.1.2, 256 bits): cpu, Vulkan 1.4.318", takes cpu for discrete, render pass null, 0 times
 the device goes -> done
 
 ## Engine.cpp/Engine::run a dispatch

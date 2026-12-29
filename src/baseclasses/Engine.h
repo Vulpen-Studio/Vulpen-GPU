@@ -33,9 +33,8 @@ public:
   Engine(const Engine &) = delete;
   Engine &operator=(const Engine &) = delete;
 
-  // The GPU it runs on, as the log names it, and its kind, as discrete or integrated.
+  // The GPU it runs on, as the log names it.
   std::string device() const;
-  std::string_view kind() const;
   // The kind a launch that prefers this one takes, of the GPUs that met the floor as
   // this one chose its own: that kind where one did, else the fastest.
   std::string_view takes(std::string_view prefer) const;

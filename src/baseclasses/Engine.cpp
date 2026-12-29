@@ -246,10 +246,6 @@ std::string Engine::device() const {
   return _gpu->mechanics.describe();
 }
 
-std::string_view Engine::kind() const {
-  return _gpu->mechanics.kind();
-}
-
 std::string_view Engine::takes(std::string_view prefer) const {
   return _gpu->mechanics.takes(prefer);
 }
