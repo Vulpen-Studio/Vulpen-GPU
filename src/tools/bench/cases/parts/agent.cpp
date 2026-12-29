@@ -422,6 +422,28 @@ void cases(Bench &bench) {
     row("a new run, none in flight", talk.looked(rows));
   });
 
+  // The next run, as quit restart starts one, shows the log of the conversation its desk
+  // went on in, and begins the next line there while a terminal holds its tab; one whose
+  // tab the person let go gets none back.
+  bench.check("Agent.cpp/Agent::resume, its tab", [](Rows &rows) {
+    const auto resumed = [&](std::string_view what, std::vector<Param> params) {
+      Talk talk(rows);
+      talk.commands.listed = {"type begin [<value>...]"};
+      talk.views[""].children = {{.name = "ide", .file = talk.place / "ide/view.vlp"}};
+      Node terminal;
+      terminal.name = "desks.cli.terminal";
+      terminal.params = std::move(params);
+      talk.views["ide"] = {.name = "ide", .nodes = {terminal}};
+      talk.typed({"/new"}, rows);
+      talk.start(1);
+      rows.row(std::format("{} -> sent {}", what, talk.heard(rows)));
+    };
+    resumed("its tab in the terminal", {{"command-line.chats", "1"}});
+    resumed("its tab after another's", {{"command-line.chats", "12,1"}});
+    resumed("another's tab alone", {{"command-line.chats", "12"}});
+    resumed("a terminal with no conversation's tab", {});
+  });
+
   // Claude's undo of a step that set this node, as the person's ai /mode, is made again
   // and refused; one of any other step runs, and undo through type, which runs later,
   // does not.
