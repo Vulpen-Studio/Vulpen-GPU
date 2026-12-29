@@ -265,6 +265,12 @@ void cases(Bench &bench) {
     says(rows, "the header alone", module_of({}));
     says(rows, "three words of the header", module_of({}).substr(0, 12));
     says(rows, "no word at all", "");
+    // A folder opens as a file does, so only its kind tells it apart.
+    try {
+      rows.row("a folder in place of the file -> " + reflected(Shader(rows.root())));
+    } catch (...) {
+      rows.row("a folder in place of the file -> " + thrown());
+    }
     std::string wrong = module_of({{spirv::op_name, {real, word("a")}}});
     wrong[0] ^= 1;
     says(rows, "eight words, the first not SPIR-V's", wrong);

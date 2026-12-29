@@ -540,6 +540,9 @@ std::vector<std::uint32_t> read_words(const std::filesystem::path &spirv) {
   std::ifstream file(spirv, std::ios::binary | std::ios::ate);
   if (!file)
     fail("{} cannot be read", spirv.string());
+  // A folder opens too, and tells a size no memory holds.
+  if (std::error_code unread; !std::filesystem::is_regular_file(spirv, unread))
+    fail("{} is no file", spirv.string());
   std::vector<std::uint32_t> words(static_cast<std::size_t>(file.tellg()) /
                                    sizeof(std::uint32_t));
   file.seekg(0);
