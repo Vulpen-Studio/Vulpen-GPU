@@ -169,10 +169,10 @@ void Log::write(Level level, Tag tag, std::string_view text) const {
     print(level, tag, {}, {}, text, false);
 }
 
-void Log::refused(std::string_view text) const {
-  _refusing = true;
+void Log::refused(std::string_view text, bool at_terminal) const {
+  _refusing = at_terminal ? Refusal::at_terminal : Refusal::sent;
   write(Level::error, Tag::run, text);
-  _refusing = false;
+  _refusing = Refusal::none;
 }
 
 Log::Speaking::Speaking(const Log &log, const Speaker &speaker) : _log(log) {
@@ -352,14 +352,15 @@ void Log::keep(Level level,
                std::string_view mark,
                std::string_view text,
                std::string_view view,
-               bool refusal) const {
+               Refusal refusal) const {
   if (_count == _kept.size())
     _kept.emplace_back();
   Logged &line = _kept[_count++];
   line.level = level;
   line.text.assign(mark).append(" ").append(text);
   line.view.assign(view);
-  line.refusal = refusal;
+  line.refusal = refusal != Refusal::none;
+  line.at_terminal = refusal == Refusal::at_terminal;
 }
 
 void Log::clears_row(bool clears) const {

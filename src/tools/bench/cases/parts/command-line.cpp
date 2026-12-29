@@ -318,6 +318,31 @@ void cases(Bench &bench) {
     }
   });
 
+  // The problems of one frame, by the desk a terminal is in, or in none: a refusal of a
+  // line a button sent and a fault of another view's node show in each; the refusal of a
+  // line typed at the terminal vulpen was started from in no project's desk.
+  bench.check("CommandLine.cpp/CommandLine::ours", [](Rows &rows) {
+    for (const std::string_view desk : {":", "life", ""}) {
+      Seated terminal;
+      if (!desk.empty())
+        terminal.node.bind.params.emplace_back("project", desk);
+      terminal.node.bound();
+      const auto error = [](std::string text, bool refusal, bool at_terminal) {
+        return Logged{.level = Level::error,
+                      .text = "{!!!} " + std::move(text),
+                      .view = refusal ? "" : "wave",
+                      .refusal = refusal,
+                      .at_terminal = at_terminal};
+      };
+      terminal.commands.logged = {error("wave: a fault", false, false),
+                                  error("a button's line", true, false),
+                                  error("the start's own line", true, true)};
+      terminal.framed();
+      rows.row(
+          std::format("the desk of {} -> {}", desk.empty() ? "none" : desk, terminal.rows()));
+    }
+  });
+
   // The start view's desk and a project's, a terminal in each and a tab of a conversation
   // in each: a line begun in a conversation, as the agent begins one after a turn nobody
   // typed, comes into the desk it is addressed to, whichever shows, and no tab goes to

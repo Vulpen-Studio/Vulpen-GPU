@@ -1337,12 +1337,16 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // Whether a log row is this terminal's: a problem is every terminal's (A02), and so is
   // a row about no node or about a node of the start view; a row about a node of another
   // view is the terminals' of the desk for that view, or the start desk's while no desk
-  // is, so each desk's terminal shows its own project's rows.
+  // is, so each desk's terminal shows its own project's rows. The refusal of a line typed
+  // at the terminal vulpen was started from shows there and in the start's desk alone, as
+  // it reads as the project's own among a project's rows.
   static bool everyones(const VP::Logged &line) {
     return line.level <= VP::Level::warn || line.view.empty();
   }
 
   template <class Find> bool ours(const Find &view_of, const VP::Logged &line) const {
+    if (line.at_terminal)
+      return !_project || *_project == start_project;
     if (everyones(line) || !_project || desk_holds(view_of, _project, line.view))
       return true;
     return *_project == start_project &&
@@ -1998,8 +2002,10 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
       settle_sent_none();
       return {};
     }
-    std::string answer = piped ? frame.commands().send_piped(address(line), _folder)
-                               : frame.commands().send_typed(address(line), _folder);
+    std::string answer =
+        piped     ? frame.commands().send_piped(address(line), _folder)
+        : _window ? frame.commands().send_typed(address(line), _folder)
+                  : frame.commands().send_at_terminal(address(line), _folder);
     follow(frame);
     // As the port answers it, a line, with the line break a reply ends with.
     if (_window && answer.starts_with(clear_screen)) {

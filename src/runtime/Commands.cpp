@@ -281,6 +281,9 @@ private:
       answered += _port.run(line);
     return answered;
   }
+  std::string send_at_terminal(std::string_view line, std::string_view folder) override {
+    return _port.run(line, folder);
+  }
 
   Commands &_port;
 };
@@ -904,9 +907,14 @@ std::string Commands::send_typed(std::string_view line, std::string_view folder)
   return answer(line, folder, true);
 }
 
+std::string Commands::send_at_terminal(std::string_view line, std::string_view folder) {
+  const Restore at_terminal(_at_terminal, true);
+  return answer(line, folder, true);
+}
+
 std::string Commands::send_piped(std::string_view line, std::string_view folder) {
   const Restore piped(_piped, true);
-  std::string answered = answer(line, folder, true);
+  std::string answered = send_at_terminal(line, folder);
   if (_refused && !_refused_piped)
     _refused_piped = std::string(line);
   return answered;
@@ -1016,7 +1024,7 @@ std::string Commands::answer(std::string_view line, std::string_view folder, boo
     if (typed)
       write_since(from);
     end_step();
-    _log.refused(failure.what());
+    _log.refused(failure.what(), _at_terminal);
     _refused = true;
     return {};
   }

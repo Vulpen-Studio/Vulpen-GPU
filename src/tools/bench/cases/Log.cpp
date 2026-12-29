@@ -180,12 +180,13 @@ template <> struct Shown<Tag> {
 };
 
 // With the view it is about, when not the start view, as a desk's terminal sorts it by,
-// and whether it answers a line refused.
+// whether it answers a line refused, and one typed at the terminal vulpen started from.
 template <> struct Shown<Logged> {
   static std::string text(const Logged &line, Names &names) {
     return show(line.level, names) + " " + escaped(line.text) +
            (line.view.empty() ? "" : " about view " + escaped(line.view)) +
-           (line.refusal ? " a refusal" : "");
+           (line.refusal ? " a refusal" : "") +
+           (line.at_terminal ? " at the terminal" : "");
   }
 };
 
@@ -402,9 +403,10 @@ void cases(Bench &bench) {
       domain::Type{},
       domain::ViewName{});
 
-  // A line refused, as often as times, then an error with the same words that is no
-  // refusal: what take hands on marks the refusals and their count, and the error
-  // apart, though the file reads the same.
+  // A line refused, as often as times, then one typed at the terminal vulpen was started
+  // from, then an error with the same words that is no refusal: what take hands on marks
+  // the refusals, the terminal's, their count, and the error apart, though the file
+  // reads the same.
   bench.sweep(
       "Log.cpp/Log::refused",
       [](const Rows &rows, std::uint8_t times) {
@@ -412,6 +414,7 @@ void cases(Bench &bench) {
           const Log log(Level::debug, title, fresh(rows).string());
           for (std::uint8_t time = 0; time < times % 4; ++time)
             log.refused("no such move");
+          log.refused("no such move", true);
           log.write(Level::error, Tag::run, "no such move");
           log.write(Level::info, Tag::run, "other");
           return Said{written(log), taken(log)};

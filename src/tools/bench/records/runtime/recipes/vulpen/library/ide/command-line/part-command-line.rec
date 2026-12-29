@@ -124,6 +124,11 @@ the desk of none, the start view in use -> terminal | cwd/cli / >  | the log kee
 the desk of none, the start view in use -> terminal | cwd/cli / >  | the log keeps to []
 the desk of none, wave in use -> terminal - wave | cwd/projects/wave / >  | the log keeps to ["wave"]
 
+## CommandLine.cpp/CommandLine::ours
+the desk of : -> error:  / wave: a fault / error:  / a button's line / error:  / the start's own line / cwd / > 
+the desk of life -> error:  / wave: a fault / error:  / a button's line / cwd / > 
+the desk of none -> error:  / wave: a fault / error:  / a button's line / error:  / the start's own line / cwd / > 
+
 ## CommandLine.cpp/CommandLine::read_ids
 a file named -> ["warn: param ids: /node/one.md: cannot be read"]
 an edit the frame after -> []

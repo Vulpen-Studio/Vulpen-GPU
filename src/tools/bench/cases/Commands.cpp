@@ -324,6 +324,7 @@ struct Port {
       if (each.level <= Level::warn)
         logged.append(logged.empty() ? "" : "; ")
             .append(each.refusal ? "refused " : "")
+            .append(each.at_terminal ? "at the terminal " : "")
             .append(escaped(slashed(each.text)));
     return here(std::format("{}; handed {}; asked {};{} log {}",
                             said,
@@ -394,6 +395,27 @@ void cases(Bench &bench) {
         });
       },
       domain::Line{});
+
+  // One of the terminal vulpen was started from, typed there or piped: as typed, but its
+  // refusal the log marks as that terminal's.
+  bench.check("Commands.cpp/Commands::send_at_terminal", [](Rows &rows) {
+    for (const bool piped : {false, true})
+      for (const std::string_view line : {"echo hi", "node add a lamp", "no such line"})
+        rows.row(std::format(
+            "{}, {} -> {}",
+            line,
+            piped ? "piped" : "typed",
+            with_port(rows, [&](Port &port, const std::filesystem::path &folder) {
+              std::string said = port.run(
+                  [&] {
+                    return piped ? port.port.send_piped(line, folder.string())
+                                 : port.port.send_at_terminal(line, folder.string());
+                  },
+                  folder);
+              const std::optional<std::string> &ends = port.port.refused_piped();
+              return said + (ends ? "; the run ends with 1 for " + *ends : "");
+            })));
+  });
 
   // A line a node sends: no step, nothing written, a refusal to the log.
   bench.sweep(

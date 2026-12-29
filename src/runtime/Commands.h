@@ -329,6 +329,7 @@ public:
   std::string send_piped(std::string_view line, std::string_view folder) override;
   std::string send_answering(const Asked &asked,
                              std::span<const std::string> lines) override;
+  std::string send_at_terminal(std::string_view line, std::string_view folder) override;
   // The line running, as its command asks to be answered later (Call::asked).
   Asked asked();
   // Whether the log keeps what the line running changes: not an undo's answer's, nor a
@@ -401,6 +402,7 @@ private:
   std::uint64_t _frames = 0;
   bool _typed = false;        // a typed line ran this frame
   bool _piped = false;        // the line running came from a script piped
+  bool _at_terminal = false;  // it came from the terminal vulpen was started from
   bool _answers_undo = false; // the frames since are an undo's or a redo's
   bool _joining = false;      // the line about to run joins _answered's group
   bool _discarding = false;   // the line running keeps nothing

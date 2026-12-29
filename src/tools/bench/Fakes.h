@@ -285,6 +285,10 @@ public:
           "{} (answering {}{})", line, asked.group, asked.kept ? "" : ", kept nowhere"));
     return answered;
   }
+  std::string send_at_terminal(std::string_view line, std::string_view folder) override {
+    return send(std::format(
+        "{} (typed at {}, at the terminal)", line, folder.empty() ? "." : folder));
+  }
 };
 
 // The input port, as a case sets it: the frame's events; nothing else is answered.

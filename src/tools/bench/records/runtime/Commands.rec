@@ -231,6 +231,14 @@ a log of five lines -> answers ""; handed ["one"] ["x"] ["a", "lamp"]; asked not
 ~("view switch nogame file open \"a b/c.txt\"") -> "answers \"\"; handed nothing; asked nothing; logged refused \"{!...many\"; log \"\"" (222 characters, hash 2711446c550602c7)
 ~("x=1 connect ab a.out b.in c.in") -> "answers \"\"; handed nothing; asked nothing; logged refused \"{!...>...\"; log \"\"" (182 characters, hash a3154b699bcc947e)
 
+## Commands.cpp/Commands::send_at_terminal
+echo hi, piped -> answers "ran\n"; handed ["hi"]; asked begin step "echo hi"; end step, nothing kept; log ""
+echo hi, typed -> answers "ran\n"; handed ["hi"]; asked begin step "echo hi"; end step, nothing kept; log ""
+no such line, piped -> answers ""; handed nothing; asked begin step "no such line"; end step, nothing kept; logged refused at the terminal "{!!!} unknown command no; a command starts with connect, echo, file, files, log, nest, node, quit, refuse, shared, source, view"; log ""; the run ends with 1 for no such line
+no such line, typed -> answers ""; handed nothing; asked begin step "no such line"; end step, nothing kept; logged refused at the terminal "{!!!} unknown command no; a command starts with connect, echo, file, files, log, nest, node, quit, refuse, shared, source, view"; log ""
+node add a lamp, piped -> answers "ran\n"; handed ["a", "lamp"]; asked begin step "node add a lamp"; write the start view; end step, group 0; log "node add a lamp\n"
+node add a lamp, typed -> answers "ran\n"; handed ["a", "lamp"]; asked begin step "node add a lamp"; write the start view; end step, group 0; log "node add a lamp\n"
+
 ## Commands.cpp/Commands::send_typed
 ("   ") -> "answers \"\"; handed nothing; asked begin step \"   \"; end step, nothing kept; log \"\""
 ("  echo   hi  ") -> "answers \"ran\\n\"; handed [\"hi\"]; asked begin step \"  echo   hi  \"; end step, nothing kept; log \"\""
