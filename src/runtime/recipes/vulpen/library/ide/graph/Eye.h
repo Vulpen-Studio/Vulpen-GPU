@@ -128,6 +128,15 @@ public:
                : Reached::neither;
   }
 
+  // The area's size, as a panel beside it is dragged wider or narrower: the graph's
+  // middle stays in the middle, as the output panel's image does. At home, or at the box
+  // asked for, it fits again once due says so.
+  void follow_area(glm::uvec2 extent) {
+    if (_extent.x != 0)
+      _look.recenter(_extent, extent);
+    _extent = extent;
+  }
+
   // The font's zoom, as zoom in changes it, is the graph's too, as a browser's zoom is
   // the page's: the boxes keep their size on the ground, laid out in the font's cell at
   // zoom 1, and the graph draws as much nearer or farther as the font's glyphs grew wide,
@@ -196,6 +205,7 @@ private:
   float _home = 1.0f;  // as near as home is, leave_share of which zooming out goes up
   float _font = 1.0f;  // the font's glyphs' zoom, cell over base wide, in _look
   glm::uvec2 _homed{}; // the area's size home was worked out for
+  glm::uvec2 _extent{}; // and as follow_area last saw it; zero before the first
   Aim _aim;
   bool _due = false; // until the frame it goes there, which needs the boxes laid out
   bool _kept = false;

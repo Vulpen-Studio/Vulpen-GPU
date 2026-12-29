@@ -68,6 +68,8 @@ class Image final : public VP::Operator {
     if (room)
       place.front() = *_area;
     follow(frame.view());
+    if (room)
+      stay_centered(glm::vec2(_area->extent), glm::vec2(frame.resolution()));
     if (_moves) {
       keys(frame);
       if (_interact)
@@ -95,6 +97,16 @@ class Image final : public VP::Operator {
     _from = *from;
     _view.home();
     _shown = false;
+  }
+
+  // As the area changes size, what its middle showed stays there, the picture growing and
+  // shrinking about it. C++ is told no picture's size, so it counts on the frame's, as a
+  // view's window has: a pin of another shape stays in the middle as well, and one moved
+  // away from it may slide a little. An area given no room keeps the size it had.
+  void stay_centered(glm::vec2 room, glm::vec2 window) {
+    if (_room.x != 0.0f)
+      _view.refit(_room, room, window);
+    _room = room;
   }
 
   // Until the view whose window reaches its picture has shown it: while that view has
@@ -195,6 +207,7 @@ class Image final : public VP::Operator {
   VP::Value<std::uint32_t> _holds;
   VP::Value<std::uint32_t> _loading;
   PanZoom _view;
+  glm::vec2 _room{};      // the area's size the view was last placed in; zero before one
   VP::Endpoint _from;     // what reached its picture last
   bool _reached = false;  // whether a connection reaches its picture this frame
   bool _shown = false;    // whether the view _from names has shown its window since

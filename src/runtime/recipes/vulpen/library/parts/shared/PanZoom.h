@@ -47,6 +47,30 @@ struct PanZoom {
     return pan + at * zoom;
   }
 
+  // The area went from one size to another, in pixels, as a panel beside it was dragged:
+  // what its middle showed it still shows, by whole pixels, so text stays as sharp, and
+  // back at the size it had, all is where it was. For what keeps its own size, as the
+  // graph's boxes.
+  void recenter(glm::uvec2 from, glm::uvec2 to) {
+    pan += glm::vec2(glm::ivec2(to) / 2 - glm::ivec2(from) / 2);
+  }
+
+  // The same for a picture of size pixels that shows() fits in the area, which grows and
+  // shrinks with it: so does how far its middle is from the area's.
+  void refit(glm::vec2 from, glm::vec2 to, glm::vec2 size) {
+    const float before = fitted(from, size);
+    const glm::vec2 away = pan + from * 0.5f * (zoom - 1.0f);
+    pan = away * (before > 0.0f ? fitted(to, size) / before : 1.0f) -
+          to * 0.5f * (zoom - 1.0f);
+  }
+
+  // How much larger than its own size a picture shows as large as fits in a room; 0 for a
+  // picture of no size.
+  static float fitted(glm::vec2 room, glm::vec2 size) {
+    return size.x <= 0.0f || size.y <= 0.0f ? 0.0f
+                                            : std::min(room.x / size.x, room.y / size.y);
+  }
+
   // Where a picture of size pixels shows in an area of room pixels, from the area's top
   // left, as the image part's shaders draw it: letterboxed, as large as fits at its own
   // aspect and centered, then moved and zoomed. Its top left, and how far it reaches;
@@ -54,7 +78,7 @@ struct PanZoom {
   std::pair<glm::vec2, glm::vec2> shows(glm::vec2 room, glm::vec2 size) const {
     if (size.x <= 0.0f || size.y <= 0.0f)
       return {};
-    const glm::vec2 fit = size * std::min(room.x / size.x, room.y / size.y);
+    const glm::vec2 fit = size * fitted(room, size);
     return {on_screen((room - fit) * 0.5f), fit * zoom};
   }
 };

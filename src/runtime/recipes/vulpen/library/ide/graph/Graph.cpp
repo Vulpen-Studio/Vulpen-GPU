@@ -188,10 +188,12 @@ void Graph::cook(VP::Cook &frame) {
   const glm::uvec2 cell = _font->font.base;
   const bool room = edited && flat && _area->extent.x != 0 && _area->extent.y != 0 &&
                     cell.x != 0 && cell.y != 0 && _font->font.cell.x != 0;
-  if (room)
+  if (room) {
+    _eye.follow_area(_area->extent);
     _eye.follow_font(static_cast<float>(_font->font.cell.x) /
                          static_cast<float>(_font->font.base.x),
                      glm::vec2(_area->extent));
+  }
   // What the boxes show under their rows, before they are laid out for it, room or not,
   // so the layout and the commands read this frame's images and rows (C02).
   if (_panes.follow_made(folder ? std::span<const VP::NodePort>()

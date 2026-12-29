@@ -81,6 +81,60 @@ void cases(Bench &bench) {
   bench.sweep("PanZoom.h/PanZoom::on_screen",
               [](glm::vec2 at) { return moved().on_screen(at); });
 
+  // A divider dragged step by step, and back to where it was: the middle of what shows
+  // stays the area's middle at each, an odd size's half pixel left out.
+  bench.check("PanZoom.h/PanZoom::recenter", [](Rows &rows) {
+    ::PanZoom view = moved();
+    glm::uvec2 room{640, 361};
+    for (const glm::uvec2 to : {glm::uvec2{641, 361}, {900, 360}, {31, 7}, {640, 361}}) {
+      view.recenter(room, to);
+      rows.row(std::format("({},{}) to ({},{}) -> {}",
+                           room.x,
+                           room.y,
+                           to.x,
+                           to.y,
+                           show(view, rows.names())));
+      room = to;
+    }
+  });
+  bench.check("PanZoom.h/PanZoom::refit", [](Rows &rows) {
+    for (const glm::vec2 size : {glm::vec2{1280, 720}, {512, 512}, {0, 0}}) {
+      ::PanZoom view = moved();
+      glm::vec2 room{640, 360};
+      for (const glm::vec2 to : {glm::vec2{320, 360}, {900, 200}, {640, 360}}) {
+        view.refit(room, to, size);
+        rows.row(std::format("a picture of {}, {} to {} -> {}",
+                             show(size, rows.names()),
+                             show(room, rows.names()),
+                             show(to, rows.names()),
+                             show(view, rows.names())));
+        room = to;
+      }
+    }
+  });
+  bench.holds("PanZoom.h/PanZoom::refit",
+              "what of the picture was in the area's middle stays there",
+              [](glm::vec2 from, glm::vec2 to) {
+                const auto sized = [](glm::vec2 room) {
+                  return room.x >= 1.0f && room.y >= 1.0f && room.x <= 1e4f &&
+                         room.y <= 1e4f;
+                };
+                if (!sized(from) || !sized(to))
+                  return true;
+                const glm::vec2 size{1280, 720};
+                const auto middle = [&](const ::PanZoom &view, glm::vec2 room) {
+                  const auto [top_left, reach] = view.shows(room, size);
+                  return (room / 2.0f - top_left) / reach;
+                };
+                ::PanZoom view = moved();
+                const glm::vec2 before = middle(view, from);
+                view.refit(from, to, size);
+                return near(middle(view, to), before);
+              });
+  bench.sweep("PanZoom.h/PanZoom::fitted", [](glm::vec2 room, glm::vec2 size) {
+    return ::PanZoom::fitted(room, size);
+  });
+
   bench.sweep("PanZoom.h/PanZoom::shows",
               [](glm::vec2 room, glm::vec2 size) { return moved().shows(room, size); });
   bench.holds("PanZoom.h/PanZoom::shows",
