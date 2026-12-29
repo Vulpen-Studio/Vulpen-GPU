@@ -24,8 +24,10 @@
 #              holds no row of it
 #   table_root the folder its rows' paths count from, under that top; the top with none
 #   manhattan  no: draws each curve straight from end to end, not in its lanes
-#   extras     no: hides what lies outside the level and the files and folders named
-#              from a dot, as .github, so the level's own boxes fill the area
+#   extras     yes: shows what lies outside the level and the files and folders named
+#              from a dot, as .github, too; no: the level's own boxes alone, which fill
+#              the area. Unset it is no, and yes while boxes are isolated, whose rows of
+#              what lies outside tell what they use
 #   isolate    the boxes to show alone, joined by commas, each by its name or by its
 #              path, from that top or that folder: a box named, one holding what is
 #              named and one inside what is named; the rest of the level lies outside
