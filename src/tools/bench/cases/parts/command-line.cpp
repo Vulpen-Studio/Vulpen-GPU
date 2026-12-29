@@ -35,7 +35,10 @@ struct Seated {
   std::vector<std::string>
       registered; // usages, numbered from 1 as the engine's come first
 
+  // Seated in a repository of its own, the folder the case runs in, so its prompt names
+  // that one, not the one the bench is built in, whose name differs a checkout.
   Seated() {
+    node.files.save((std::filesystem::current_path() / ".git").string(), "gitdir: here");
     node.bind.registers = [this](std::string_view usage, std::string_view) {
       registered.emplace_back(usage);
       return Command{static_cast<std::uint32_t>(registered.size())};

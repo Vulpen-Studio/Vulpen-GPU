@@ -285,8 +285,7 @@ Going for_line(Going ways, VP::Call &call) {
 
 // A terminal's own folder, as a shell's cd moves one: its folder param, which its prompt
 // shows and the lines typed in it count from, the graph and its panel staying where they
-// are. With none, where it is, from where vulpen started, / at the top of the view vulpen
-// started with, as the graph's cd answers, so ls lists it; / lets go of the param, the
+// are. With none, where it is, from where vulpen started; / lets go of the param, the
 // prompt showing the folder of the view lines go to again, as it does from the start;
 // .., a name or a path, from its folder, by either separator the system knows, a folder
 // or refused, naming why.

@@ -550,7 +550,10 @@ void check_file(VP::FilePort &files, const std::filesystem::path &file) {
                     ".comp declares a pass block, a .cpp a class",
                     shown(file)));
   if (!listed_file(files, file))
-    throw std::runtime_error(std::format("{} is not there", shown(file)));
+    throw std::runtime_error(
+        std::format("{} is not there, as a typed path counts from the folder the prompt "
+                    "shows; view switch <view> shows a view's there",
+                    shown(file)));
   if (stage_file(file) && lone_fragment(files.list(file.parent_path().string())))
     throw std::runtime_error(std::format(
         "{} is its folder's only draw stage, which reads the pass block of the .vert it "

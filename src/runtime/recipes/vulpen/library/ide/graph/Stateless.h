@@ -186,14 +186,15 @@ std::optional<std::string> host_of(Port &port, std::string_view name) {
 }
 
 // A path as a line sent takes it, from where vulpen started, as the prompt names its
-// folder, and ./ before one at the top, which open would take for a file the view holds
-// by name; the menus name it from where the prompt is, in the lines they hand the
+// folder, and ./ before a name at the top, which open would take for a file the view holds
+// by name, but not before . or the .. of a folder above; the menus name it from where the prompt is, in the lines they hand the
 // terminal, and so does a tab's word, given the place.
 std::string
 typed_path(const std::filesystem::path &path,
            const std::filesystem::path &from = std::filesystem::current_path()) {
   const std::filesystem::path typed = path.lexically_proximate(from);
-  return (typed.has_parent_path() ? typed : "." / typed).generic_string();
+  const bool name = !typed.has_parent_path() && typed != "." && typed != "..";
+  return (name ? "." / typed : typed).generic_string();
 }
 
 // A path as cd answers it, from where vulpen started, as a prompt names a folder.

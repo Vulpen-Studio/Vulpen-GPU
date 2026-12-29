@@ -648,9 +648,8 @@ class Menus final : public VP::Operator {
   }
 
   // Where the terminal's lines count from, as its prompt shows: the folder of the
-  // terminal of the graph the lines act on, as prompt_folder reads it, or where vulpen
-  // started while it shows none; with no terminal, where the graph is, as a line runs
-  // there.
+  // terminal of the graph the lines act on, as prompt_folder reads it; with no terminal,
+  // where the graph is, as a line runs there; where vulpen started for neither.
   std::filesystem::path from(VP::Call &call) const {
     const std::string terminal = here_terminal();
     const VP::View *const own = call.view(_view);
@@ -667,7 +666,7 @@ class Menus final : public VP::Operator {
   // take for a file the view holds by name, and . for the folder itself.
   std::string typed(VP::Call &call, const std::filesystem::path &path) const {
     const std::filesystem::path shown = path.lexically_proximate(from(call));
-    const bool bare = shown != "." && !shown.has_parent_path();
+    const bool bare = shown != "." && shown != ".." && !shown.has_parent_path();
     return (bare ? "." / shown : shown).generic_string();
   }
 

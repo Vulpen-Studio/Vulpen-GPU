@@ -115,9 +115,9 @@ twice 12: release ->
 twice 13: twice draw -> refused: throws logic_error: "no label says draw"
 twice 14: release -> 
 twice 15: key , -> sent [ide: param unset ide.graph inside]; draws 33 rects, 17 labels, 9 curves #64200b77, 1.0000 at 172.00,138.00; is at <here>/game [graph > cd ../start| - game]
-twice 16: twice inner -> sent [ide: param set ide.relations folder <here>/game/inner]; draws 6 rects, 3 labels, 0 curves #9b6058d5, 1.0000 at 328.00,228.00; is at <here>/game/inner [graph > cd ../start| - repo > cd ./..|/game > cd ./.|/inner]
+twice 16: twice inner -> sent [ide: param set ide.relations folder <here>/game/inner]; draws 6 rects, 3 labels, 0 curves #9b6058d5, 1.0000 at 328.00,228.00; is at <here>/game/inner [graph > cd ../start| - repo > cd ..|/game > cd .|/inner]
 twice 17: release -> 
-twice 1: twice sim -> sent [ide: param set ide.graph inside sim]; draws 3 rects, 1 labels, 0 curves #981dfc30, 1.0000 at 328.00,264.00; is at <here>/game/sim [graph > cd ../start| - game > cd ./.| - sim]
+twice 1: twice sim -> sent [ide: param set ide.graph inside sim]; draws 3 rects, 1 labels, 0 curves #981dfc30, 1.0000 at 328.00,264.00; is at <here>/game/sim [graph > cd ../start| - game > cd .| - sim]
 twice 2: release -> 
 twice 3: twice Sim.comp -> sent [open <here>/game/sim/Sim.comp]; draws 11 rects, 1 labels, 0 curves #3490dfac, 1.0000 at 328.00,264.00
 twice 4: release -> 
@@ -148,15 +148,15 @@ while another node has the keys 6: release ->
 ## Graph.cpp/a right press
 in a folder 10: right README.md -> sent [menu file for <here>/README.md]; draws 20 rects, 13 labels, 2 curves #a7fc6b0c, 1.0000 at 184.00,204.00
 in a folder 1: cd .. -> went up a level; sent [ide: panel show ide.graph] [view switch]; draws 9 rects, 8 labels, 0 curves #54c76500, 1.0000 at 256.00,228.00; is at no folder [graph]
-in a folder 2: cd .. -> went up a level; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>]; draws 12 rects, 13 labels, 2 curves #a12cb1e0, 1.0000 at 184.00,204.00; is at <here> [graph > cd <here>/start| - repo]
+in a folder 2: cd .. -> went up a level; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>]; draws 12 rects, 13 labels, 2 curves #a12cb1e0, 1.0000 at 184.00,204.00; is at <here> [graph > cd .| - repo]
 in a folder 3: frame -> 
-in a folder 4: cd ../lib -> went to <here>/lib; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>/lib]; draws 3 rects, 1 labels, 0 curves #2c35c668, 1.0000 at 340.00,264.00; is at <here>/lib [graph > cd <here>/start| - repo > cd <here>|/lib]
+in a folder 4: cd ../lib -> went to <here>/lib; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>/lib]; draws 3 rects, 1 labels, 0 curves #2c35c668, 1.0000 at 340.00,264.00; is at <here>/lib [graph > cd .| - repo > cd ..|/lib]
 in a folder 5: right Lib.h -> sent [menu file for <here>/lib/Lib.h]; draws 11 rects, 1 labels, 0 curves #f82aebb1, 1.0000 at 340.00,264.00
 in a folder 6: right ground -> sent [menu level project for <here>/lib]; draws 3 rects, 1 labels, 0 curves #2c35c668, 1.0000 at 340.00,264.00
-in a folder 7: cd .. -> went up a level; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>]; draws 12 rects, 13 labels, 2 curves #a12cb1e0, 1.0000 at 184.00,204.00; is at <here> [graph > cd <here>/start| - repo]
+in a folder 7: cd .. -> went up a level; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>]; draws 12 rects, 13 labels, 2 curves #a12cb1e0, 1.0000 at 184.00,204.00; is at <here> [graph > cd .| - repo]
 in a folder 8: right game -> sent [menu project-folder for <here>/game]; draws 20 rects, 13 labels, 2 curves #fc6f185b, 1.0000 at 184.00,204.00, tip 360x64 at 488,306 [game|failed: Shade.comp:2: a word it does not know|cpu 0.250 ms a frame, 0.000 the last frame|gpu 0.500 ms a frame, 0.000 the last frame]
 in a folder 9: right lib -> sent [menu folder for <here>/lib]; draws 20 rects, 13 labels, 2 curves #4d053abc, 1.0000 at 184.00,204.00
-on a node inside, and in a node 1: cd draw -> went into draw; sent [ide: panel show ide.graph] [ide: param set ide.graph inside draw]; draws 9 rects, 5 labels, 0 curves #013389e1, 1.0000 at 328.00,192.00; is at <here>/game/draw [graph > cd ../start| - game > cd ./.| - draw]
+on a node inside, and in a node 1: cd draw -> went into draw; sent [ide: panel show ide.graph] [ide: param set ide.graph inside draw]; draws 9 rects, 5 labels, 0 curves #013389e1, 1.0000 at 328.00,192.00; is at <here>/game/draw [graph > cd ../start| - game > cd .| - draw]
 on a node inside, and in a node 2: right shade -> sent [menu node for draw.shade]; draws 17 rects, 5 labels, 0 curves #2a0fde47, 1.0000 at 328.00,192.00, tip 360x48 at 488,294 [shade|failed: Shade.comp:2: a word it does not know|gpu: its passes are not timed]
 on a node inside, and in a node 3: right tone -> sent [menu port for draw.shade.tone]; draws 17 rects, 5 labels, 0 curves #2a0fde47, 1.0000 at 328.00,192.00, tip 360x48 at 144,310 [shade|failed: Shade.comp:2: a word it does not know|gpu: its passes are not timed]
 on a node inside, and in a node 4: right Draw.vert -> sent [menu file for <here>/game/draw/Draw.vert]; draws 17 rects, 5 labels, 0 curves #5fcfb89d, 1.0000 at 328.00,192.00
@@ -209,46 +209,46 @@ a frame after a folder was asked 1: next cd ../lib/ | cd / -> went to <here>/lib
 a frame after a folder was asked 2: view switch game -> 
 a frame after a folder was asked 3: next cd ../lib/ | cd .. -> went to <here>/lib | went up a level; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>/lib] [ide: panel show ide.graph] [ide: param set ide.relations folder <here>]
 a frame after a folder was asked 4: view switch game -> 
-a frame after a folder was asked 5: next cd ../lib/ | cd ../game/draw/ -> went to <here>/lib | went to <here>/game/draw; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>/lib] [ide: panel show ide.graph] [ide: param set ide.relations folder <here>/game/draw]; draws 9 rects, 4 labels, 0 curves #b27201f3, 1.0000 at 328.00,204.00; is at <here>/game/draw [graph > cd ../start| - repo > cd ./..|/game > cd ./.|/draw]
-a frame after a folder was asked 6: next cd ../lib/ | cd ./nothere/ -> went to <here>/lib | refused: throws runtime_error: "<here>/game/nothere is no folder"; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>/lib]; draws 3 rects, 1 labels, 0 curves #2c35c668, 1.0000 at 340.00,264.00; is at <here>/lib [graph > cd ../start| - repo > cd ./..|/lib]
+a frame after a folder was asked 5: next cd ../lib/ | cd ../game/draw/ -> went to <here>/lib | went to <here>/game/draw; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>/lib] [ide: panel show ide.graph] [ide: param set ide.relations folder <here>/game/draw]; draws 9 rects, 4 labels, 0 curves #b27201f3, 1.0000 at 328.00,204.00; is at <here>/game/draw [graph > cd ../start| - repo > cd ..|/game > cd .|/draw]
+a frame after a folder was asked 6: next cd ../lib/ | cd ./nothere/ -> went to <here>/lib | refused: throws runtime_error: "<here>/game/nothere is no folder"; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>/lib]; draws 3 rects, 1 labels, 0 curves #2c35c668, 1.0000 at 340.00,264.00; is at <here>/lib [graph > cd ../start| - repo > cd ..|/lib]
 a frame after a folder was asked 7: cd .. -> went up a level; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>]; draws 12 rects, 13 labels, 2 curves #a12cb1e0, 1.0000 at 184.00,204.00; is at <here> [graph > cd ../start| - repo]
-a node by its folder's path 1: cd ./draw -> went into draw; sent [ide: panel show ide.graph] [ide: param set ide.graph inside draw]; draws 9 rects, 5 labels, 0 curves #013389e1, 1.0000 at 328.00,192.00; is at <here>/game/draw [graph > cd ../start| - game > cd ./.| - draw]
-a node by its folder's path 2: cd ./draw/shade -> went into draw.shade; sent [ide: panel show ide.graph] [ide: param set ide.graph inside draw.shade]; draws 3 rects, 1 labels, 0 curves #7e4a49dc, 1.0000 at 328.00,264.00; is at <here>/game/draw/shade [graph > cd ../start| - game > cd ./.| - draw > ide: param set ide.graph inside draw|.shade]
+a node by its folder's path 1: cd ./draw -> went into draw; sent [ide: panel show ide.graph] [ide: param set ide.graph inside draw]; draws 9 rects, 5 labels, 0 curves #013389e1, 1.0000 at 328.00,192.00; is at <here>/game/draw [graph > cd ../start| - game > cd .| - draw]
+a node by its folder's path 2: cd ./draw/shade -> went into draw.shade; sent [ide: panel show ide.graph] [ide: param set ide.graph inside draw.shade]; draws 3 rects, 1 labels, 0 curves #7e4a49dc, 1.0000 at 328.00,264.00; is at <here>/game/draw/shade [graph > cd ../start| - game > cd .| - draw > ide: param set ide.graph inside draw|.shade]
 a node by its folder's path 3: cd / -> went to the view's top; sent [ide: panel show ide.graph] [ide: param unset ide.graph inside]; draws 25 rects, 17 labels, 9 curves #85e6a434, 1.0000 at 172.00,138.00; is at <here>/game [graph > cd ../start| - game]
-a node by its folder's path 4: cd ./draw/shade -> went into draw.shade; sent [ide: panel show ide.graph] [ide: param set ide.graph inside draw.shade]; draws 3 rects, 1 labels, 0 curves #7e4a49dc, 1.0000 at 328.00,264.00; is at <here>/game/draw/shade [graph > cd ../start| - game > cd ./.| - draw > ide: param set ide.graph inside draw|.shade]
+a node by its folder's path 4: cd ./draw/shade -> went into draw.shade; sent [ide: panel show ide.graph] [ide: param set ide.graph inside draw.shade]; draws 3 rects, 1 labels, 0 curves #7e4a49dc, 1.0000 at 328.00,264.00; is at <here>/game/draw/shade [graph > cd ../start| - game > cd .| - draw > ide: param set ide.graph inside draw|.shade]
 a node by its folder's path 5: cd ../game/ -> went to <here>/game; sent [ide: panel show ide.graph] [ide: param unset ide.graph inside]; draws 25 rects, 17 labels, 9 curves #85e6a434, 1.0000 at 172.00,138.00; is at <here>/game [graph > cd ../start| - game]
-a node by its folder's path 6: cd ./inner/ -> went to <here>/game/inner; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>/game/inner]; draws 6 rects, 3 labels, 0 curves #9b6058d5, 1.0000 at 328.00,228.00; is at <here>/game/inner [graph > cd ../start| - repo > cd ./..|/game > cd ./.|/inner]
+a node by its folder's path 6: cd ./inner/ -> went to <here>/game/inner; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>/game/inner]; draws 6 rects, 3 labels, 0 curves #9b6058d5, 1.0000 at 328.00,228.00; is at <here>/game/inner [graph > cd ../start| - repo > cd ..|/game > cd .|/inner]
 a node's inside and back 10: cd nothere -> refused: throws runtime_error: "no box the graph shows is named nothere; ls lists what is here"
 a node's inside and back 11: cd draw -> refused: throws runtime_error: "no box the graph shows is named draw; ls lists what is here"
 a node's inside and back 12: cd / -> went to the view's top; sent [ide: panel show ide.graph] [ide: param unset ide.graph inside]; draws 25 rects, 17 labels, 9 curves #85e6a434, 1.0000 at 172.00,138.00; is at <here>/game [graph > cd ../start| - game]
 a node's inside and back 13: cd / -> went to the view's top; sent [ide: panel show ide.graph]
 a node's inside and back 1: cd -> <here>/game; draws 25 rects, 17 labels, 9 curves #85e6a434, 1.0000 at 172.00,138.00; is at <here>/game [graph > cd ../start| - game]
-a node's inside and back 2: cd draw -> went into draw; sent [ide: panel show ide.graph] [ide: param set ide.graph inside draw]; draws 9 rects, 5 labels, 0 curves #013389e1, 1.0000 at 328.00,192.00; is at <here>/game/draw [graph > cd ../start| - game > cd ./.| - draw]
+a node's inside and back 2: cd draw -> went into draw; sent [ide: panel show ide.graph] [ide: param set ide.graph inside draw]; draws 9 rects, 5 labels, 0 curves #013389e1, 1.0000 at 328.00,192.00; is at <here>/game/draw [graph > cd ../start| - game > cd .| - draw]
 a node's inside and back 3: cd -> <here>/game/draw
-a node's inside and back 4: cd shade -> went into shade; sent [ide: panel show ide.graph] [ide: param set ide.graph inside draw.shade]; draws 3 rects, 1 labels, 0 curves #7e4a49dc, 1.0000 at 328.00,264.00; is at <here>/game/draw/shade [graph > cd ../start| - game > cd ./.| - draw > ide: param set ide.graph inside draw|.shade]
+a node's inside and back 4: cd shade -> went into shade; sent [ide: panel show ide.graph] [ide: param set ide.graph inside draw.shade]; draws 3 rects, 1 labels, 0 curves #7e4a49dc, 1.0000 at 328.00,264.00; is at <here>/game/draw/shade [graph > cd ../start| - game > cd .| - draw > ide: param set ide.graph inside draw|.shade]
 a node's inside and back 5: cd draw.shade -> refused: throws runtime_error: "no box the graph shows is named draw.shade; ls lists what is here"
-a node's inside and back 6: cd .. -> went up a level; sent [ide: panel show ide.graph] [ide: param set ide.graph inside draw]; draws 9 rects, 5 labels, 0 curves #013389e1, 1.0000 at 328.00,192.00; is at <here>/game/draw [graph > cd ../start| - game > cd ./.| - draw]
+a node's inside and back 6: cd .. -> went up a level; sent [ide: panel show ide.graph] [ide: param set ide.graph inside draw]; draws 9 rects, 5 labels, 0 curves #013389e1, 1.0000 at 328.00,192.00; is at <here>/game/draw [graph > cd ../start| - game > cd .| - draw]
 a node's inside and back 7: cd -> <here>/game/draw
 a node's inside and back 8: cd sim -> refused: throws runtime_error: "no box the graph shows is named sim; ls lists what is here"
 a node's inside and back 9: cd lone -> refused: throws runtime_error: "no box the graph shows is named lone; ls lists what is here"
-a view hosted, and its hosts 1: cd inner -> went into inner; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>/game/inner]; draws 6 rects, 3 labels, 0 curves #9b6058d5, 1.0000 at 328.00,228.00; is at <here>/game/inner [graph > cd ../start| - repo > cd ./..|/game > cd ./.|/inner]
+a view hosted, and its hosts 1: cd inner -> went into inner; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>/game/inner]; draws 6 rects, 3 labels, 0 curves #9b6058d5, 1.0000 at 328.00,228.00; is at <here>/game/inner [graph > cd ../start| - repo > cd ..|/game > cd .|/inner]
 a view hosted, and its hosts 2: cd -> <here>/game/inner
-a view hosted, and its hosts 3: cd dot -> went to <here>/game/inner/dot; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>/game/inner/dot]; draws 3 rects, 1 labels, 0 curves #99796a16, 1.0000 at 328.00,264.00; is at <here>/game/inner/dot [graph > cd ../start| - repo > cd ./..|/game > cd ./.|/inner > cd ./inner|/dot]
-a view hosted, and its hosts 4: cd .. -> went up a level; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>/game/inner]; draws 6 rects, 3 labels, 0 curves #9b6058d5, 1.0000 at 328.00,228.00; is at <here>/game/inner [graph > cd ../start| - repo > cd ./..|/game > cd ./.|/inner]
-a view hosted, and its hosts 5: cd .. -> went up a level; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>/game]; draws 21 rects, 14 labels, 0 curves #dd38e9a0, 1.0000 at 184.00,192.00; is at <here>/game [graph > cd ../start| - repo > cd ./..|/game]
+a view hosted, and its hosts 3: cd dot -> went to <here>/game/inner/dot; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>/game/inner/dot]; draws 3 rects, 1 labels, 0 curves #99796a16, 1.0000 at 328.00,264.00; is at <here>/game/inner/dot [graph > cd ../start| - repo > cd ..|/game > cd .|/inner > cd ./inner|/dot]
+a view hosted, and its hosts 4: cd .. -> went up a level; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>/game/inner]; draws 6 rects, 3 labels, 0 curves #9b6058d5, 1.0000 at 328.00,228.00; is at <here>/game/inner [graph > cd ../start| - repo > cd ..|/game > cd .|/inner]
+a view hosted, and its hosts 5: cd .. -> went up a level; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>/game]; draws 21 rects, 14 labels, 0 curves #dd38e9a0, 1.0000 at 184.00,192.00; is at <here>/game [graph > cd ../start| - repo > cd ..|/game]
 a view hosted, and its hosts 6: cd .. -> went up a level; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>]; draws 12 rects, 13 labels, 2 curves #a12cb1e0, 1.0000 at 184.00,204.00; is at <here> [graph > cd ../start| - repo]
 a view hosted, and its hosts 7: cd -> <here>
 a view hosted, and its hosts 8: cd / -> went to <here>, its repository's top; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>]
-by a path 10: cd .. -> went up a level; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>/game]; draws 21 rects, 14 labels, 0 curves #dd38e9a0, 1.0000 at 184.00,192.00; is at <here>/game [graph > cd ../start| - repo > cd ./..|/game]
-by a path 1: cd ../lib -> went to <here>/lib; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>/lib]; draws 3 rects, 1 labels, 0 curves #2c35c668, 1.0000 at 340.00,264.00; is at <here>/lib [graph > cd ../start| - repo > cd ./..|/lib]
+by a path 10: cd .. -> went up a level; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>/game]; draws 21 rects, 14 labels, 0 curves #dd38e9a0, 1.0000 at 184.00,192.00; is at <here>/game [graph > cd ../start| - repo > cd ..|/game]
+by a path 1: cd ../lib -> went to <here>/lib; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>/lib]; draws 3 rects, 1 labels, 0 curves #2c35c668, 1.0000 at 340.00,264.00; is at <here>/lib [graph > cd ../start| - repo > cd ..|/lib]
 by a path 2: cd -> <here>/lib
-by a path 3: cd ./draw -> went to <here>/game/draw; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>/game/draw]; draws 9 rects, 4 labels, 0 curves #b27201f3, 1.0000 at 328.00,204.00; is at <here>/game/draw [graph > cd ../start| - repo > cd ./..|/game > cd ./.|/draw]
-by a path 4: cd ../game/draw/shade -> went to <here>/game/draw/shade; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>/game/draw/shade]; draws 3 rects, 1 labels, 0 curves #7e4a49dc, 1.0000 at 328.00,264.00; is at <here>/game/draw/shade [graph > cd ../start| - repo > cd ./..|/game > cd ./.|/draw > cd ./draw|/shade]
-by a path 5: cd ./sim -> went to <here>/game/sim; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>/game/sim]; draws 3 rects, 1 labels, 0 curves #981dfc30, 1.0000 at 328.00,264.00; is at <here>/game/sim [graph > cd ../start| - repo > cd ./..|/game > cd ./.|/sim]
+by a path 3: cd ./draw -> went to <here>/game/draw; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>/game/draw]; draws 9 rects, 4 labels, 0 curves #b27201f3, 1.0000 at 328.00,204.00; is at <here>/game/draw [graph > cd ../start| - repo > cd ..|/game > cd .|/draw]
+by a path 4: cd ../game/draw/shade -> went to <here>/game/draw/shade; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>/game/draw/shade]; draws 3 rects, 1 labels, 0 curves #7e4a49dc, 1.0000 at 328.00,264.00; is at <here>/game/draw/shade [graph > cd ../start| - repo > cd ..|/game > cd .|/draw > cd ./draw|/shade]
+by a path 5: cd ./sim -> went to <here>/game/sim; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>/game/sim]; draws 3 rects, 1 labels, 0 curves #981dfc30, 1.0000 at 328.00,264.00; is at <here>/game/sim [graph > cd ../start| - repo > cd ..|/game > cd .|/sim]
 by a path 6: cd ../game -> went to <here>/game; sent [ide: panel show ide.graph] [ide: param unset ide.relations folder]; draws 25 rects, 17 labels, 9 curves #85e6a434, 1.0000 at 172.00,138.00; is at <here>/game [graph > cd ../start| - game]
 by a path 7: cd ./nothere -> refused: throws runtime_error: "<here>/game/nothere is no folder"
 by a path 8: cd ./notes.txt -> refused: throws runtime_error: "<here>/game/notes.txt is no folder"
-by a path 9: cd ./wip -> went to <here>/game/wip; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>/game/wip]; draws 0 rects, 0 labels, 0 curves #cbf29ce4, 1.0000 at 0.00,0.00; is at <here>/game/wip [graph > cd ../start| - repo > cd ./..|/game > cd ./.|/wip]
+by a path 9: cd ./wip -> went to <here>/game/wip; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>/game/wip]; draws 0 rects, 0 labels, 0 curves #cbf29ce4, 1.0000 at 0.00,0.00; is at <here>/game/wip [graph > cd ../start| - repo > cd ..|/game > cd .|/wip]
 in its terminal 1: typed cd -> <here>/game; draws 25 rects, 17 labels, 9 curves #85e6a434, 1.0000 at 172.00,138.00; is at <here>/game [graph > cd ../start| - game]
 in its terminal 2: typed cd draw -> went to <here>/game/draw; sent [ide: param set ide.terminal folder <here>/game/draw]; is at <here>/game [graph > cd ../../start| - game]
 in its terminal 3: typed cd -> <here>/game/draw
@@ -257,7 +257,7 @@ in its terminal 5: typed cd ../lib -> went to <here>/lib; sent [ide: param set i
 in its terminal 6: typed cd nothere -> refused: throws runtime_error: "<here>/lib/nothere is no folder"
 in its terminal 7: typed cd / -> went to <here>/game, the view's; sent [ide: param unset ide.terminal folder]
 in its terminal 8: typed cd / -> went to <here>/game, the view's
-in its terminal 9: cd draw -> went into draw; sent [ide: panel show ide.graph] [ide: param set ide.graph inside draw]; draws 9 rects, 5 labels, 0 curves #013389e1, 1.0000 at 328.00,192.00; is at <here>/game/draw [graph > cd ../start| - game > cd ./.| - draw]
+in its terminal 9: cd draw -> went into draw; sent [ide: panel show ide.graph] [ide: param set ide.graph inside draw]; draws 9 rects, 5 labels, 0 curves #013389e1, 1.0000 at 328.00,192.00; is at <here>/game/draw [graph > cd ../start| - game > cd .| - draw]
 in the view the graph runs in 1: view switch ide -> ; draws 22 rects, 13 labels, 9 curves #6c02b2cf, 1.0000 at 112.00,162.00; is at <here>/ide [graph > cd ../start| - ide]
 in the view the graph runs in 2: cd ide -> refused: throws runtime_error: "no box the graph shows is named ide; ls lists what is here"
 in the view the graph runs in 3: cd graph -> refused: throws runtime_error: "no box the graph shows is named graph; ls lists what is here"
@@ -265,36 +265,36 @@ in the view the graph runs in 4: cd -> <here>/ide
 in the view the graph runs in 5: cd .. -> went up a level; sent [ide: panel show ide.graph] [view switch]; draws 9 rects, 8 labels, 0 curves #54c76500, 1.0000 at 256.00,228.00; is at no folder [graph]
 in the view the graph runs in 6: graph preview ide.graph.x -> refused: throws runtime_error: "ide.graph.x is no image a node of the view vulpen started with makes; info <node> lists a node's ports"
 in the view the graph runs in 7: view switch game -> ; draws 25 rects, 17 labels, 9 curves #85e6a434, 1.0000 at 172.00,138.00; is at <here>/game [graph > cd ../start| - game]
-of a desk that left its graph out 1: cd draw -> refused: throws runtime_error: "the desk shown has no graph, as it left its graph panel out; panel focus graph brings one back"; draws 6 rects, 3 labels, 0 curves #56e113b3, 1.0000 at 328.00,228.00; is at <here>/game/inner [graph > cd ../start| - game > cd ./.| - inner]
+of a desk that left its graph out 1: cd draw -> refused: throws runtime_error: "the desk shown has no graph, as it left its graph panel out; panel focus graph brings one back"; draws 6 rects, 3 labels, 0 curves #56e113b3, 1.0000 at 328.00,228.00; is at <here>/game/inner [graph > cd ../start| - game > cd .| - inner]
 of a desk that left its graph out 2: select sim -> refused: throws runtime_error: "the desk shown has no graph, as it left its graph panel out; panel focus graph brings one back"
-two up at once 1: cd ./wip -> went to <here>/game/wip; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>/game/wip]; draws 0 rects, 0 labels, 0 curves #cbf29ce4, 1.0000 at 0.00,0.00; is at <here>/game/wip [graph > cd ../start| - repo > cd ./..|/game > cd ./.|/wip]
-two up at once 2: cd .. -> went up a level; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>/game]; draws 21 rects, 14 labels, 0 curves #dd38e9a0, 1.0000 at 184.00,192.00; is at <here>/game [graph > cd ../start| - repo > cd ./..|/game]
+two up at once 1: cd ./wip -> went to <here>/game/wip; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>/game/wip]; draws 0 rects, 0 labels, 0 curves #cbf29ce4, 1.0000 at 0.00,0.00; is at <here>/game/wip [graph > cd ../start| - repo > cd ..|/game > cd .|/wip]
+two up at once 2: cd .. -> went up a level; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>/game]; draws 21 rects, 14 labels, 0 curves #dd38e9a0, 1.0000 at 184.00,192.00; is at <here>/game [graph > cd ../start| - repo > cd ..|/game]
 two up at once 3: cd .. -> went up a level; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>]; draws 12 rects, 13 labels, 2 curves #a12cb1e0, 1.0000 at 184.00,204.00; is at <here> [graph > cd ../start| - repo]
 two up at once 4: cd .. -> <here> is as far up as cd .. goes: its repository's top, or outside one the first folder gone into; cd <path> goes anywhere; sent [ide: panel show ide.graph]
 up from the view to its host, and on 1: cd .. -> went up a level; sent [ide: panel show ide.graph] [view switch]; draws 9 rects, 8 labels, 0 curves #54c76500, 1.0000 at 256.00,228.00; is at no folder [graph]
 up from the view to its host, and on 2: cd -> /
-up from the view to its host, and on 3: cd ide -> went into ide; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>/ide]; draws 0 rects, 0 labels, 0 curves #cbf29ce4, 1.0000 at 0.00,0.00; is at <here>/ide [graph > cd <here>/start| - repo > cd <here>|/ide]
-up from the view to its host, and on 4: cd .. -> went up a level; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>]; draws 12 rects, 13 labels, 2 curves #a12cb1e0, 1.0000 at 184.00,204.00; is at <here> [graph > cd <here>/start| - repo]
-up from the view to its host, and on 5: cd game -> went to <here>/game; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>/game]; draws 21 rects, 14 labels, 0 curves #dd38e9a0, 1.0000 at 184.00,192.00; is at <here>/game [graph > cd <here>/start| - repo > cd <here>|/game]
-up from the view to its host, and on 6: cd .. -> went up a level; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>]; draws 12 rects, 13 labels, 2 curves #a12cb1e0, 1.0000 at 184.00,204.00; is at <here> [graph > cd <here>/start| - repo]
+up from the view to its host, and on 3: cd ide -> went into ide; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>/ide]; draws 0 rects, 0 labels, 0 curves #cbf29ce4, 1.0000 at 0.00,0.00; is at <here>/ide [graph > cd .| - repo > cd ..|/ide]
+up from the view to its host, and on 4: cd .. -> went up a level; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>]; draws 12 rects, 13 labels, 2 curves #a12cb1e0, 1.0000 at 184.00,204.00; is at <here> [graph > cd .| - repo]
+up from the view to its host, and on 5: cd game -> went to <here>/game; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>/game]; draws 21 rects, 14 labels, 0 curves #dd38e9a0, 1.0000 at 184.00,192.00; is at <here>/game [graph > cd .| - repo > cd ..|/game]
+up from the view to its host, and on 6: cd .. -> went up a level; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>]; draws 12 rects, 13 labels, 2 curves #a12cb1e0, 1.0000 at 184.00,204.00; is at <here> [graph > cd .| - repo]
 up from the view to its host, and on 7: cd .. -> <here> is as far up as cd .. goes: its repository's top, or outside one the first folder gone into; cd <path> goes anywhere; sent [ide: panel show ide.graph]
 up from the view to its host, and on 8: cd .. -> <here> is as far up as cd .. goes: its repository's top, or outside one the first folder gone into; cd <path> goes anywhere; sent [ide: panel show ide.graph]
-what a node holds outside it 1: cd draw -> went into draw; sent [ide: panel show ide.graph] [ide: param set ide.graph inside draw]; draws 9 rects, 5 labels, 0 curves #013389e1, 1.0000 at 328.00,192.00; is at <here>/game/draw [graph > cd ../start| - game > cd ./.| - draw]
+what a node holds outside it 1: cd draw -> went into draw; sent [ide: panel show ide.graph] [ide: param set ide.graph inside draw]; draws 9 rects, 5 labels, 0 curves #013389e1, 1.0000 at 328.00,192.00; is at <here>/game/draw [graph > cd ../start| - game > cd .| - draw]
 what a node holds outside it 2: cd outside -> refused: throws runtime_error: "no box the graph shows is named outside; ls lists what is here"
 what a node holds outside it 3: twice draw.tone -> refused: throws logic_error: "no label says draw.tone"
 what a node holds outside it 4: release -> 
 with another line in its frame 1: together cd ../lib/ | cd .. -> went to <here>/lib | went up a level; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>/lib] [ide: panel show ide.graph] [ide: param set ide.relations folder <here>]; draws 12 rects, 13 labels, 2 curves #a12cb1e0, 1.0000 at 184.00,204.00; is at <here> [graph > cd ../start| - repo]
 with another line in its frame 2: together cd ../lib/ | cd / -> went to <here>/lib | went to <here>, its repository's top; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>/lib] [ide: panel show ide.graph] [ide: param set ide.relations folder <here>]
-with another line in its frame 3: together cd ../game/draw/ | cd shade -> went to <here>/game/draw | went to <here>/game/draw/shade; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>/game/draw] [ide: panel show ide.graph] [ide: param set ide.relations folder <here>/game/draw/shade]; draws 3 rects, 1 labels, 0 curves #7e4a49dc, 1.0000 at 328.00,264.00; is at <here>/game/draw/shade [graph > cd ../start| - repo > cd ./..|/game > cd ./.|/draw > cd ./draw|/shade]
+with another line in its frame 3: together cd ../game/draw/ | cd shade -> went to <here>/game/draw | went to <here>/game/draw/shade; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>/game/draw] [ide: panel show ide.graph] [ide: param set ide.relations folder <here>/game/draw/shade]; draws 3 rects, 1 labels, 0 curves #7e4a49dc, 1.0000 at 328.00,264.00; is at <here>/game/draw/shade [graph > cd ../start| - repo > cd ..|/game > cd .|/draw > cd ./draw|/shade]
 with another line in its frame 4: together cd / | cd .. -> went to <here>, its repository's top | <here> is as far up as cd .. goes: its repository's top, or outside one the first folder gone into; cd <path> goes anywhere; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>] [ide: panel show ide.graph]; draws 12 rects, 13 labels, 2 curves #a12cb1e0, 1.0000 at 184.00,204.00; is at <here> [graph > cd ../start| - repo]
 with no panel to show 1: ide: param set ide.graph kind map -> ; draws 25 rects, 17 labels, 9 curves #85e6a434, 1.0000 at 172.00,138.00; is at <here>/game [map > cd ../start| - game]
-with no panel to show 2: cd draw -> went into draw; sent [ide: panel show ide.graph] [ide: param set ide.graph inside draw]; draws 9 rects, 5 labels, 0 curves #013389e1, 1.0000 at 328.00,192.00; is at <here>/game/draw [map > cd ../start| - game > cd ./.| - draw]
+with no panel to show 2: cd draw -> went into draw; sent [ide: panel show ide.graph] [ide: param set ide.graph inside draw]; draws 9 rects, 5 labels, 0 curves #013389e1, 1.0000 at 328.00,192.00; is at <here>/game/draw [map > cd ../start| - game > cd .| - draw]
 with no panel to show 3: cd .. -> went up a level; sent [ide: panel show ide.graph] [ide: param unset ide.graph inside]; draws 25 rects, 17 labels, 9 curves #85e6a434, 1.0000 at 172.00,138.00; is at <here>/game [map > cd ../start| - game]
 
 ## Graph.cpp/graph pin and graph preview
 a file gone 1: graph preview sim/Sim.comp -> showed sim/Sim.comp behind sim's rows; sent [ide: param set ide.graph previews sim/Sim.comp]; draws 26 rects, 26 labels, 9 curves #b4fcf5a4, 1.0000 at 100.00,114.00; is at <here>/game [graph > cd ../start| - game]
 a file gone 2: deletes sim/Sim.comp -> 
-a file gone 3: view switch inner -> ; draws 6 rects, 3 labels, 0 curves #56e113b3, 1.0000 at 328.00,228.00; is at <here>/game/inner [graph > cd ../../start| - game > cd ./..| - inner]; logged error: <here>/game/inner/sim/Sim.comp: cannot be read
+a file gone 3: view switch inner -> ; draws 6 rects, 3 labels, 0 curves #56e113b3, 1.0000 at 328.00,228.00; is at <here>/game/inner [graph > cd ../../start| - game > cd ..| - inner]; logged error: <here>/game/inner/sim/Sim.comp: cannot be read
 a file gone 4: view switch game -> ; draws 25 rects, 17 labels, 9 curves #85e6a434, 1.0000 at 172.00,138.00; is at <here>/game [graph > cd ../start| - game]
 a file's rows 1: graph preview sim/Sim.comp -> showed sim/Sim.comp behind sim's rows; sent [ide: param set ide.graph previews sim/Sim.comp]; draws 26 rects, 26 labels, 9 curves #b4fcf5a4, 1.0000 at 100.00,114.00; is at <here>/game [graph > cd ../start| - game]
 a file's rows 2: graph preview sim/Sim.comp 2-4 -> showed sim/Sim.comp:2-4 behind sim's rows; sent [ide: param set ide.graph previews sim/Sim.comp:2-4]; draws 26 rects, 22 labels, 9 curves #7c6d2d2b, 1.0000 at 100.00,146.00
@@ -317,7 +317,7 @@ a lone stage that does not draw 7: alone it draws nothing -> ; draws 36 rects, 1
 a lone stage that does not draw 8: graph preview lone/Lone.frag -> hid lone/Lone.frag's rows behind lone's; sent [ide: param unset ide.graph previews]; draws 33 rects, 18 labels, 9 curves #8a08b2ae, 1.0000 at 88.00,174.00
 an image 1: graph preview sim.canvas -> showed sim.canvas behind sim's rows; sent [ide: param set ide.graph previews sim.canvas]; draws 28 rects, 18 labels, 9 curves #f33a6575, 1.0000 at 100.00,138.00, images 3 at 225,309 94x70 from 0.00,0.00 to 1.00,1.00; is at <here>/game [graph > cd ../start| - game]
 an image 2: graph preview draw.shade.glow -> showed draw.shade.glow behind draw's rows; sent [ide: param set ide.graph previews sim.canvas,draw.shade.glow]; draws 31 rects, 19 labels, 9 curves #6f772ec9, 1.0000 at 88.00,138.00, images 3 at 213,309 94x70 from 0.00,0.00 to 1.00,1.00, 4 at 669,333 118x70 from 0.00,0.00 to 1.00,1.00
-an image 3: cd draw -> went into draw; sent [ide: panel show ide.graph] [ide: param set ide.graph inside draw]; draws 12 rects, 6 labels, 0 curves #96d316a3, 1.0000 at 316.00,156.00, images 4 at 441,303 118x70 from 0.00,0.00 to 1.00,1.00; is at <here>/game/draw [graph > cd ../start| - game > cd ./.| - draw]
+an image 3: cd draw -> went into draw; sent [ide: panel show ide.graph] [ide: param set ide.graph inside draw]; draws 12 rects, 6 labels, 0 curves #96d316a3, 1.0000 at 316.00,156.00, images 4 at 441,303 118x70 from 0.00,0.00 to 1.00,1.00; is at <here>/game/draw [graph > cd ../start| - game > cd .| - draw]
 an image 4: cd .. -> went up a level; sent [ide: panel show ide.graph] [ide: param unset ide.graph inside]; draws 31 rects, 19 labels, 9 curves #6f772ec9, 1.0000 at 88.00,138.00, images 3 at 213,309 94x70 from 0.00,0.00 to 1.00,1.00, 4 at 669,333 118x70 from 0.00,0.00 to 1.00,1.00; is at <here>/game [graph > cd ../start| - game]
 an image 5: graph preview sim.canvas -> hid sim.canvas behind sim's rows; sent [ide: param set ide.graph previews draw.shade.glow]; draws 28 rects, 18 labels, 9 curves #6d31363f, 1.0000 at 160.00,138.00, images 4 at 597,333 118x70 from 0.00,0.00 to 1.00,1.00
 an image 6: graph preview draw.shade.glow -> hid draw.shade.glow behind draw's rows; sent [ide: param unset ide.graph previews]; draws 25 rects, 17 labels, 9 curves #85e6a434, 1.0000 at 172.00,138.00
@@ -367,14 +367,14 @@ the toggle that hands an image the pointer 6: press sim 66,0 -> sent [ide: param
 the toggle that hands an image the pointer 7: release -> 
 
 ## Graph.cpp/graph show
-in a node's folder 1: graph show draw/Draw.vert -> showed <here>/game/draw/Draw.vert in the graph; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>/game/draw] [game: select draw]; draws 9 rects, 4 labels, 0 curves #2f263a10, 1.0000 at 328.00,144.00; is at <here>/game/draw [graph > cd ../start| - repo > cd ./..|/game > cd ./.|/draw]
+in a node's folder 1: graph show draw/Draw.vert -> showed <here>/game/draw/Draw.vert in the graph; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>/game/draw] [game: select draw]; draws 9 rects, 4 labels, 0 curves #2f263a10, 1.0000 at 328.00,144.00; is at <here>/game/draw [graph > cd ../start| - repo > cd ..|/game > cd .|/draw]
 in a node's folder 2: selected -> draw
 in a node's folder 3: graph show sim -> showed <here>/game/sim in the graph; sent [ide: panel show ide.graph] [ide: param unset ide.relations folder] [game: select sim]; draws 25 rects, 17 labels, 9 curves #6160135f, 1.0000 at 328.00,216.00; is at <here>/game [graph > cd ../start| - game]
-outside the view 1: graph show ../lib/Lib.h -> showed <here>/lib/Lib.h in the graph; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>/lib] [game: select repo/lib/Lib.h]; draws 3 rects, 1 labels, 0 curves #80885724, 1.0000 at 340.00,264.00; is at <here>/lib [graph > cd ../start| - repo > cd ./..|/lib]
+outside the view 1: graph show ../lib/Lib.h -> showed <here>/lib/Lib.h in the graph; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>/lib] [game: select repo/lib/Lib.h]; draws 3 rects, 1 labels, 0 curves #80885724, 1.0000 at 340.00,264.00; is at <here>/lib [graph > cd ../start| - repo > cd ..|/lib]
 outside the view 2: selected -> <here>/lib/Lib.h
 outside the view 3: graph show ../README.md -> showed <here>/README.md in the graph; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>] [game: select repo/README.md]; draws 12 rects, 13 labels, 2 curves #4f03f18a, 1.0000 at 40.00,264.00; is at <here> [graph > cd ../start| - repo]
 outside the view 4: graph show ../lib -> showed <here>/lib in the graph; sent [ide: panel show ide.graph] [game: select repo/lib]; draws 12 rects, 13 labels, 2 curves #cc433fbe, 1.0000 at 340.00,252.00
-shown, and then moved by hand 1: graph show ../lib/Lib.h -> showed <here>/lib/Lib.h in the graph; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>/lib] [game: select repo/lib/Lib.h]; draws 3 rects, 1 labels, 0 curves #80885724, 1.0000 at 340.00,264.00; is at <here>/lib [graph > cd ../start| - repo > cd ./..|/lib]
+shown, and then moved by hand 1: graph show ../lib/Lib.h -> showed <here>/lib/Lib.h in the graph; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>/lib] [game: select repo/lib/Lib.h]; draws 3 rects, 1 labels, 0 curves #80885724, 1.0000 at 340.00,264.00; is at <here>/lib [graph > cd ../start| - repo > cd ..|/lib]
 shown, and then moved by hand 2: press ground -> sent [game: select]; draws 3 rects, 1 labels, 0 curves #2c35c668, 1.0000 at 340.00,264.00
 shown, and then moved by hand 3: to by 40,30 -> ; draws 3 rects, 1 labels, 0 curves #acb31f20, 1.0000 at 380.00,294.00
 shown, and then moved by hand 4: release -> 
@@ -396,16 +396,16 @@ where it shows already 7: graph show inner -> showed <here>/game/inner in the gr
 where it shows already 8: selected -> inner
 
 ## Graph.cpp/its params
-a table's heat, in a folder 10: cd sim -> went to <here>/game/sim; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>/game/sim]; draws 3 rects, 1 labels, 0 curves #f786a5fe, 1.0000 at 328.00,264.00; is at <here>/game/sim [graph > cd <here>/start| - repo > cd <here>|/game > cd <here>/game|/sim]
+a table's heat, in a folder 10: cd sim -> went to <here>/game/sim; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>/game/sim]; draws 3 rects, 1 labels, 0 curves #f786a5fe, 1.0000 at 328.00,264.00; is at <here>/game/sim [graph > cd .| - repo > cd ..|/game > cd ../game|/sim]
 a table's heat, in a folder 11: to Sim.comp -> ; draws 11 rects, 1 labels, 0 curves #85e3a008, 1.0000 at 328.00,264.00, tip 64x64 at 488,366 [Sim.comp|sizes|lines: 6|unrun: 2]
 a table's heat, in a folder 1: cd .. -> went up a level; sent [ide: panel show ide.graph] [view switch]; draws 9 rects, 8 labels, 0 curves #54c76500, 1.0000 at 256.00,228.00; is at no folder [graph]
-a table's heat, in a folder 2: cd .. -> went up a level; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>]; draws 12 rects, 13 labels, 2 curves #a12cb1e0, 1.0000 at 184.00,204.00; is at <here> [graph > cd <here>/start| - repo]
+a table's heat, in a folder 2: cd .. -> went up a level; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>]; draws 12 rects, 13 labels, 2 curves #a12cb1e0, 1.0000 at 184.00,204.00; is at <here> [graph > cd .| - repo]
 a table's heat, in a folder 3: frame -> 
 a table's heat, in a folder 4: ide: param set ide.graph table ../tables/sizes.tsv -> 
 a table's heat, in a folder 5: ide: param set ide.graph table_root game -> 
 a table's heat, in a folder 6: ide: param set ide.graph heat lines -> ; draws 12 rects, 13 labels, 2 curves #3c9f7333, 1.0000 at 184.00,204.00
 a table's heat, in a folder 7: to game -> ; draws 20 rects, 13 labels, 2 curves #2c783df2, 1.0000 at 184.00,204.00, tip 360x112 at 488,306 [game|failed: Shade.comp:2: a word it does not know|cpu 0.250 ms a frame, 0.000 the last frame|gpu 0.500 ms a frame, 0.000 the last frame|sizes of 6 files|lines: 20|unrun: 12]
-a table's heat, in a folder 8: cd game -> went to <here>/game; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>/game]; draws 29 rects, 14 labels, 0 curves #c7459a56, 1.0000 at 184.00,192.00, tip 152x32 at 488,306 [inner|sizes: no row of it]; is at <here>/game [graph > cd <here>/start| - repo > cd <here>|/game]
+a table's heat, in a folder 8: cd game -> went to <here>/game; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>/game]; draws 29 rects, 14 labels, 0 curves #c7459a56, 1.0000 at 184.00,192.00, tip 152x32 at 488,306 [inner|sizes: no row of it]; is at <here>/game [graph > cd .| - repo > cd ..|/game]
 a table's heat, in a folder 9: to sim -> ; draws 29 rects, 14 labels, 0 curves #43002250, 1.0000 at 184.00,192.00, tip 336x96 at 264,294 [sim|cpu 0.250 ms a frame, 0.000 the last frame|gpu: its passes are not timed|sizes|lines: 6|unrun: 2]
 a table's heat, its columns named in a row from a # and not at all 1: ide: param set ide.graph table_root game -> ; draws 25 rects, 17 labels, 9 curves #85e6a434, 1.0000 at 172.00,138.00; is at <here>/game [graph > cd ../start| - game]
 a table's heat, its columns named in a row from a # and not at all 2: ide: param set ide.graph table ../tables/headed.tsv -> 
@@ -417,7 +417,7 @@ a table's heat, its columns named in a row from a # and not at all 7: bar -> [gp
 a table's heat, its columns named in a row from a # and not at all 8: to sim -> 
 a table's heat, its path from the repository's top in a view too 10: bar -> [gpu > ide: param set ide.graph heat gpu|cpu > ide: param set ide.graph heat cpu|sizes: unrun, lit > ide: param unset ide.graph heat|manhattan, lit > ide: param set ide.graph manhattan no|extras > ide: param set ide.graph extras yes|isolate, stuck > game: selected|arrange > ide: arrange]
 a table's heat, its path from the repository's top in a view too 11: ide: param set ide.graph heat unrun:4 -> ; draws 33 rects, 17 labels, 9 curves #fa0ac442, 1.0000 at 172.00,138.00, tip 152x32 at 476,264 [inner|sizes: no row of it]
-a table's heat, its path from the repository's top in a view too 12: cd draw -> went into draw; sent [ide: panel show ide.graph] [ide: param set ide.graph inside draw]; draws 9 rects, 5 labels, 0 curves #8e9ec214, 1.0000 at 328.00,192.00; is at <here>/game/draw [graph > cd ../start| - game > cd ./.| - draw]
+a table's heat, its path from the repository's top in a view too 12: cd draw -> went into draw; sent [ide: panel show ide.graph] [ide: param set ide.graph inside draw]; draws 9 rects, 5 labels, 0 curves #8e9ec214, 1.0000 at 328.00,192.00; is at <here>/game/draw [graph > cd ../start| - game > cd .| - draw]
 a table's heat, its path from the repository's top in a view too 13: to Draw.frag -> ; draws 17 rects, 5 labels, 0 curves #68b7b4c6, 1.0000 at 328.00,192.00, tip 72x64 at 488,390 [Draw.frag|sizes|lines: 1|unrun: 1]
 a table's heat, its path from the repository's top in a view too 14: ide: param set ide.graph heat nothere -> ; draws 17 rects, 5 labels, 0 curves #e63a8420, 1.0000 at 328.00,192.00; logged error: table ../tables/sizes.tsv: it names no column nothere; a column is named in its first row, or by its number, the first after the path 1
 a table's heat, its path from the repository's top in a view too 15: ide: param set ide.graph table ../tables/nothere.tsv -> ; logged error: table ../tables/nothere.tsv: no file <there>/tables/nothere.tsv; its path counts from the top of the repository shown, and outside one from the view's folder
@@ -443,10 +443,10 @@ an area and a font 6: press ground ->
 an area and a font 7: to by 5,5 -> ; draws 25 rects, 17 labels, 9 curves #7e3e502a, 1.5000 at 263.00,112.00
 an area and a font 8: release -> 
 an area and a font 9: cell 8,16 -> ; draws 25 rects, 17 labels, 9 curves #b5538c29, 1.0000 at 375.00,191.00
-another view current 1: view switch inner -> ; draws 6 rects, 3 labels, 0 curves #56e113b3, 1.0000 at 328.00,228.00; is at <here>/game/inner [graph > cd ../../start| - game > cd ./..| - inner]
+another view current 1: view switch inner -> ; draws 6 rects, 3 labels, 0 curves #56e113b3, 1.0000 at 328.00,228.00; is at <here>/game/inner [graph > cd ../../start| - game > cd ..| - inner]
 another view current 2: view switch ide -> ; draws 22 rects, 13 labels, 9 curves #6c02b2cf, 1.0000 at 112.00,162.00; is at <here>/ide [graph > cd ../start| - ide]
 another view current 3: view switch game -> ; draws 25 rects, 17 labels, 9 curves #85e6a434, 1.0000 at 172.00,138.00; is at <here>/game [graph > cd ../start| - game]
-another view current while it has its own 1: view switch inner -> ; draws 6 rects, 3 labels, 0 curves #56e113b3, 1.0000 at 328.00,228.00; is at <here>/game/inner [graph > cd ../../start| - game > cd ./..| - inner]
+another view current while it has its own 1: view switch inner -> ; draws 6 rects, 3 labels, 0 curves #56e113b3, 1.0000 at 328.00,228.00; is at <here>/game/inner [graph > cd ../../start| - game > cd ..| - inner]
 another view current while it has its own 2: view switch -> 
 another view current while it has its own 3: view switch game -> ; draws 25 rects, 17 labels, 9 curves #85e6a434, 1.0000 at 172.00,138.00; is at <here>/game [graph > cd ../start| - game]
 another view current while it has its own 4: view switch ide -> 
@@ -463,7 +463,7 @@ heat 2: ide: param set ide.graph heat cpu -> ; draws 25 rects, 17 labels, 9 curv
 heat 3: ide: param set ide.graph heat gpu:2 -> ; draws 25 rects, 17 labels, 9 curves #a45f3ecc, 1.0000 at 172.00,138.00
 heat 4: ide: param unset ide.graph heat -> ; draws 25 rects, 17 labels, 9 curves #85e6a434, 1.0000 at 172.00,138.00
 isolate 10: ide: param set ide.graph isolate sim,draw/Draw.frag -> ; draws 14 rects, 11 labels, 14 curves #0b6eb313, 1.0000 at 176.00,222.00
-isolate 11: cd draw -> went into draw; sent [ide: panel show ide.graph] [ide: param set ide.graph inside draw]; draws 3 rects, 1 labels, 0 curves #5e91c2a8, 1.0000 at 328.00,264.00; is at <here>/game/draw [graph > cd ../start| - game > cd ./.| - draw]
+isolate 11: cd draw -> went into draw; sent [ide: panel show ide.graph] [ide: param set ide.graph inside draw]; draws 3 rects, 1 labels, 0 curves #5e91c2a8, 1.0000 at 328.00,264.00; is at <here>/game/draw [graph > cd ../start| - game > cd .| - draw]
 isolate 12: ide: param set ide.graph isolate nothere -> ; draws 20 rects, 9 labels, 6 curves #9dc26935, 1.0000 at 172.00,204.00
 isolate 13: cd .. -> went up a level; sent [ide: panel show ide.graph] [ide: param unset ide.graph inside]; draws 29 rects, 19 labels, 23 curves #30b8097f, 1.0000 at 176.00,142.00; is at <here>/game [graph > cd ../start| - game]
 isolate 14: ide: param set ide.graph isolate inner,notes.txt,wip -> ; draws 9 rects, 6 labels, 0 curves #4f82850a, 1.0000 at 244.00,132.00
@@ -474,20 +474,20 @@ isolate 2: select sim draw -> selected sim, draw; draws 25 rects, 17 labels, 9 c
 isolate 3: bar -> [gpu > ide: param set ide.graph heat gpu|cpu > ide: param set ide.graph heat cpu|manhattan, lit > ide: param set ide.graph manhattan no|extras > ide: param set ide.graph extras yes|isolate > ide: param set ide.graph isolate sim,draw|arrange > ide: arrange]
 isolate 4: ide: param set ide.graph isolate sim,draw -> ; keeps "place /notes.txt = 24 264, place /view.vlp = 24 216, place draw = 336 48, place inner = 168 48, place lone = 24 144, place sim = 24 48, place wip = 168 144"; draws 14 rects, 11 labels, 14 curves #e2c15ca7, 1.0000 at 176.00,222.00
 isolate 5: bar -> [gpu > ide: param set ide.graph heat gpu|cpu > ide: param set ide.graph heat cpu|manhattan, lit > ide: param set ide.graph manhattan no|extras, lit > ide: param set ide.graph extras no|isolate, lit > ide: param unset ide.graph isolate|arrange > ide: arrange]
-isolate 6: cd draw -> went into draw; sent [ide: panel show ide.graph] [ide: param set ide.graph inside draw]; draws 20 rects, 9 labels, 6 curves #d2b36693, 1.0000 at 172.00,204.00; is at <here>/game/draw [graph > cd ../start| - game > cd ./.| - draw]
+isolate 6: cd draw -> went into draw; sent [ide: panel show ide.graph] [ide: param set ide.graph inside draw]; draws 20 rects, 9 labels, 6 curves #d2b36693, 1.0000 at 172.00,204.00; is at <here>/game/draw [graph > cd ../start| - game > cd .| - draw]
 isolate 7: select draw.shade -> selected draw.shade; draws 20 rects, 9 labels, 6 curves #9dc26935, 1.0000 at 172.00,204.00
 isolate 8: ide: param set ide.graph isolate draw.shade -> ; draws 14 rects, 7 labels, 6 curves #94b5defa, 1.0000 at 172.00,240.00
 isolate 9: cd .. -> went up a level; sent [ide: panel show ide.graph] [ide: param unset ide.graph inside]; draws 11 rects, 8 labels, 9 curves #0ba9adc8, 1.0000 at 172.00,216.00; is at <here>/game [graph > cd ../start| - game]
 isolate, in a folder 10: ide: param unset ide.graph isolate -> ; keeps "place repo/README.md = 312 24, place repo/game = 168 24, place repo/lib = 24 24, place repo/lib/Lib.h = 24 24, place repo/start = 24 96"
 isolate, in a folder 1: cd .. -> went up a level; sent [ide: panel show ide.graph] [view switch]; draws 9 rects, 8 labels, 0 curves #54c76500, 1.0000 at 256.00,228.00; is at no folder [graph]
-isolate, in a folder 2: cd .. -> went up a level; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>]; draws 12 rects, 13 labels, 2 curves #a12cb1e0, 1.0000 at 184.00,204.00; is at <here> [graph > cd <here>/start| - repo]
+isolate, in a folder 2: cd .. -> went up a level; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>]; draws 12 rects, 13 labels, 2 curves #a12cb1e0, 1.0000 at 184.00,204.00; is at <here> [graph > cd .| - repo]
 isolate, in a folder 3: frame -> 
 isolate, in a folder 4: select repo/lib repo/game -> selected repo/lib, repo/game; draws 12 rects, 13 labels, 2 curves #06639e6b, 1.0000 at 184.00,204.00
 isolate, in a folder 5: bar -> [gpu > ide: param set ide.graph heat gpu|cpu > ide: param set ide.graph heat cpu|manhattan, lit > ide: param set ide.graph manhattan no|extras > ide: param set ide.graph extras yes|isolate > ide: param set ide.graph isolate lib,game|arrange > ide: arrange]
 isolate, in a folder 6: ide: param set ide.graph isolate lib/Lib.h,game/sim -> ; keeps "place repo/README.md = 312 24, place repo/game = 168 24, place repo/lib = 24 24, place repo/start = 24 96"; draws 12 rects, 12 labels, 6 curves #e5c0fdb3, 1.0000 at 172.00,204.00
-isolate, in a folder 7: cd game -> went to <here>/game; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>/game]; draws 7 rects, 4 labels, 5 curves #ea477547, 1.0000 at 256.00,252.00; is at <here>/game [graph > cd <here>/start| - repo > cd <here>|/game]
-isolate, in a folder 8: cd .. -> went up a level; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>]; draws 12 rects, 12 labels, 6 curves #e5c0fdb3, 1.0000 at 172.00,204.00; is at <here> [graph > cd <here>/start| - repo]
-isolate, in a folder 9: cd lib -> went to <here>/lib; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>/lib]; draws 3 rects, 1 labels, 0 curves #2c35c668, 1.0000 at 340.00,264.00; is at <here>/lib [graph > cd <here>/start| - repo > cd <here>|/lib]
+isolate, in a folder 7: cd game -> went to <here>/game; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>/game]; draws 7 rects, 4 labels, 5 curves #ea477547, 1.0000 at 256.00,252.00; is at <here>/game [graph > cd .| - repo > cd ..|/game]
+isolate, in a folder 8: cd .. -> went up a level; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>]; draws 12 rects, 12 labels, 6 curves #e5c0fdb3, 1.0000 at 172.00,204.00; is at <here> [graph > cd .| - repo]
+isolate, in a folder 9: cd lib -> went to <here>/lib; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>/lib]; draws 3 rects, 1 labels, 0 curves #2c35c668, 1.0000 at 340.00,264.00; is at <here>/lib [graph > cd .| - repo > cd ..|/lib]
 layers 1: ide: param set ide.graph relations flow -> ; draws 25 rects, 17 labels, 9 curves #85e6a434, 1.0000 at 172.00,138.00; is at <here>/game [graph > cd ../start| - game]
 layers 2: ide: param set ide.graph relations code,docs -> ; draws 21 rects, 17 labels, 0 curves #8cc5287c, 1.0000 at 172.00,132.00
 layers 3: ide: param set ide.graph relations none -> 
@@ -546,7 +546,7 @@ in a hidden panel 1: select sim -> selected sim; draws 25 rects, 17 labels, 9 cu
 in a hidden panel 2: key right -> ; keeps "place /notes.txt = 24 264, place /view.vlp = 24 216, place draw = 336 48, place inner = 168 48, place lone = 24 144, place sim = 48 48, place wip = 168 144"; draws 25 rects, 17 labels, 9 curves #5d485f6b, 1.0000 at 172.00,138.00
 in a hidden panel 3: area 0,0 -> ; draws 0 rects, 0 labels, 0 curves #cbf29ce4, 1.0000 at 172.00,138.00
 in a hidden panel 4: key right -> ; keeps "place /notes.txt = 24 264, place /view.vlp = 24 216, place draw = 336 48, place inner = 168 48, place lone = 24 144, place sim = 72 48, place wip = 168 144"
-in a hidden panel 5: cd ../lib -> went to <here>/lib; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>/lib]; keeps ""; is at <here>/lib [graph > cd ../start| - repo > cd ./..|/lib]
+in a hidden panel 5: cd ../lib -> went to <here>/lib; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>/lib]; keeps ""; is at <here>/lib [graph > cd ../start| - repo > cd ..|/lib]
 in a hidden panel 6: select repo/lib/Lib.h -> selected repo/lib/Lib.h
 in a hidden panel 7: selected -> <here>/lib/Lib.h
 in a hidden panel 8: key right -> 
@@ -554,13 +554,13 @@ in a hidden panel 9: key left ->
 in and up 10: key , -> 
 in and up 1: key . -> ; draws 25 rects, 17 labels, 9 curves #85e6a434, 1.0000 at 172.00,138.00; is at <here>/game [graph > cd ../start| - game]
 in and up 2: select sim -> selected sim; draws 25 rects, 17 labels, 9 curves #13103d03, 1.0000 at 172.00,138.00
-in and up 3: key . -> sent [ide: param set ide.graph inside sim]; draws 3 rects, 1 labels, 0 curves #981dfc30, 1.0000 at 328.00,264.00; is at <here>/game/sim [graph > cd ../start| - game > cd ./.| - sim]
+in and up 3: key . -> sent [ide: param set ide.graph inside sim]; draws 3 rects, 1 labels, 0 curves #981dfc30, 1.0000 at 328.00,264.00; is at <here>/game/sim [graph > cd ../start| - game > cd .| - sim]
 in and up 4: select draw -> selected draw
 in and up 5: key . -> 
 in and up 6: key . -> 
 in and up 7: key , -> sent [ide: param unset ide.graph inside]; draws 25 rects, 17 labels, 9 curves #1dd68382, 1.0000 at 172.00,138.00; is at <here>/game [graph > cd ../start| - game]
 in and up 8: key , -> sent [view switch]; draws 9 rects, 8 labels, 0 curves #54c76500, 1.0000 at 256.00,228.00; is at no folder [graph]
-in and up 9: key , -> sent [ide: param set ide.relations folder <here>]; draws 12 rects, 13 labels, 2 curves #a12cb1e0, 1.0000 at 184.00,204.00; is at <here> [graph > cd <here>/start| - repo]
+in and up 9: key , -> sent [ide: param set ide.relations folder <here>]; draws 12 rects, 13 labels, 2 curves #a12cb1e0, 1.0000 at 184.00,204.00; is at <here> [graph > cd .| - repo]
 taken back and made again 10: key z -> ; keeps "place /notes.txt = 24 264, place /view.vlp = 24 216, place draw = 336 48, place inner = 168 48, place lone = 24 144, place sim = 48 72, place wip = 168 144"; draws 25 rects, 17 labels, 9 curves #196b66f8, 1.0000 at 172.00,138.00
 taken back and made again 11: key z -> sent [type redo]
 taken back and made again 12: free shift -> 
@@ -589,24 +589,24 @@ taken back beside a line's step 7: hold shift ->
 taken back beside a line's step 8: key z -> sent [type redo]
 taken back beside a line's step 9: free shift -> 
 two of one frame 1: key , , -> sent [view switch] [view switch]; draws 9 rects, 8 labels, 0 curves #54c76500, 1.0000 at 256.00,228.00; is at no folder [graph]
-two of one frame 2: key , , -> sent [ide: param set ide.relations folder <here>] [ide: param set ide.relations folder <here>]; draws 12 rects, 13 labels, 2 curves #a12cb1e0, 1.0000 at 184.00,204.00; is at <here> [graph > cd <here>/start| - repo]
+two of one frame 2: key , , -> sent [ide: param set ide.relations folder <here>] [ide: param set ide.relations folder <here>]; draws 12 rects, 13 labels, 2 curves #a12cb1e0, 1.0000 at 184.00,204.00; is at <here> [graph > cd .| - repo]
 two of one frame 3: key , , -> 
 what the pointer is on, with none selected 1: to draw -> ; draws 33 rects, 17 labels, 9 curves #6ea55482, 1.0000 at 172.00,138.00, tip 360x48 at 252,264 [draw|failed: Shade.comp:2: a word it does not know|gpu 0.500 ms a frame, 0.000 the last frame]; is at <here>/game [graph > cd ../start| - game]
-what the pointer is on, with none selected 2: key . -> sent [ide: param set ide.graph inside draw]; draws 9 rects, 5 labels, 0 curves #013389e1, 1.0000 at 328.00,192.00; is at <here>/game/draw [graph > cd ../start| - game > cd ./.| - draw]
+what the pointer is on, with none selected 2: key . -> sent [ide: param set ide.graph inside draw]; draws 9 rects, 5 labels, 0 curves #013389e1, 1.0000 at 328.00,192.00; is at <here>/game/draw [graph > cd ../start| - game > cd .| - draw]
 what the pointer is on, with none selected 3: key , -> sent [ide: param unset ide.graph inside]; draws 33 rects, 17 labels, 9 curves #6ea55482, 1.0000 at 172.00,138.00, tip 360x48 at 252,264 [draw|failed: Shade.comp:2: a word it does not know|gpu 0.500 ms a frame, 0.000 the last frame]; is at <here>/game [graph > cd ../start| - game]
 what the pointer is on, with none selected 4: to inner -> ; draws 33 rects, 17 labels, 9 curves #c8786afb, 1.0000 at 172.00,138.00
-what the pointer is on, with none selected 5: key . -> sent [ide: param set ide.relations folder <here>/game/inner]; draws 6 rects, 3 labels, 0 curves #9b6058d5, 1.0000 at 328.00,228.00; is at <here>/game/inner [graph > cd ../start| - repo > cd ./..|/game > cd ./.|/inner]
-what the pointer is on, with none selected 6: key , -> sent [ide: param set ide.relations folder <here>/game]; draws 21 rects, 14 labels, 0 curves #dd38e9a0, 1.0000 at 184.00,192.00; is at <here>/game [graph > cd ../start| - repo > cd ./..|/game]
+what the pointer is on, with none selected 5: key . -> sent [ide: param set ide.relations folder <here>/game/inner]; draws 6 rects, 3 labels, 0 curves #9b6058d5, 1.0000 at 328.00,228.00; is at <here>/game/inner [graph > cd ../start| - repo > cd ..|/game > cd .|/inner]
+what the pointer is on, with none selected 6: key , -> sent [ide: param set ide.relations folder <here>/game]; draws 21 rects, 14 labels, 0 curves #dd38e9a0, 1.0000 at 184.00,192.00; is at <here>/game [graph > cd ../start| - repo > cd ..|/game]
 
 ## Graph.cpp/select, selected and select find
 a selection as the level changes 1: select sim draw -> selected sim, draw; draws 25 rects, 17 labels, 9 curves #5aebfb8d, 1.0000 at 172.00,138.00; is at <here>/game [graph > cd ../start| - game]
-a selection as the level changes 2: cd draw -> went into draw; sent [ide: panel show ide.graph] [ide: param set ide.graph inside draw]; draws 9 rects, 5 labels, 0 curves #013389e1, 1.0000 at 328.00,192.00; is at <here>/game/draw [graph > cd ../start| - game > cd ./.| - draw]
+a selection as the level changes 2: cd draw -> went into draw; sent [ide: panel show ide.graph] [ide: param set ide.graph inside draw]; draws 9 rects, 5 labels, 0 curves #013389e1, 1.0000 at 328.00,192.00; is at <here>/game/draw [graph > cd ../start| - game > cd .| - draw]
 a selection as the level changes 3: selected -> sim\ndraw
 a selection as the level changes 4: cd .. -> went up a level; sent [ide: panel show ide.graph] [ide: param unset ide.graph inside]; draws 25 rects, 17 labels, 9 curves #5aebfb8d, 1.0000 at 172.00,138.00; is at <here>/game [graph > cd ../start| - game]
 a selection as the level changes 5: selected -> sim\ndraw
 a selection as the level changes 6: cd .. -> went up a level; sent [ide: panel show ide.graph] [view switch]; draws 9 rects, 8 labels, 0 curves #54c76500, 1.0000 at 256.00,228.00; is at no folder [graph]
 a selection as the level changes 7: selected -> nothing is selected
-a selection as the level changes 8: cd game -> went into game; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>/game]; draws 21 rects, 14 labels, 0 curves #dd38e9a0, 1.0000 at 184.00,192.00; is at <here>/game [graph > cd <here>/start| - repo > cd <here>|/game]
+a selection as the level changes 8: cd game -> went into game; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>/game]; draws 21 rects, 14 labels, 0 curves #dd38e9a0, 1.0000 at 184.00,192.00; is at <here>/game [graph > cd .| - repo > cd ..|/game]
 a selection as the level changes 9: selected -> nothing is selected
 by name 10: selected -> inner
 by name 11: select draw.shade -> selected draw.shade; draws 25 rects, 17 labels, 9 curves #bf13f4d9, 1.0000 at 172.00,138.00
@@ -633,7 +633,7 @@ found, round and round 6: select find node -> found node in inner; sent [game: s
 found, round and round 7: select find node -> found node in wip; sent [game: select wip]; draws 25 rects, 17 labels, 9 curves #a8bd8481, 1.0000 at 172.00,138.00
 found, round and round 8: select find nothere -> no box the graph shows holds nothere
 found, round and round 9: selected -> wip
-in a folder 1: cd ../lib -> went to <here>/lib; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>/lib]; draws 3 rects, 1 labels, 0 curves #2c35c668, 1.0000 at 340.00,264.00; is at <here>/lib [graph > cd ../start| - repo > cd ./..|/lib]
+in a folder 1: cd ../lib -> went to <here>/lib; sent [ide: panel show ide.graph] [ide: param set ide.relations folder <here>/lib]; draws 3 rects, 1 labels, 0 curves #2c35c668, 1.0000 at 340.00,264.00; is at <here>/lib [graph > cd ../start| - repo > cd ..|/lib]
 in a folder 2: select sim -> selected sim
 in a folder 3: select repo/lib/Lib.h -> selected repo/lib/Lib.h; draws 3 rects, 1 labels, 0 curves #80885724, 1.0000 at 340.00,264.00
 in a folder 4: selected -> <here>/lib/Lib.h
@@ -659,14 +659,14 @@ about the ground 4: key h -> ; draws 25 rects, 17 labels, 9 curves #85e6a434, 1.
 into a node and out 1: to draw -> ; draws 33 rects, 17 labels, 9 curves #6ea55482, 1.0000 at 172.00,138.00, tip 360x48 at 252,264 [draw|failed: Shade.comp:2: a word it does not know|gpu 0.500 ms a frame, 0.000 the last frame]; is at <here>/game [graph > cd ../start| - game]
 into a node and out 2: wheel 3 -> ; draws 33 rects, 17 labels, 9 curves #ce4bf769, 1.3310 at 54.16,118.14, tip 360x48 at 252,264 [draw|failed: Shade.comp:2: a word it does not know|gpu 0.500 ms a frame, 0.000 the last frame]
 into a node and out 3: wheel 3 -> ; draws 33 rects, 16 labels, 9 curves #1a94423c, 1.7716 at -102.68,91.71, tip 360x48 at 252,264 [draw|failed: Shade.comp:2: a word it does not know|gpu 0.500 ms a frame, 0.000 the last frame]
-into a node and out 4: wheel 9 -> sent [ide: param set ide.graph inside draw]; draws 9 rects, 5 labels, 0 curves #013389e1, 1.0000 at 328.00,192.00; is at <here>/game/draw [graph > cd ../start| - game > cd ./.| - draw]
+into a node and out 4: wheel 9 -> sent [ide: param set ide.graph inside draw]; draws 9 rects, 5 labels, 0 curves #013389e1, 1.0000 at 328.00,192.00; is at <here>/game/draw [graph > cd ../start| - game > cd .| - draw]
 into a node and out 5: wheel -3 -> ; draws 9 rects, 5 labels, 0 curves #542ee064, 0.7513 at 377.74,193.49
 into a node and out 6: wheel -30 -> sent [ide: param unset ide.graph inside]; draws 20 rects, 10 labels, 9 curves #27b8185a, 2.4793 at -424.07,-40.02, tip 360x48 at 252,264 [draw|failed: Shade.comp:2: a word it does not know|gpu 0.500 ms a frame, 0.000 the last frame]; is at <here>/game [graph > cd ../start| - game]
 into a node and out 7: wheel -3 -> ; draws 33 rects, 13 labels, 9 curves #12936603, 1.8628 at -187.30,19.17, tip 360x48 at 252,264 [draw|failed: Shade.comp:2: a word it does not know|gpu 0.500 ms a frame, 0.000 the last frame]
 into a node and out 8: wheel -30 -> sent [view switch]; draws 17 rects, 8 labels, 0 curves #f6327f8d, 2.4793 at -7.54,19.49, tip 360x64 at 252,264 [game|failed: Shade.comp:2: a word it does not know|cpu 0.250 ms a frame, 0.000 the last frame|gpu 0.500 ms a frame, 0.000 the last frame]; is at no folder [graph]
 into a view 1: to inner -> ; draws 33 rects, 17 labels, 9 curves #c8786afb, 1.0000 at 172.00,138.00; is at <here>/game [graph > cd ../start| - game]
-into a view 2: wheel 40 -> sent [ide: param set ide.relations folder <here>/game/inner]; draws 6 rects, 3 labels, 0 curves #9b6058d5, 1.0000 at 328.00,228.00; is at <here>/game/inner [graph > cd ../start| - repo > cd ./..|/game > cd ./.|/inner]
-into a view 3: wheel -60 -> sent [ide: param set ide.relations folder <here>/game]; draws 29 rects, 13 labels, 0 curves #f554501f, 2.4793 at -175.54,49.24; is at <here>/game [graph > cd ../start| - repo > cd ./..|/game]
+into a view 2: wheel 40 -> sent [ide: param set ide.relations folder <here>/game/inner]; draws 6 rects, 3 labels, 0 curves #9b6058d5, 1.0000 at 328.00,228.00; is at <here>/game/inner [graph > cd ../start| - repo > cd ..|/game > cd .|/inner]
+into a view 3: wheel -60 -> sent [ide: param set ide.relations folder <here>/game]; draws 29 rects, 13 labels, 0 curves #f554501f, 2.4793 at -175.54,49.24; is at <here>/game [graph > cd ../start| - repo > cd ..|/game]
 into a view 4: frame -> 
 out of the area 1: to 5,5 -> ; draws 25 rects, 17 labels, 9 curves #85e6a434, 1.0000 at 172.00,138.00; is at <here>/game [graph > cd ../start| - game]
 out of the area 2: wheel 3 -> 
@@ -693,7 +693,7 @@ each line to the one in focus 1: select sim -> selected sim; draws 25 rects, 17 
 each line to the one in focus 2: focus ide.graph2 -> 
 each line to the one in focus 3: selected -> nothing is selected
 each line to the one in focus 4: select draw -> selected draw; draws in the second 25 rects, 17 labels, 9 curves #2740f849, 1.0000 at 172.00,138.00
-each line to the one in focus 5: cd draw -> went into draw; sent [ide: panel show ide.graph2] [ide: param set ide.graph2 inside draw]; draws in the second 9 rects, 5 labels, 0 curves #884ee009, 1.0000 at 328.00,192.00; is in the second at <here>/game/draw [graph > cd ../../start| - game > cd ./..| - draw]
+each line to the one in focus 5: cd draw -> went into draw; sent [ide: panel show ide.graph2] [ide: param set ide.graph2 inside draw]; draws in the second 9 rects, 5 labels, 0 curves #884ee009, 1.0000 at 328.00,192.00; is in the second at <here>/game/draw [graph > cd ../../start| - game > cd ..| - draw]
 each line to the one in focus 6: focus ide.graph -> 
 each line to the one in focus 7: selected -> sim
 each line to the one in focus 8: cd -> <here>/game
@@ -701,17 +701,17 @@ each line to the one in focus 9: focus ide.terminal ->
 
 ## Graph.cpp/what it keeps
 a mistake in it 1: writes place sim = here -> ; keeps "place sim = here"; draws 25 rects, 17 labels, 9 curves #85e6a434, 1.0000 at 172.00,138.00; is at <here>/game [graph > cd ../start| - game]
-a mistake in it 2: view switch inner -> ; keeps ""; draws 6 rects, 3 labels, 0 curves #56e113b3, 1.0000 at 328.00,228.00; is at <here>/game/inner [graph > cd ../../start| - game > cd ./..| - inner]
+a mistake in it 2: view switch inner -> ; keeps ""; draws 6 rects, 3 labels, 0 curves #56e113b3, 1.0000 at 328.00,228.00; is at <here>/game/inner [graph > cd ../../start| - game > cd ..| - inner]
 a mistake in it 3: view switch game -> ; keeps "place sim = here"; draws 25 rects, 17 labels, 9 curves #85e6a434, 1.0000 at 172.00,138.00; is at <here>/game [graph > cd ../start| - game]; logged error: graph.ini:1: place sim = here is no place <box> = x y, size <box> = width height nor preview <box> = rows height; the graph lays the boxes out from the graph alone, and keeps the file as it is
 a mistake in it 4: select sim -> selected sim; draws 25 rects, 17 labels, 9 curves #13103d03, 1.0000 at 172.00,138.00
 a mistake in it 5: key right -> ; draws 25 rects, 17 labels, 9 curves #5d485f6b, 1.0000 at 172.00,138.00
 read anew 1: writes place sim = 0 240 -> ; keeps "place sim = 0 240"; draws 25 rects, 17 labels, 9 curves #85e6a434, 1.0000 at 172.00,138.00; is at <here>/game [graph > cd ../start| - game]
-read anew 2: view switch inner -> ; keeps ""; draws 6 rects, 3 labels, 0 curves #56e113b3, 1.0000 at 328.00,228.00; is at <here>/game/inner [graph > cd ../../start| - game > cd ./..| - inner]
+read anew 2: view switch inner -> ; keeps ""; draws 6 rects, 3 labels, 0 curves #56e113b3, 1.0000 at 328.00,228.00; is at <here>/game/inner [graph > cd ../../start| - game > cd ..| - inner]
 read anew 3: view switch game -> ; keeps "place sim = 0 240"; draws 25 rects, 17 labels, 9 curves #b8573288, 1.0000 at 196.00,-102.00; is at <here>/game [graph > cd ../start| - game]
 read anew 4: select sim -> selected sim; draws 25 rects, 17 labels, 9 curves #6a205836, 1.0000 at 196.00,-102.00
 read anew 5: key right -> ; keeps "place /notes.txt = 0 552, place /view.vlp = 0 504, place draw = 312 336, place inner = 144 336, place lone = 0 432, place sim = 24 240, place wip = 144 432"; draws 25 rects, 17 labels, 9 curves #127ffed0, 1.0000 at 196.00,-102.00
 sizes, and of what is no more 1: writes size draw = 240 48 -> ; keeps "size draw = 240 48"; draws 25 rects, 17 labels, 9 curves #85e6a434, 1.0000 at 172.00,138.00; is at <here>/game [graph > cd ../start| - game]
-sizes, and of what is no more 2: view switch inner -> ; keeps ""; draws 6 rects, 3 labels, 0 curves #56e113b3, 1.0000 at 328.00,228.00; is at <here>/game/inner [graph > cd ../../start| - game > cd ./..| - inner]
+sizes, and of what is no more 2: view switch inner -> ; keeps ""; draws 6 rects, 3 labels, 0 curves #56e113b3, 1.0000 at 328.00,228.00; is at <here>/game/inner [graph > cd ../../start| - game > cd ..| - inner]
 sizes, and of what is no more 3: view switch game -> ; keeps "size draw = 240 48"; draws 25 rects, 14 labels, 9 curves #889c8f8a, 1.0000 at 100.00,138.00; is at <here>/game [graph > cd ../start| - game]
 sizes, and of what is no more 4: press ground -> 
 sizes, and of what is no more 5: to by 1,1 -> ; draws 25 rects, 14 labels, 9 curves #4e3f0e95, 1.0000 at 101.00,139.00
@@ -720,7 +720,7 @@ sizes, and of what is no more 7: arrange -> laid the boxes shown out anew, from 
 
 ## Graph.cpp/what the pointer is over
 beside a box with a problem 1: to draw -> ; draws 33 rects, 17 labels, 9 curves #6ea55482, 1.0000 at 172.00,138.00, tip 360x48 at 252,264 [draw|failed: Shade.comp:2: a word it does not know|gpu 0.500 ms a frame, 0.000 the last frame]; is at <here>/game [graph > cd ../start| - game]
-beside a box with a problem 2: cd draw -> went into draw; sent [ide: panel show ide.graph] [ide: param set ide.graph inside draw]; draws 9 rects, 5 labels, 0 curves #013389e1, 1.0000 at 328.00,192.00; is at <here>/game/draw [graph > cd ../start| - game > cd ./.| - draw]
+beside a box with a problem 2: cd draw -> went into draw; sent [ide: panel show ide.graph] [ide: param set ide.graph inside draw]; draws 9 rects, 5 labels, 0 curves #013389e1, 1.0000 at 328.00,192.00; is at <here>/game/draw [graph > cd ../start| - game > cd .| - draw]
 beside a box with a problem 3: to shade -> ; draws 17 rects, 5 labels, 0 curves #2a0fde47, 1.0000 at 328.00,192.00, tip 360x48 at 488,294 [shade|failed: Shade.comp:2: a word it does not know|gpu: its passes are not timed]
 each thing in turn 1: to sim -> ; draws 33 rects, 17 labels, 9 curves #37b8011b, 1.0000 at 172.00,138.00, tip 336x48 at 332,264 [sim|cpu 0.250 ms a frame, 0.000 the last frame|gpu: its passes are not timed]; is at <here>/game [graph > cd ../start| - game]
 each thing in turn 2: to sim br -> ; draws 33 rects, 17 labels, 9 curves #a9511163, 1.0000 at 172.00,138.00
@@ -735,7 +735,7 @@ rows a box has no room for 2: to by 0,-40 -> ; draws 25 rects, 14 labels, 9 curv
 rows a box has no room for 3: release -> ; keeps "place /notes.txt = 24 264, place /view.vlp = 24 216, place draw ...ize draw = 96 48" (174 characters, hash c6803f060b81d562)
 rows a box has no room for 4: to ...* -> ; draws 33 rects, 14 labels, 9 curves #7ecfd62f, 1.0000 at 172.00,138.00, tip 328x16 at 284,280 [picture  node shade  Draw.frag  Draw.vert]
 rows a box has no room for 5: right by 0,0 -> sent [menu node for draw]
-rows a box has no room for 6: twice by 0,0 -> sent [ide: param set ide.graph inside draw]; draws 9 rects, 5 labels, 0 curves #013389e1, 1.0000 at 328.00,192.00; is at <here>/game/draw [graph > cd ../start| - game > cd ./.| - draw]
+rows a box has no room for 6: twice by 0,0 -> sent [ide: param set ide.graph inside draw]; draws 9 rects, 5 labels, 0 curves #013389e1, 1.0000 at 328.00,192.00; is at <here>/game/draw [graph > cd ../start| - game > cd .| - draw]
 rows a box has no room for 7: release -> 
 with a preview 1: graph preview sim.canvas -> showed sim.canvas behind sim's rows; sent [ide: param set ide.graph previews sim.canvas]; draws 28 rects, 18 labels, 9 curves #f33a6575, 1.0000 at 100.00,138.00, images 3 at 225,309 94x70 from 0.00,0.00 to 1.00,1.00; is at <here>/game [graph > cd ../start| - game]
 with a preview 2: to sim -> ; draws 36 rects, 18 labels, 9 curves #807d2441, 1.0000 at 100.00,138.00, images 3 at 225,309 94x70 from 0.00,0.00 to 1.00,1.00, tip 336x48 at 260,264 [sim|cpu 0.250 ms a frame, 0.000 the last frame|gpu: its passes are not timed]

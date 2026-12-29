@@ -186,9 +186,6 @@ constexpr std::size_t head_indent = prompt_end.size();
 // The grey of the head row's words, its folder and the status: on the strips' ground the
 // muted grey reads too faint, so the files' grey, as the tree shows them.
 constexpr std::string_view head_words_role = "file";
-// What the head row shows where the prompt names no folder, as at the top, where vulpen
-// started, so the row never stands empty, as if nothing were there.
-constexpr std::string_view top_folder = "/";
 // The command a find bar sends its words to, unless its finds param names another.
 constexpr std::string_view find_command = "find";
 // Between a node's word and its value, as node add and node set take it, and the word
@@ -1192,11 +1189,10 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // once it changed, as a line typed may change it, or its own folder did, which a bind
   // reads. What it shows is its desk's: with desks beside each other, one in use says
   // nothing about where another's terminals are, so the prompt and its tab keep to the
-  // view its desk is for, as desk_view finds it, as the graph does. The prompt names its
-  // folder from where vulpen started, as a shell names one: its own, as cd typed here
-  // moved it, else that view's, as prompt_folder finds it; the view vulpen started with
-  // has none to show. A line typed counts its relative paths from that folder, as a shell
-  // does, and with none from where vulpen started.
+  // view its desk is for, as desk_view finds it, as the graph does. The folder is its own,
+  // as cd typed here moved it, else that view's, the one vulpen started with too, as
+  // prompt_folder finds it: a line typed counts its relative paths from there, as a shell
+  // does, and the prompt names it.
   void follow(VP::Cook &frame) {
     const std::string_view now = frame.commands().current();
     if (_followed && now == _view)
@@ -1206,12 +1202,34 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     const auto view_of = [&](std::string_view name) { return frame.view(name); };
     _at = std::string(desk_view(view_of, _project, _view, _at));
     const std::filesystem::path folder = prompt_folder(_own_folder, _at, view_of);
-    // The folder vulpen started in names none, as a graph at the start view's top does,
-    // so the prompt reads as at the top either way.
     const std::filesystem::path near =
         folder.lexically_proximate(std::filesystem::current_path());
     _folder = folder.empty() || near == "." ? std::string() : near.generic_string();
+    // Found again only for another folder, as finding the repository lists each above it.
+    if (std::exchange(_named, folder) != folder || _named_folder.empty())
+      _named_folder = named_folder(frame.files());
     name_tab();
+  }
+
+  // The folder as the prompt names it: from the top of the repository it is in, that one's
+  // own name first, as Vulpen-GPU/projects/ray-cubes, so it reads as it lies on the disk,
+  // wherever vulpen started; outside a repository from where vulpen started alike, or
+  // whole where it lies outside that too.
+  std::string named_folder(VP::FilePort &files) const {
+    const std::filesystem::path whole = whole_folder();
+    const std::filesystem::path top =
+        repository_top(files).value_or(std::filesystem::current_path());
+    const std::optional<std::filesystem::path> inside = VP::below(whole, top);
+    if (!inside || !top.has_filename())
+      return whole.generic_string();
+    return (*inside == "." ? top.filename() : top.filename() / *inside).generic_string();
+  }
+
+  // The prompt's folder whole, with no / at its end but a root's.
+  std::filesystem::path whole_folder() const {
+    const std::filesystem::path whole =
+        (std::filesystem::current_path() / _folder).lexically_normal();
+    return whole.has_filename() ? whole : whole.parent_path();
   }
 
   // The CLI: each line typed or piped in runs, and what it answers prints. A piped line
@@ -2068,7 +2086,8 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   }
 
   std::string prompt() const {
-    return _field.finding ? std::string(find_prompt) : _folder + std::string(prompt_end);
+    return _field.finding ? std::string(find_prompt)
+                          : _named_folder + std::string(prompt_end);
   }
 
   // The prompt as the field shows it: past the most a share of the columns leaves, only
@@ -2079,9 +2098,9 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     const auto most =
         static_cast<std::size_t>(std::max(grid_columns() / prompt_share, 0));
     if (!_shown_prompt.known || _shown_prompt.most != most ||
-        _shown_prompt.finding != _field.finding || _shown_prompt.folder != _folder)
+        _shown_prompt.finding != _field.finding || _shown_prompt.folder != _named_folder)
       _shown_prompt = {.known = true,
-                       .folder = _folder,
+                       .folder = _named_folder,
                        .finding = _field.finding,
                        .most = most,
                        .text = prompt_within(most)};
@@ -2095,10 +2114,11 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     const std::size_t marks = step_cut.size() + prompt_end.size();
     if (most <= marks)
       return std::string(prompt_end);
-    return std::format("{}{}{}",
-                       step_cut,
-                       std::string_view(_folder).substr(_folder.size() - (most - marks)),
-                       prompt_end);
+    return std::format(
+        "{}{}{}",
+        step_cut,
+        std::string_view(_named_folder).substr(_named_folder.size() - (most - marks)),
+        prompt_end);
   }
 
   // As the area, the font and the prompt are now, the text clear of the scroll bar, and
@@ -2132,10 +2152,10 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
 
   // Its title, a copy's numbered, and the view a line goes to, as the graph's tab names
   // its project, so a repository's view reads by its name, not its folder's; for the
-  // host, which has no name, the folder its prompt shows, by its last part, so the tab
-  // is not cut, as a shell's title names the folder it is in. A
-  // copy's number keeps terminals stacked under one strip apart. Then a
-  // tab for each conversation it holds. The own tab's close mark sends panel hide,
+  // host, which has no name, the folder a cd typed here moved it to, by its last part, so
+  // the tab is not cut, as a shell's title names the folder it is in. A copy's number
+  // keeps terminals stacked under one strip apart. Then a tab for each conversation it
+  // holds. The own tab's close mark sends panel hide,
   // which takes it as any tab: it leaves the strip while conversations' tabs stay beside
   // it, else the terminal goes while another of its desk stays, else its panel hides. A
   // conversation's closes its tab, the conversation kept, but the last of a terminal
@@ -2180,11 +2200,10 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
 
   // The own tab's, as name_tab tells it.
   VP_VIEW::Item own_item() const {
-    const std::string_view folder = std::string_view(_folder).substr(
-        0, _folder.ends_with('/') ? _folder.size() - 1 : _folder.size());
-    const std::string_view where = _at.empty() && !folder.empty()
-                                       ? folder.substr(folder.rfind('/') + 1)
-                                       : std::string_view(_at);
+    const std::string_view where =
+        !_at.empty() || _own_folder.empty()
+            ? std::string_view(_at)
+            : std::string_view(_named_folder).substr(_named_folder.rfind('/') + 1);
     const Tab &own = _kept_tabs.own();
     const std::string_view copy = copy_number(_name);
     return {.label = std::format("{}{}{}{}{}{}",
@@ -4136,19 +4155,23 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   }
 
   // The top of the git repository the prompt's folder is in, as the folder above it
-  // holding .git; none outside one.
+  // holding .git; none outside one. A folder its owner keeps closed to others, as one
+  // above a home may be, is passed as one holding none.
   std::optional<std::filesystem::path> repository_top(VP::FilePort &files) const {
-    for (std::filesystem::path folder =
-             (std::filesystem::current_path() / _folder).lexically_normal();
-         ;
-         folder = folder.parent_path()) {
-      const std::vector<std::string> names = files.list(folder.string());
-      if (std::ranges::find(names, ".git/") != names.end() ||
-          std::ranges::find(names, ".git") != names.end())
-        return folder;
+    const auto holds_git = [&](const std::filesystem::path &folder) {
+      try {
+        const std::vector<std::string> names = files.list(folder.string());
+        return std::ranges::find(names, ".git/") != names.end() ||
+               std::ranges::find(names, ".git") != names.end();
+      } catch (const std::runtime_error &) {
+        return false;
+      }
+    };
+    std::filesystem::path folder = whole_folder();
+    for (; !holds_git(folder); folder = folder.parent_path())
       if (folder == folder.parent_path())
         return std::nullopt;
-    }
+    return folder;
   }
 
   // A path's line: jump to the row after its colon, or open the file whole; in quotes
@@ -4896,7 +4919,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     HeadRow head;
     std::array<char, waited_most> written{};
     if (head_row() > 0) {
-      head.folder = _folder.empty() ? top_folder : std::string_view(_folder);
+      head.folder = _named_folder;
       head.dots = dots_run();
       head.lit = dots_shown();
       head.time = waited_words(written);
@@ -5737,7 +5760,9 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   std::vector<Brought> _brought;  // since the frame before, in the order they came
   std::string _view;              // the current view, as last found; empty for the host
   std::string _at;                // the view its desk is for, or one inside it, it shows
-  std::string _folder;            // its own or that view's, as the prompt shows it
+  std::string _folder;            // its own or that view's, from where vulpen started
+  std::filesystem::path _named;   // that folder whole, as _named_folder names it
+  std::string _named_folder;      // as the prompt shows it
   std::string _own_folder;        // its folder param, absolute, as cd typed here set it
   bool _followed = false;         // until the first frame finds the current view
   std::vector<std::string> _kept; // the views the log keeps to, as it was told
