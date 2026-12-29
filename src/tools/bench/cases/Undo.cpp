@@ -519,6 +519,11 @@ void cases(Bench &bench) {
            files.rename((folder / ".vulpen" / "a").string(),
                         (folder / ".vulpen" / "b").string());
          }},
+        {"rename .p/a to .p/b, .p a project's own folder",
+         {".p/", ".p/view.vlp=v", ".p/a=1"},
+         [](FilePort &files, const std::filesystem::path &folder) {
+           files.rename((folder / ".p" / "a").string(), (folder / ".p" / "b").string());
+         }},
         {"rename a to .vulpen/trash/a",
          {"a=1", ".vulpen/", ".vulpen/trash/"},
          [](FilePort &files, const std::filesystem::path &folder) {

@@ -930,6 +930,7 @@ two views, one file -> a: save x 1: done; then [x=1] / b: save x 2: done; then [
 
 ## Undo.cpp/hidden files
 make .vulpen/f -> done; then [.vulpen/, .vulpen/f/]; undo throws "nothing to undo in the view vulpen started with: undo takes back... named, or files" (190 characters, hash 1bff3d16ec8bf42f); then [.vulpen/, .vulpen/f/]; redo throws "nothing to redo in the view vulpen started with: redo runs again what undo took back last there, until another line runs there or changes what it changed"; then [.vulpen/, .vulpen/f/]
+rename .p/a to .p/b, .p a project's own folder -> done; then [.p/, .p/b=1, .p/view.vlp=v]; undo done; then [.p/, .p/a=1, .p/view.vlp=v]; redo done; then [.p/, .p/b=1, .p/view.vlp=v]
 rename .vulpen/a to .vulpen/b -> done; then [.vulpen/, .vulpen/b=1]; undo throws "nothing to undo in the view vulpen started with: undo takes back... named, or files" (190 characters, hash 1bff3d16ec8bf42f); then [.vulpen/, .vulpen/b=1]; redo throws "nothing to redo in the view vulpen started with: redo runs again what undo took back last there, until another line runs there or changes what it changed"; then [.vulpen/, .vulpen/b=1]
 rename .vulpen/trash/a to a -> done; then [.vulpen/, .vulpen/trash/, a=1]; undo done; then [.vulpen/, .vulpen/trash/, .vulpen/trash/a=1]; redo done; then [.vulpen/, .vulpen/trash/, a=1]
 rename a to .vulpen/trash/a -> done; then [.vulpen/, .vulpen/trash/, .vulpen/trash/a=1]; undo done; then [.vulpen/, .vulpen/trash/, a=1]; redo done; then [.vulpen/, .vulpen/trash/, .vulpen/trash/a=1]

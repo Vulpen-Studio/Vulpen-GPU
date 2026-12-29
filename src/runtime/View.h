@@ -7,6 +7,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -29,14 +30,19 @@ inline constexpr std::string_view session_folder = ".vulpen";
 
 // A hidden file, or one in a hidden folder, as .vulpen/ in a view's, which parts rewrite
 // as they go and no node's files list; the folders above it may be hidden too, as a
-// person's checkout can be. Anything at any depth in a session folder is hidden, as a
-// part may keep folders of its own there; a checkout is never inside one.
+// person's checkout can be, and so may its own where that holds a view, as a project's.
+// Anything at any depth in a session folder is hidden, as a part may keep folders of its
+// own there; a checkout is never inside one.
 inline bool hidden(const std::filesystem::path &path) {
   const std::filesystem::path normal = path.lexically_normal();
+  const std::filesystem::path folder = normal.parent_path();
   const auto dotted = [](const std::filesystem::path &part) {
     return part.string().starts_with('.');
   };
-  return dotted(normal.filename()) || dotted(normal.parent_path().filename()) ||
+  std::error_code none;
+  return dotted(normal.filename()) ||
+         (dotted(folder.filename()) && normal.filename() != manifest_file &&
+          !std::filesystem::exists(folder / manifest_file, none)) ||
          std::ranges::find(normal, std::filesystem::path(session_folder)) != normal.end();
 }
 
