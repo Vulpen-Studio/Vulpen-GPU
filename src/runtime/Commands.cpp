@@ -246,6 +246,9 @@ private:
   std::string send(std::string_view line) override {
     return _port.run(line);
   }
+  std::string send_unkept(std::string_view line) override {
+    return _port.run(line);
+  }
   std::vector<Usage> usages() const override {
     return _port.usages();
   }
@@ -889,6 +892,11 @@ std::vector<std::string_view> Commands::each_once(const Holds &now, const Holds 
 }
 
 std::string Commands::send(std::string_view line) {
+  return answer(line, {}, false);
+}
+
+std::string Commands::send_unkept(std::string_view line) {
+  const Restore discarding(_discarding, true);
   return answer(line, {}, false);
 }
 

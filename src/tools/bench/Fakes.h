@@ -234,6 +234,10 @@ public:
     sent.emplace_back(line);
     return answers ? answers(line) : answer;
   }
+  std::string send_unkept(std::string_view line) override {
+    sent.push_back(std::format("{} (kept nowhere)", line));
+    return answers ? answers(line) : answer;
+  }
   std::vector<Usage> usages() const override {
     if (!listed)
       unanswered("commands", "usages");

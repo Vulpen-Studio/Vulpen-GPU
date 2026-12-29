@@ -281,6 +281,11 @@ public:
   // line of a file, of a script piped, of a replay, or of another command's. A command
   // that warns before it does what it is asked warns such a line alone.
   virtual bool asks_again() const = 0;
+  // As send, for a line that follows from what shows, which its part sends anew wherever
+  // it is not so yet, as which window goes to which pane: the session log keeps none of
+  // it, so a replay makes its own and its log is the session's (V08). A command's own
+  // line is part of the line it runs in, and kept as that is.
+  virtual std::string send_unkept(std::string_view line) = 0;
 
 protected:
   ~CommandPort() = default;

@@ -235,6 +235,7 @@ public:
   // registered, or words its usage does not take.
   std::string run(std::string_view line, std::string_view typed_at = {});
   std::string send(std::string_view line) override;
+  std::string send_unkept(std::string_view line) override;
   std::string send_typed(std::string_view line, std::string_view folder) override;
   std::vector<Usage> usages() const override;
   std::span<const Logged> log() const override;
