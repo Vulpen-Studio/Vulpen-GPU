@@ -308,7 +308,10 @@ std::string Window::clipboard() const {
 }
 
 void Window::copy(const std::string &text) const {
+  glfwGetError(nullptr); // an earlier call's, which is not this one's to report
   glfwSetClipboardString(_held->window, text.c_str());
+  if (const char *refused = nullptr; glfwGetError(&refused) != GLFW_NO_ERROR)
+    fail("the desktop did not take the text copied: {}", refused);
 }
 
 VkSurfaceKHR Window::surface(VkInstance instance) const {

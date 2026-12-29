@@ -915,11 +915,17 @@ std::string Ports::clipboard() const {
   return _window ? _window->clipboard() : _clipboard;
 }
 
-// Kept here too, so a window that closes leaves its last copy behind.
+// Kept here too, so a window that closes leaves its last copy behind. A copy the desktop
+// refused is said, not thrown: nodes copy as they cook, and one that threw would stop.
 void Ports::copy(std::string_view text) {
   _clipboard = text;
-  if (_window)
+  if (!_window)
+    return;
+  try {
     _window->copy(_clipboard);
+  } catch (const std::runtime_error &refused) {
+    _log.write(Level::error, Tag::run, refused.what());
+  }
 }
 
 bool Ports::typed() const {
