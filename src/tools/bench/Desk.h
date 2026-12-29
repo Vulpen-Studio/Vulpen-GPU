@@ -191,9 +191,6 @@ public:
   std::string_view chats_in(const View &view) const override {
     return param_in(view, "chats");
   }
-  std::string_view own_in(const View &view) const override {
-    return param_in(view, "own");
-  }
   std::size_t shown() const override {
     return front;
   }

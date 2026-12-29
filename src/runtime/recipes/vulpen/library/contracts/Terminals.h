@@ -57,15 +57,13 @@ public:
   // The view its desk is for, : the start view, as its project param names it; none for
   // one of no desk. Its desk shows while that view, or one inside it, is current.
   virtual const std::optional<std::string> &project() const = 0;
-  // Which conversations it holds a tab of, as #3, its params name, and nothing else keeps
-  // them: its chats param, by their numbers, as 3,5, where a conversation's rows show and
-  // a line begun in it goes; and its own param, the one of them its own tab talks in, as
-  // ai typed there began it, the tab reading ai #3 in place of the terminal. Each as the
-  // lines so far left the view given, the one it runs in, read without allocating, so a
-  // part reads what the lines before it in its frame set, and changes them by a line, as
-  // param set chats 3,5; empty for none.
+  // Which conversations it holds a tab of, as #3, beside its own tab: its chats param
+  // names them by their numbers, as 3,5, and nothing else keeps them. There a
+  // conversation's rows show and a line begun in it goes. As the lines so far left the
+  // view given, the one it runs in, read without allocating, so a part reads what the
+  // lines before it in its frame set, and changes them by a line, as param set chats 3,5;
+  // empty for none.
   virtual std::string_view chats_in(const VP::View &view) const = 0;
-  virtual std::string_view own_in(const VP::View &view) const = 0;
   // The conversation whose tab it shows, by its number; 0 for its own. And the line a
   // press on a conversation's tab sends, which shows that tab where a terminal holds it,
   // as ai #3: so the docking part moves a tab dragged out, as it moves a file's.
@@ -83,11 +81,11 @@ public:
   // line's: what that log says then shows in it alone, not in another's own tab too.
   virtual bool answers(std::uint64_t frame) const = 0;
   // The folder the words typed in its tabs and not sent are kept in, a file each, and the
-  // file a conversation's words are in, as 3.txt, or its own tab's where that talks in
-  // the conversation; empty where it keeps none. A part removing it removes them too, so
-  // none outlive it, as a terminal later given its name would read them back as its own
-  // (A03); one folding it into another moves each conversation's to the file of the one
-  // taking its tab, which reads it as the tab comes, so the words go where the tab goes.
+  // file a conversation's words are in, as 3.txt; empty where it keeps none. A part
+  // removing it removes them too, so none outlive it, as a terminal later given its name
+  // would read them back as its own (A03); one folding it into another moves each
+  // conversation's to the file of the one taking its tab, which reads it as the tab
+  // comes, so the words go where the tab goes.
   virtual const std::filesystem::path &drafts() const = 0;
   virtual std::filesystem::path draft(std::size_t chat) const = 0;
   // Takes the conversations' tabs of a terminal folding into it, their rows and the words

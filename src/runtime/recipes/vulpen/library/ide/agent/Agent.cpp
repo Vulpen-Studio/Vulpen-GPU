@@ -1377,8 +1377,8 @@ class Agent final : public VP::Operator {
   }
 
   // ai /end: the terminals' tab of the conversation, one named, as ai #3 /end does, or
-  // the one the desk goes on in, goes, as its close sends; a terminal's own tab talking
-  // in it stays, the terminal again. The conversation is kept, as stop keeps it.
+  // the one the desk goes on in, goes, as its close sends. The conversation is kept, as
+  // stop keeps it.
   void end(VP::Call &call, std::size_t only) {
     const std::size_t number = only > 0 ? only : current(call);
     if (number == 0)
