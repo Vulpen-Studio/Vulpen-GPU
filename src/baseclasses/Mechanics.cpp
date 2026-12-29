@@ -154,21 +154,21 @@ std::vector<VkQueueFamilyProperties> families_of(VkPhysicalDevice device) {
   return enumerated(vkGetPhysicalDeviceQueueFamilyProperties, device);
 }
 
-// One queue runs everything: compute, and draws where the device can, so a window can
-// open when a draw appears. With a surface, the queue must present to it.
+// One queue runs everything, and it both computes and draws: a barrier names the
+// stages of a dispatch and of a draw alike, which Vulkan allows only on a queue that has
+// both (RVK00), and a draw into an image needs no window. So a window can open when a
+// draw appears. With a surface, the queue must present to it.
 std::optional<std::uint32_t> queue_family(VkPhysicalDevice device, VkSurfaceKHR surface) {
-  constexpr std::array<VkQueueFlags, 2> wanted{
-      VK_QUEUE_COMPUTE_BIT | VK_QUEUE_GRAPHICS_BIT, VK_QUEUE_COMPUTE_BIT};
+  constexpr VkQueueFlags needed = VK_QUEUE_COMPUTE_BIT | VK_QUEUE_GRAPHICS_BIT;
   const std::vector<VkQueueFamilyProperties> families = families_of(device);
   const auto count = static_cast<std::uint32_t>(families.size());
-  for (const VkQueueFlags needed : std::span(wanted).first(surface ? 1 : wanted.size()))
-    for (std::uint32_t index = 0; index < count; ++index) {
-      VkBool32 present = VK_TRUE;
-      if (surface)
-        vkGetPhysicalDeviceSurfaceSupportKHR(device, index, surface, &present);
-      if ((families[index].queueFlags & needed) == needed && present)
-        return index;
-    }
+  for (std::uint32_t index = 0; index < count; ++index) {
+    VkBool32 present = VK_TRUE;
+    if (surface)
+      vkGetPhysicalDeviceSurfaceSupportKHR(device, index, surface, &present);
+    if ((families[index].queueFlags & needed) == needed && present)
+      return index;
+  }
   return std::nullopt;
 }
 
@@ -579,12 +579,12 @@ VkQueue Mechanics::queue() const {
   return _queue;
 }
 
-// A device chosen headless may have only a queue that computes, which cannot draw.
+// A device chosen headless was asked for no window: its queue draws, and may present
+// to none.
 bool Mechanics::presents(VkSurfaceKHR surface) const {
   VkBool32 present = VK_FALSE;
   vkGetPhysicalDeviceSurfaceSupportKHR(_choice.device, _choice.family, surface, &present);
-  return present && has_swapchain(_choice.device) &&
-         (families_of(_choice.device)[_choice.family].queueFlags & VK_QUEUE_GRAPHICS_BIT);
+  return present && has_swapchain(_choice.device);
 }
 
 float Mechanics::timestamp_period() const {
