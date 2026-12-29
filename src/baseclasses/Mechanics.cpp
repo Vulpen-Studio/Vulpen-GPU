@@ -74,7 +74,14 @@ VkInstance create_instance(const Log &log) {
                                       static_cast<std::uint32_t>(extensions.size()),
                                   .ppEnabledExtensionNames = extensions.data()};
   VkInstance instance = VK_NULL_HANDLE;
-  check(vkCreateInstance(&info, nullptr, &instance), "vkCreateInstance");
+  const VkResult made = vkCreateInstance(&info, nullptr, &instance);
+  // What a machine new to Vulkan meets first, so it names what to do about it (A02).
+  if (made == VK_ERROR_INCOMPATIBLE_DRIVER)
+    fail("no Vulkan driver was found (vkCreateInstance: VkResult {}, "
+         "VK_ERROR_INCOMPATIBLE_DRIVER): install the GPU's own, or Mesa's lavapipe to "
+         "run on the CPU, as the README's prerequisites say",
+         int{made});
+  check(made, "vkCreateInstance");
   if constexpr (validate)
     log.write(Level::info,
               Tag::gpu,
