@@ -26,3 +26,12 @@ frame 2 -> done; an image of 640x480
 frame 3 -> done; an image of 640x480
 frame 4 -> done; an image of 640x480
 the device goes -> done
+
+## Swapchain.cpp/vsync and samples between frames
+made, a frame -> done; an image of 640x480
+samples 1 -> done, a frame -> done; an image of 640x480; printed "<clock>            {swp} presents 4 images of 640x480 in mailbox mode, 1 sample a pixel\n"
+samples 4 -> done, a frame -> done; an image of 640x480; printed "<clock>            {swp} presents 4 images of 640x480 in mailbox mode, 4 samples a pixel\n"
+the device goes -> done
+vsync false -> mode 1, a frame -> done; an image of 640x480; printed "<clock>            {swp} remade for 640x480\n<clock>            {swp} presents 4 images of 640x480 in mailbox mode, 1 sample a pixel\n"
+vsync true -> mode 2, a frame -> done; an image of 640x480
+vsync true -> mode 2, a frame -> done; an image of 640x480; printed "<clock>            {swp} remade for 640x480\n<clock>            {swp} presents 4 images of 640x480 in FIFO mode, 1 sample a pixel\n"
