@@ -900,6 +900,11 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     // it is or add to first, so what it talks to is asked only once they send it (A00).
     _starts = node.sets("starts") ? node.param<std::string>("starts") : std::string();
     _fix_word = node.sets("fixes") ? node.param<std::string>("fixes") : std::string();
+    // The app's words for a person with nothing open yet, none without them: what to type
+    // first, a line of them in its own tab while no project is hosted (greet).
+    _greeting =
+        node.sets("greeting") ? node.param<std::string>("greeting") : std::string();
+    _greets = true;
     // A line sent before shows its rest as a ghost only with ghost=yes, none unless set.
     const std::string ghosts =
         node.sets("ghost") ? node.param<std::string>("ghost") : "no";
@@ -1289,6 +1294,9 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
       hold(*view);
     keep_drafts(frame);
     const auto view_of = [&](std::string_view name) { return frame.view(name); };
+    // Once a bind, as a project hosted or closed binds the view anew.
+    if (std::exchange(_greets, false) && !_greeting.empty())
+      greet(frame);
     // A line typed in a conversation's tab the frame before waits for its answer there,
     // and one typed in another terminal there.
     Tab *const answered = _rows.pending.empty() ? nullptr : &_kept_tabs.shown();
@@ -3551,7 +3559,23 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
             .block = Block::gap});
   }
 
-  // Whether the rows say only what a conversation is for.
+  // The app's words for what to type first, atop its own tab as a conversation's stand
+  // atop its, while no project is hosted and no row came, so the first window says where
+  // to begin; gone as a project opens, from a menu too, and once a run, so a tab a person
+  // cleared stays empty.
+  void greet(VP::Cook &frame) {
+    const VP::View *const top = frame.view("");
+    const bool open = top && !projects(*top, _own_view).empty();
+    in_tab(_kept_tabs.own(), [&] {
+      if (open && welcomed())
+        clear();
+      else if (!open && !_greeted)
+        welcome(_greeting);
+    });
+    _greeted = true;
+  }
+
+  // Whether the rows say only what a conversation is for, or what to type first.
   bool welcomed() const {
     return !_rows.scrollback.empty() && _rows.scrollback.front().welcome;
   }
@@ -5881,6 +5905,9 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // As a find bar: the node whose control+f opens it, held as its keys say, the view its
   // lines go to, whether it is open, what the last find answered, and the Rect it leaves
   // the host.
+  std::string _greeting;  // the app's words for what to type first
+  bool _greets = false;   // bound since greet looked whether they show
+  bool _greeted = false;  // they had their turn this run
   bool _finder = false;
   std::string _host;
   std::string _finds; // the command its words go to, its words joined by blanks

@@ -124,6 +124,14 @@ the desk of none, the start view in use -> terminal | cwd/cli / >  | the log kee
 the desk of none, the start view in use -> terminal | cwd/cli / >  | the log keeps to []
 the desk of none, wave in use -> terminal - wave | cwd/projects/wave / >  | the log keeps to ["wave"]
 
+## CommandLine.cpp/CommandLine::greet
+a line typed -> cwd / >  / status / ran status (typed at .) / cwd / > 
+a line typed, before -> help /  lists every command / cwd / > 
+a project hosted -> cwd / > 
+a project hosted, before -> help /  lists every command / cwd / > 
+cleared -> cwd / > 
+cleared, before -> help /  lists every command / cwd / > 
+
 ## CommandLine.cpp/CommandLine::ours
 the desk of : -> error:  / wave: a fault / error:  / a button's line / error:  / the start's own line / cwd / > 
 the desk of life -> error:  / wave: a fault / error:  / a button's line / cwd / > 

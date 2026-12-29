@@ -343,6 +343,31 @@ void cases(Bench &bench) {
     }
   });
 
+  // The app's words for what to type first: while the start view hosts no project but the
+  // app's own view, until a row comes or a project does, and not again once cleared.
+  bench.check("CommandLine.cpp/CommandLine::greet", [](Rows &rows) {
+    for (const std::string_view then : {"a line typed", "a project hosted", "cleared"}) {
+      Seated terminal;
+      terminal.node.bind.params.emplace_back("greeting", "`help` lists every command");
+      std::map<std::string, VP::View, std::less<>> &views = terminal.node.cook.views;
+      views[""] = {.name = "cli", .children = {{.name = "v"}}};
+      terminal.registered.clear();
+      terminal.node.bound();
+      terminal.framed();
+      rows.row(std::format("{}, before -> {}", then, terminal.rows()));
+      if (then == "a project hosted")
+        views[""].children.push_back({.name = "life"});
+      if (then == "cleared")
+        terminal.commands.answers = [](std::string_view) { return "\x1b[2J\x1b[H"; };
+      if (then != "a project hosted")
+        terminal.brought(type, {"status"});
+      terminal.registered.clear();
+      terminal.node.bound();
+      terminal.framed();
+      rows.row(std::format("{} -> {}", then, terminal.rows()));
+    }
+  });
+
   // The start view's desk and a project's, a terminal in each and a tab of a conversation
   // in each: a line begun in a conversation, as the agent begins one after a turn nobody
   // typed, comes into the desk it is addressed to, whichever shows, and no tab goes to
