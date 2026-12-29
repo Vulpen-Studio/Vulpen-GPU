@@ -292,8 +292,8 @@ mistakes 1 started, a frame at 64 by 64: {mem} draw: draw.values of 12 bytes on 
 mistakes 1 started, a frame at 64 by 64: {mem} dyed: dyed.colors of 1024 bytes read back by the CPU
 mistakes 1 started, a frame at 64 by 64: {mem} dyed: dyed.colors of 1024 bytes read back by the CPU
 mistakes 1 started, a frame at 64 by 64: {mem} fill: values of 256 bytes on the GPU
-mistakes 1 started, a frame at 64 by 64: {mem} frame: frame.seen of 48 bytes read back by the CPU
-mistakes 1 started, a frame at 64 by 64: {mem} frame: frame.seen of 48 bytes read back by the CPU
+mistakes 1 started, a frame at 64 by 64: {mem} frame: frame.seen of 56 bytes read back by the CPU
+mistakes 1 started, a frame at 64 by 64: {mem} frame: frame.seen of 56 bytes read back by the CPU
 mistakes 1 started, a frame at 64 by 64: {mem} look: look.texels of 512 bytes read back by the CPU
 mistakes 1 started, a frame at 64 by 64: {mem} look: look.texels of 512 bytes read back by the CPU
 mistakes 1 started, a frame at 64 by 64: {mem} maker: maker.shapes of 64 bytes written by the CPU
