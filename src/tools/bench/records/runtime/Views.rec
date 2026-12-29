@@ -410,6 +410,7 @@ the device goes -> done
 the device goes -> done
 
 ## Views.cpp/put_back, a file too large to keep
+a grew past it, put back: as it grew true
 changed a, made made, removed gone, large shrank: differences [a, gone, made]
 kept: files [a, gone, n/b, view.vlp]; folders [n/]; left [large]
 put back: [.vulpen/, .vulpen/c=rewritten, a=1, gone=4, large=small now, n/, n/b=2, view.vlp=version = 1]
