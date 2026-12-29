@@ -459,6 +459,10 @@ holds: the path from the folder, put under it, is as far from it, over 237 rows
 (view "nested" #45098330) -> false
 (view "one" #ea05330d) -> false
 (view "uses" #3db38939) -> false
+color [], pixel connected -> false
+color [], points connected -> false
+color [pixel], pixel connected -> false
+color [pixel], points connected -> true
 ~(view "drawn" #022561e9) -> false
 ~(view "drawn" #06592398) -> false
 ~(view "drawn" #0b36f831) -> false

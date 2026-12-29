@@ -348,6 +348,17 @@ std::unique_ptr<View> flat_of(const View &view, Recipes &recipes) {
   return flat;
 }
 
+// And as a run takes it, each draw's color named, so the window opens by it: before, the
+// view as it was unfolded, none where a build may have made its shaders anew.
+std::unique_ptr<View> flat_of(const View &view,
+                              Recipes &recipes,
+                              const std::filesystem::path &views,
+                              const View *before) {
+  auto flat = flat_of(view, recipes);
+  Schedule::name_colors(*flat, before, views);
+  return flat;
+}
+
 // Each line names its manifest in its folder, as a node's errors do.
 void note(const Log &log,
           const View &view,
@@ -430,7 +441,7 @@ Views::Views(
         if (host.kept.past)
           say_past(wiring.log, Level::info, view);
         host.view = std::make_unique<View>(std::move(view));
-        host.flat = flat_of(*host.view, recipes);
+        host.flat = flat_of(*host.view, recipes, wiring.views, nullptr);
         host.schedule =
             std::make_unique<Schedule>(wiring, "", *host.flat, Schedule::Into::window);
         return hosted;
@@ -1085,7 +1096,7 @@ void Views::reload(Hosted &hosted) {
   View view = *hosted.view;
   const std::vector<std::string> notes = Manifest::refresh(view);
   try {
-    hosted.edited_flat = flat_of(view, _recipes);
+    hosted.edited_flat = flat_of(view, _recipes, _wiring.views, nullptr);
     hosted.edited = std::make_unique<View>(std::move(view));
     note(_wiring.log, *hosted.edited, Level::info, notes);
   } catch (const std::exception &failure) {
@@ -1112,7 +1123,7 @@ void Views::relist() {
                            &Node::files))
       continue;
     try {
-      hosted->edited_flat = flat_of(view, _recipes);
+      hosted->edited_flat = flat_of(view, _recipes, _wiring.views, &hosted->next());
       hosted->edited = std::make_unique<View>(std::move(view));
       note(_wiring.log, *hosted->edited, Level::info, notes);
     } catch (const std::exception &failure) {
@@ -1170,7 +1181,7 @@ void Views::as_file(std::string_view name) {
 // hosted.
 void Views::read_again(Hosted &hosted, std::string_view unsaved) {
   auto view = std::make_unique<View>(read(_wiring.log, hosted.current().file));
-  auto flat = flat_of(*view, _recipes);
+  auto flat = flat_of(*view, _recipes, _wiring.views, nullptr);
   auto as_read = std::make_unique<View>(*view);
   const View before = hosted.current();
   std::unique_ptr<View> was = std::exchange(hosted.edited, std::move(view));
@@ -1339,7 +1350,7 @@ void Views::replace(std::string_view name, View view) {
   if (!found)
     fail("no view is named {}", name);
   const std::vector<std::string> notes = Manifest::refresh(view);
-  auto flat = flat_of(view, _recipes);
+  auto flat = flat_of(view, _recipes, _wiring.views, &found->next());
   _steps->note(found->name, project(found->current()), found->current(), view);
   if (!_port.replaying())
     follow(found->name, view);
@@ -1453,7 +1464,7 @@ void Views::host(const Child &child, const std::string &parent) {
            child.file.string(),
            view->name,
            hosted->current().file.string());
-  auto flat = flat_of(*view, _recipes);
+  auto flat = flat_of(*view, _recipes, _wiring.views, nullptr);
   if (!exists)
     _wiring.log.write(
         Level::info,

@@ -905,7 +905,9 @@ bool Runtime::start() {
   _kept = kept;
   // Only a view that draws into the window opens one; every other view runs headless
   // (V07), its draws into images at --size.
-  const bool shows = draws_into_window(Manifest::flatten(view, _recipes));
+  View flat = Manifest::flatten(view, _recipes);
+  Schedule::name_colors(flat, nullptr, _mirror);
+  const bool shows = draws_into_window(flat);
   _log.write(Level::info,
              Tag::run,
              std::format("view {} from {}: {}",

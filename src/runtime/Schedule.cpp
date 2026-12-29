@@ -185,6 +185,40 @@ struct Schedule::Lone {
   Pass pass;
 };
 
+// One pass over the connections and one over the view before, as every edit runs it
+// (C03).
+void Schedule::name_colors(View &flat,
+                           const View *before,
+                           const std::filesystem::path &views) {
+  std::set<std::string_view> left; // the nodes a connection leaves
+  for (const Connection &connection : flat.connections)
+    left.insert(connection.from.node);
+  std::unordered_map<std::string_view, const Node *> named;
+  if (before)
+    for (const Node &node : before->nodes)
+      if (!node.color.empty())
+        named.emplace(node.name, &node);
+  for (Node &node : flat.nodes) {
+    const auto shader = std::ranges::find_if(node.files, [](const std::string &file) {
+      return file.ends_with(fragment_stage);
+    });
+    if (shader == node.files.end() || !left.contains(node.name))
+      continue;
+    if (const auto was = named.find(node.name);
+        was != named.end() && was->second->module == node.module) {
+      node.color = was->second->color;
+      continue;
+    }
+    try {
+      const Shader fragment(spirv_of(views / flat.name / node.module, *shader));
+      if (fragment.outputs().size() == 1)
+        node.color = fragment.outputs().front().name;
+    } catch (const std::runtime_error &) {
+      // The node's own errors say what is wrong with it, or that it is not built.
+    }
+  }
+}
+
 // Of the nodes whose writers are all placed, the first in the manifest goes next, so
 // nodes the connections leave unordered, such as two draws, run as the manifest lists
 // them. A reader of the frame before goes before its writer instead, so it reads what

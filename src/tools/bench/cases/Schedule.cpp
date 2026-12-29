@@ -502,6 +502,39 @@ void cases(Bench &bench) {
       });
     });
   });
+  // The color of a draw that a connection leaves, by which its view opens a window: from
+  // the SPIR-V, then as the view before names it, whatever the build tree holds.
+  bench.check("Schedule.cpp/Schedule::name_colors", [](Rows &rows) {
+    View view = Manifest::load(rows.repo() / "projects" / "triangles" /
+                               "triangle-compute" / "view.vlp");
+    Manifest::refresh(view);
+    Recipes recipes;
+    const View flat = Manifest::flatten(view, recipes);
+    const auto row = [&](std::string_view what, const View &named) {
+      rows.row(std::format("{}: raster [{}], screen [{}], into the window {}",
+                           what,
+                           named.node("raster")->color,
+                           named.node("screen")->color,
+                           draws_into_window(named)));
+    };
+    View named = flat;
+    Schedule::name_colors(named, nullptr, debug_mirror(rows));
+    row("nothing leaves screen", named);
+    View wired = flat;
+    wired.connections.push_back({.name = "more",
+                                 .from = {.node = "screen", .port = "points"},
+                                 .to = {{.node = "raster", .port = "points"}}});
+    named = wired;
+    Schedule::name_colors(named, nullptr, rows.root() / "none");
+    row("its points taken, not built", named);
+    named = wired;
+    Schedule::name_colors(named, nullptr, debug_mirror(rows));
+    row("its points taken", named);
+    View later = wired;
+    later.connections.back().from.port = named.node("screen")->color;
+    Schedule::name_colors(later, &named, rows.root() / "none");
+    row("its color taken, as the view before names it", later);
+  });
   // A shader the running build writes, here cut to its first bytes, waits for the build's
   // end: a node not bound yet says so, and one bound runs the shader it has, through a
   // line that changes it too, till the build ended. One a build wrote against other

@@ -93,6 +93,12 @@ public:
 
   // Writers before their readers. Throws when the connections form a cycle.
   static std::vector<const Node *> order(const View &view);
+  // Names the color of each node of an unfolded view that holds a .frag and that a
+  // connection leaves (Node::color): as before names it, the view unfolded before this
+  // one, so an edit reads no file; else as the SPIR-V under views, the build tree's
+  // mirror of them, does. None for one not built, or that writes no one color.
+  static void
+  name_colors(View &flat, const View *before, const std::filesystem::path &views);
 
   // Binds every node and checks each name that joins its manifest entry, shader and C++
   // (A02); a node with a mistake is left out, with its errors. From the schedule it

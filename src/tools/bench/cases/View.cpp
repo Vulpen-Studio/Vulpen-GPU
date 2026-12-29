@@ -174,6 +174,23 @@ void cases(Bench &bench) {
 
   bench.sweep("View.h/draws_into_window",
               [](const View &view) { return draws_into_window(view); });
+  // A node that draws and hands on a buffer, by the port a connection takes: its buffer's
+  // leaves its picture in the window, its color's takes it, and with no color named each
+  // may.
+  bench.check("View.h/draws_into_window", [](Rows &rows) {
+    for (const char *const color : {"", "pixel"})
+      for (const char *const port : {"points", "pixel"}) {
+        View view;
+        view.nodes = {
+            {.name = "sim", .files = {"Sim.cpp", "Sim.frag", "Sim.vert"}, .color = color},
+            {.name = "sum", .files = {"Sum.comp"}}};
+        view.connections = {{.name = "wire",
+                             .from = {.node = "sim", .port = port},
+                             .to = {{.node = "sum", .port = "values"}}}};
+        rows.row(std::format(
+            "color [{}], {} connected -> {}", color, port, draws_into_window(view)));
+      }
+  });
   bench.sweep(
       "View.h/is_top",
       [](const View &view, std::string_view node) { return is_top(view, node); },
