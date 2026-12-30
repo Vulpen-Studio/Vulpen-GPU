@@ -263,6 +263,7 @@ void cases(Bench &bench) {
   bench.check("Agent.cpp/Agent::list_changes", [](Rows &rows) {
     Talk talk(rows);
     talk.typed({"/new"}, rows);
+    static constexpr std::string_view standing = " standing ";
     const auto asked = [&](std::string_view when, std::vector<std::string> words) {
       talk.commands.sent.clear();
       const std::size_t before = talk.processes.started.size();
@@ -275,10 +276,14 @@ void cases(Bench &bench) {
                            what,
                            answer,
                            show(talk.commands.sent, rows.names())));
+      // Without the mailbox, the word after, which a run names anew.
       for (std::size_t at = before; at < talk.processes.started.size(); ++at)
         if (const std::string &line = talk.processes.started[at];
-            line.find(" standing ") != std::string::npos)
-          rows.row("  starts " + show(line, rows.names()));
+            line.find(standing) != std::string::npos)
+          rows.row(
+              "  starts standing <mailbox>" +
+              show(line.substr(line.find(' ', line.find(standing) + standing.size())),
+                   rows.names()));
     };
     asked("never counted", {"/diff", "all"});
     const std::string file = (talk.place / "bridge.py").string();

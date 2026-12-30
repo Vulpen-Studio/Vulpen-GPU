@@ -80,7 +80,7 @@ the start view, life closed -> answered ["* #3   just now    0 turns  docking: "
 the start view, life gone -> answered ["* #3   just now    0 turns  docking: ", "  #2   just now    0 turns  ", "  #1   just now    0 turns  "]
 
 ## Agent.cpp/Agent::list_changes
-  starts "python3 <root>/t0/bridge.py standing <root>/t0/.vulpen/agent/858befa3b6b2445e 1 <root>/t0/bridge.py"
+  starts standing <mailbox>" 1 <root>/t0/bridge.py"
 counted: ai /diff /gone/a b.txt -> throws runtime_error: "/gone/a b.txt is gone since #1 changed it", sent []
 counted: ai /diff /never -> throws runtime_error: "#1 changed no file /never; `ai #1 /diff all` lists those it did", sent []
 counted: ai /diff <root>/t0/bridge.py -> answered ["opened <root>/t0/bridge.py, +12 -300 in #1"], sent ["open <root>/t0/bridge.py"]
