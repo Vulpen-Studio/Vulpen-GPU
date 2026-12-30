@@ -182,11 +182,10 @@ std::size_t shown_in(const VP::View &view, std::string_view stack) {
 std::pair<float, float>
 place_now(const VP::View &view, std::string_view seat, glm::length_t along) {
   std::pair<float, float> place{0.0f, 1.0f};
-  for (std::optional<Seating> seating = seating_of(view, seat); seating;
-       seating = seating_of(view, seating->split))
-    if (const std::optional<Cut> cut = cut_written(view, seating->split);
-        cut && cut->along == along && !seating->gives_none(1 - seating->half)) {
-      if (seating->half == 0)
+  for (const Seating &seating : way_up(view, seat))
+    if (const std::optional<Cut> cut = cut_written(view, seating.split);
+        cut && cut->along == along && !seating.gives_none(1 - seating.half)) {
+      if (seating.half == 0)
         place.second = std::min(place.second, cut->ratio);
       else
         place.first = std::max(place.first, cut->ratio);

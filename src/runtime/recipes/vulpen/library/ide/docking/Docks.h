@@ -116,6 +116,18 @@ std::optional<Seating> seating_of(const VP::View &view, std::string_view seated)
                  .ratio = cut_written(view, into->from.node)->ratio};
 }
 
+// The docks above a seat, from the one seating it up to the outermost: copied, as a line
+// sent replaces the view they were read from. No more than the view has connections,
+// which bounds a view whose connections would cycle.
+std::vector<Seating> way_up(const VP::View &view, std::string_view seat) {
+  std::vector<Seating> way;
+  for (std::optional<Seating> seating = seating_of(view, seat);
+       seating && way.size() <= view.connections.size();
+       seating = seating_of(view, seating->split))
+    way.push_back(*seating);
+  return way;
+}
+
 // A seat's place along an axis before a move and after it, each once every panel shows,
 // and what a rescale moves: the ratios of the docks that show a seam, and those docks
 // hiding a half keep.
@@ -168,11 +180,9 @@ void rescaled(const VP::View &view,
 
 // Whether a dock above a seat gives its half none, as a hide or a maximize does.
 bool hidden(const VP::View &view, std::string_view seat) {
-  for (std::optional<Seating> seating = seating_of(view, seat); seating;
-       seating = seating_of(view, seating->split))
-    if (seating->gives_none(seating->half))
-      return true;
-  return false;
+  return std::ranges::any_of(way_up(view, seat), [](const Seating &seating) {
+    return seating.gives_none(seating.half);
+  });
 }
 
 // The first panel a seat holds, its first halves first, whose show shows the seat;
@@ -228,11 +238,9 @@ std::vector<std::string> ways_of(const VP::View &view,
                                  std::span<const std::string> panels) {
   std::vector<std::string> splits;
   for (const std::string &panel : panels)
-    for (std::optional<Seating> seating = seating_of(view, panel + std::string(bar_node));
-         seating;
-         seating = seating_of(view, seating->split))
-      if (std::ranges::find(splits, seating->split) == splits.end())
-        splits.push_back(seating->split);
+    for (const Seating &seating : way_up(view, panel + std::string(bar_node)))
+      if (std::ranges::find(splits, seating.split) == splits.end())
+        splits.push_back(seating.split);
   return splits;
 }
 

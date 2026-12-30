@@ -244,12 +244,10 @@ struct Desk {
   // half that shows.
   bool held_room(const VP::View &view, std::string_view seat) const {
     const std::vector<std::string> given = maximized_in(view, docking);
-    for (std::optional<Seating> seating = seating_of(view, seat); seating;
-         seating = seating_of(view, seating->split))
-      if (seating->gives_none(1 - seating->half) &&
-          std::ranges::find(given, seating->split) != given.end())
-        return true;
-    return false;
+    return std::ranges::any_of(way_up(view, seat), [&](const Seating &seating) {
+      return seating.gives_none(1 - seating.half) &&
+             std::ranges::find(given, seating.split) != given.end();
+    });
   }
 
   // Whether a seat's place along an axis is read in the room a maximize holds, as one
@@ -258,14 +256,10 @@ struct Desk {
   bool
   held_along(const VP::View &view, std::string_view seat, glm::length_t along) const {
     const std::vector<std::string> seated = seated_in(view, docking);
-    if (seated.empty())
-      return false;
-    for (std::optional<Seating> seating = seating_of(view, seat); seating;
-         seating = seating_of(view, seating->split))
-      if (std::ranges::find(seated, seating->split) != seated.end() &&
-          cut_written(view, seating->split)->along == along)
-        return true;
-    return false;
+    return std::ranges::any_of(way_up(view, seat), [&](const Seating &seating) {
+      return std::ranges::find(seated, seating.split) != seated.end() &&
+             cut_written(view, seating.split)->along == along;
+    });
   }
 
   std::vector<HeldDock> held_docks(const VP::View &view) const {
@@ -488,14 +482,13 @@ struct Desk {
                                       glm::length_t along,
                                       bool held = false) const {
     std::pair<float, float> place{0.0f, 1.0f};
-    for (std::optional<Seating> seating = seating_of(view, seat); seating;
-         seating = seating_of(view, seating->split))
-      if (const std::optional<Cut> cut = cut_written(view, seating->split);
-          cut && cut->along == along && !(held && held_by(view, *seating)) &&
-          !(seating->gives_none(1 - seating->half) &&
-            !seats(view, seating->split, half_ports[1 - seating->half]))) {
-        const float ratio = kept_ratio(view, seating->split);
-        if (seating->half == 0)
+    for (const Seating &seating : way_up(view, seat))
+      if (const std::optional<Cut> cut = cut_written(view, seating.split);
+          cut && cut->along == along && !(held && held_by(view, seating)) &&
+          !(seating.gives_none(1 - seating.half) &&
+            !seats(view, seating.split, half_ports[1 - seating.half]))) {
+        const float ratio = kept_ratio(view, seating.split);
+        if (seating.half == 0)
           place.second = std::min(place.second, ratio);
         else
           place.first = std::max(place.first, ratio);

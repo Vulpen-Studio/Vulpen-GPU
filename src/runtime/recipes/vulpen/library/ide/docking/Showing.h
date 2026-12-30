@@ -37,11 +37,7 @@ namespace {
 // seated, one this line seated in a half that was empty.
 std::string show_panel(Edit &edit, const std::string &panel, bool seated = false) {
   const VP::View &view = edit.view();
-  std::vector<Seating> way; // from the panel up, read before a line changes the view
-  for (std::optional<Seating> seating = seating_of(view, panel + std::string(bar_node));
-       seating;
-       seating = seating_of(view, seating->split))
-    way.push_back(*seating);
+  const std::vector<Seating> way = way_up(view, panel + std::string(bar_node));
   if (way.empty())
     if (const std::optional<Holder> holder = holder_named(edit.call, view, panel)) {
       for (const std::string &line : fronts(view, *holder))
@@ -233,11 +229,7 @@ void maximize(Edit &edit, const std::string &named) {
   for (const std::string &line : front)
     send(edit, line);
   const VP::View &view = edit.view();
-  std::vector<Seating> way; // from the panel up, read before a line changes the view
-  for (std::optional<Seating> seating = seating_of(view, panel + std::string(bar_node));
-       seating;
-       seating = seating_of(view, seating->split))
-    way.push_back(*seating);
+  const std::vector<Seating> way = way_up(view, panel + std::string(bar_node));
   if (const std::string_view kind = kind_of(top_of(edit.desk.parent, panel));
       edit.desk.nested() && edit.desk.owns(panel) &&
       (way.empty() ? edit.desk.left_out(view, kind) : edit.desk.closed(view, kind))) {
@@ -368,11 +360,7 @@ void hide_panel(Edit &edit, const std::string &panel) {
       return;
     }
   }
-  std::vector<Seating> way; // from the panel up, read before a line changes the view
-  for (std::optional<Seating> seating = seating_of(view, panel + std::string(bar_node));
-       seating;
-       seating = seating_of(view, seating->split))
-    way.push_back(*seating);
+  const std::vector<Seating> way = way_up(view, panel + std::string(bar_node));
   if (way.empty())
     throw std::runtime_error(std::format("{} is no panel a dock seats", panel));
   const std::vector<HeldDock> docks = edit.desk.held_docks(view);

@@ -67,10 +67,9 @@ void rescale_held(Edit &edit,
     return now[at] != docks[at].was && seating_of(view, docks[at].split);
   };
   const auto inside_moving = [&](std::size_t at) {
-    for (std::optional<Seating> up = seating_of(view, docks[at].split); up;
-         up = seating_of(view, up->split))
+    for (const Seating &up : way_up(view, docks[at].split))
       for (std::size_t other = 0; other < docks.size(); ++other)
-        if (other != at && docks[other].split == up->split &&
+        if (other != at && docks[other].split == up.split &&
             docks[other].along == docks[at].along && moves(other))
           return true;
     return false;
