@@ -171,6 +171,8 @@ std::string free_name(Edit &edit, std::string_view wanted) {
   return name;
 }
 
+// One named as a connection there is, from that one's port, adds its readers to those it
+// has, so what a new node takes beside another is sent as those readers alone.
 void connect(Edit &edit, const VP::Connection &connection) {
   std::string line =
       std::format("connect {} {}", connection.name, connection.from.text());

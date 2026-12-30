@@ -314,11 +314,11 @@ void move_view(Edit &edit,
   const std::string into = free_node(view, std::format("{}.{}", parent_of(target), kind));
   std::vector<VP::Connection> grown;
   for (const VP::Connection &connection : view.connections) {
-    VP::Connection more = connection;
+    VP::Connection more{.name = connection.name, .from = connection.from};
     for (const VP::Endpoint &to : connection.to)
       if (to.node == deck && to.port != area_port)
         more.to.push_back({into, to.port});
-    if (more.to.size() != connection.to.size())
+    if (!more.to.empty())
       grown.push_back(std::move(more));
   }
   send(edit,
@@ -332,10 +332,8 @@ void move_view(Edit &edit,
                    kind_param,
                    kind));
   send(edit, std::format("node move {} {}", into, edit.desk.docking));
-  for (const VP::Connection &connection : grown) {
-    send(edit, std::format("disconnect {}", connection.name));
+  for (const VP::Connection &connection : grown)
     connect(edit, connection);
-  }
   seat_new(
       edit,
       {.area = {{into, std::string(area_port)}}, .tabs = {into, std::string(tabs_port)}},

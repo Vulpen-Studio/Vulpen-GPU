@@ -230,13 +230,13 @@ void dock_in(Edit &edit,
       free_node(view, std::format("{}.{}", parent_of(target), dock_recipe));
   std::vector<VP::Connection> grown;
   for (const VP::Connection &connection : view.connections) {
-    VP::Connection more = connection;
+    VP::Connection more{.name = connection.name, .from = connection.from};
     for (const VP::Endpoint &to : connection.to)
       if (to.node == panel + ".rects")
         more.to.push_back({dock + ".rects", to.port});
       else if (to.node == panel + std::string(bar_node) && to.port == font_port)
         more.to.push_back({dock + std::string(split_node), to.port});
-    if (more.to.size() != connection.to.size())
+    if (!more.to.empty())
       grown.push_back(std::move(more));
   }
   const std::string seat = seat_of(view, target);
@@ -267,10 +267,8 @@ void dock_in(Edit &edit,
             {.name = wholes->name,
              .from = wholes->from,
              .to = {{dock + std::string(split_node), std::string(whole_port)}}});
-  for (const VP::Connection &connection : grown) {
-    send(edit, std::format("disconnect {}", connection.name));
+  for (const VP::Connection &connection : grown)
     connect(edit, connection);
-  }
   send(edit, std::format("disconnect {}", seats.name));
   reseat(edit, seats, seat, {dock + std::string(split_node), std::string(area_port)});
   seat_halves(edit, dock + std::string(split_node), panel, target, side);
@@ -305,13 +303,13 @@ void seat_new(Edit &edit,
   const std::string own = source + ".";
   std::vector<VP::Connection> grown;
   for (const VP::Connection &connection : view.connections) {
-    VP::Connection more = connection;
+    VP::Connection more{.name = connection.name, .from = connection.from};
     for (const VP::Endpoint &to : connection.to) {
       const bool room = to.node == source + std::string(bar_node) && to.port == area_port;
       if (to.node.starts_with(own) && !room && to.port != items_port)
         more.to.push_back({panel + to.node.substr(source.size()), to.port});
     }
-    if (more.to.size() != connection.to.size())
+    if (!more.to.empty())
       grown.push_back(std::move(more));
   }
   // From a panel with no strip, as the desks', into one with none.
@@ -321,10 +319,8 @@ void seat_new(Edit &edit,
                    panel_recipe,
                    stripless(view, source) ? " param=bar.size=0" : ""));
   send(edit, std::format("node move {} {}", panel, edit.desk.docking));
-  for (const VP::Connection &connection : grown) {
-    send(edit, std::format("disconnect {}", connection.name));
+  for (const VP::Connection &connection : grown)
     connect(edit, connection);
-  }
   const std::string_view name = edit.desk.content_name(content);
   connect(edit,
           {.name = free_name(edit, std::format("{}-area", name)),

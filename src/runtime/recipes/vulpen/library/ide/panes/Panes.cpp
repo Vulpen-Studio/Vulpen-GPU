@@ -348,16 +348,13 @@ class Panes final : public VP::Operator {
         ++next;
       after.push_back(next == own.nodes.end() ? std::string() : next->name);
     }
+    // Copied before a line is sent, which replaces the view it points into. Named again
+    // from its own port, the keys' connection takes each new pane beside the readers it
+    // has by then: the panes going are off it, as their removal takes their ends.
     const VP::Connection *const keys = keys_of(own);
-    std::optional<VP::Connection> grown = keys ? std::optional(*keys) : std::nullopt;
-    // The view as the frame began still has the panes going, whose ends their removal
-    // takes off the keys' connection, so a pane added in the same frame, as view save as
-    // closes one project and hosts its copy, connects it again without them.
-    if (grown)
-      std::erase_if(grown->to, [&](const VP::Endpoint &end) {
-        return std::ranges::any_of(
-            going, [&](const std::string &node) { return VP::within(end.node, node); });
-      });
+    std::optional<VP::Connection> grown =
+        keys ? std::optional(VP::Connection{.name = keys->name, .from = keys->from})
+             : std::nullopt;
     for (const std::string &node : going)
       commands.send(std::format("{}: node remove keep {}", _view, node));
     for (const auto &[pane, deck] : moving) {
@@ -388,10 +385,8 @@ class Panes final : public VP::Operator {
           grown->to.push_back({std::format("{}.{}", node, inside), std::string(port)});
         }
     }
-    if (grown && !added.empty()) {
-      commands.send(std::format("{}: disconnect {}", _view, grown->name));
+    if (grown && !grown->to.empty())
       send_connect(commands, grown->name, grown->from.text(), grown->to);
-    }
   }
 
   // The connection that brings the keys part's typed to it, which each pane joins.

@@ -327,12 +327,12 @@ void add_like(Edit &edit,
   const std::string own = like + ".";
   std::vector<VP::Connection> grown;
   for (const VP::Connection &connection : view.connections) {
-    VP::Connection more = connection;
+    VP::Connection more{.name = connection.name, .from = connection.from};
     for (const VP::Endpoint &to : connection.to)
       if (to.node.starts_with(own) && to.port != area_port && to.port != before_port &&
           to.port != place_port)
         more.to.push_back({fresh + to.node.substr(like.size()), to.port});
-    if (more.to.size() != connection.to.size())
+    if (!more.to.empty())
       grown.push_back(std::move(more));
   }
   // A value holding a blank, as the folder a graph shows may, is no part of a word of
@@ -348,10 +348,8 @@ void add_like(Edit &edit,
   for (const std::string &line : sets)
     send(edit, line);
   send(edit, std::format("node move {} {}", fresh, edit.desk.docking));
-  for (const VP::Connection &connection : grown) {
-    send(edit, std::format("disconnect {}", connection.name));
+  for (const VP::Connection &connection : grown)
     connect(edit, connection);
-  }
 }
 
 // A content of a chained kind, an editor, a graph or a terminal, copied by its node in
@@ -506,8 +504,7 @@ std::string add_terminal(Edit &edit,
                              chats_of(name));
   seat_new(edit, copy.content, panel, target, side);
   if (placed) {
-    send(edit, std::format("disconnect {}", placed->name));
-    placed->to.push_back({copy.node, std::string(place_port)});
+    placed->to = {{copy.node, std::string(place_port)}};
     connect(edit, *placed);
   }
   return copy.node;
