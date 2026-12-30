@@ -13,8 +13,13 @@ vec3 linear(vec3 c) {
 }
 
 // The picture by a whole number of window pixels to each of its own, the least that
-// covers the window, and what is over cut evenly from its edges.
+// covers the window, and what is over cut evenly from its edges. Black while no wire
+// brings one: an unbound picture has no size to ask for (GLSL02).
 void main() {
+  if (pass.picture.index == 0u) {
+    pixel = vec4(0.0, 0.0, 0.0, 1.0);
+    return;
+  }
   const vec2 size = vec2(
       textureSize(sampler2D(textures[pass.picture.index], samplers[nearest_clamp]), 0));
   const vec2 window = vec2(frame.resolution);
