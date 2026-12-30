@@ -68,8 +68,9 @@ public:
   }
 
   // Where a cd took the graph, as the frame's follow will find it, so a line typed after
-  // it in one paste counts from there already.
-  void went(std::string folder) {
+  // it in one paste counts from there already; and the node gone into, if one is.
+  void went(std::string folder, std::string_view node) {
+    _place->node = node;
     if (_place->folder != folder) {
       _place->folder = std::move(folder);
       stale();
@@ -101,14 +102,16 @@ public:
               const VP::View *flat) {
     _followed = relations.asked;
     std::filesystem::path folder(relations.asked);
+    std::string_view inside;
     if (folder.empty() && edited && flat) {
       const VP::Node *const scope = flat->node(level.boxes().scope);
       const bool top = level.boxes().scope.empty() || !scope;
       folder = !top                    ? scope->folder
                : level.shown().empty() ? std::filesystem::path()
                                        : edited->file.parent_path();
+      inside = top ? std::string_view() : level.boxes().scope;
     }
-    went(folder.string()); // its words count from the place
+    went(folder.string(), inside); // its words count from the place
   }
 
   // The tab names where the graph is, a word a level, joined as one tab, a press on a

@@ -91,6 +91,9 @@ void cases(Bench &bench) {
         {"in the view the graph runs in",
          "view switch ide; cd ide; cd graph; cd; cd ..; graph preview ide.graph.x; "
          "view switch game"},
+        {"a box by the path it has, though no folder is there",
+         "view switch; cd ../start/ide; cd ../start/; cd ../start/game; cd ../start/; cd "
+         "../start/nothere; view switch game"},
         {"of a desk that left its graph out", "cd draw; select sim", "project=inner"},
         {"two up at once", "cd ./wip; cd ..; cd ..; cd .."},
         // A line before the folder the one before it asked for is read (F-446).

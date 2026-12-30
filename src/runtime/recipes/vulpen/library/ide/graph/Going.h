@@ -46,6 +46,7 @@ struct Going {
   std::string top = relations.top;     // the folder going up from it stops at
   bool shows = true;                   // the graph's panel, as a cd goes somewhere
   std::filesystem::path went{}; // the folder a line took the graph to; empty for none
+  std::string into{};           // the node whose inside that is; empty for none
 
   // The view again, in place of the folder the relations part reads.
   void show_view(VP::CommandPort &commands) const {
@@ -183,8 +184,9 @@ struct Going {
   // from home; / the top of the view shown, or of the repository a folder shown is in; a
   // word, a box of the level shown by its name, or in a folder shown a folder in it; a
   // path, by either separator the system knows, from where it was typed, a folder, or the
-  // view whose folder it is, as a second press on its box goes there. Any other place is
-  // refused, naming why.
+  // view whose folder it is, as a second press on its box goes there, or a box by the
+  // path it has there, though no folder is there, as a terminal linked with the graph
+  // hands on the word typed in it. Any other place is refused, naming why.
   void cd(VP::Call &call, const VP_VIEW::Place &place) {
     if (call.arguments().empty()) {
       call.reply(place.folder.empty()
@@ -200,6 +202,14 @@ struct Going {
       eye.forget();
     };
     const auto goes_in = [](const Box &box) { return box.view || box.has_inside; };
+    const auto box_named = [&](std::string_view name) {
+      const auto named = std::ranges::find_if(level.boxes().boxes, [&](const Box &box) {
+        return box.role && (box.name == name || box.title == name);
+      });
+      return named == level.boxes().boxes.end()
+                 ? no_box
+                 : static_cast<std::size_t>(named - level.boxes().boxes.begin());
+    };
     const std::string_view to = call.arguments().front();
     const std::string &folder = asked;
     // A folder shown at the top goes no further up, so the line says why, and where else.
@@ -235,9 +245,12 @@ struct Going {
               .lexically_normal();
       if (path.filename().empty())
         path = path.parent_path();
+      const VP::View *const shown = folder.empty() ? call.view(level.shown()) : nullptr;
+      const std::filesystem::path view_folder =
+          shown ? shown->file.parent_path().lexically_normal() : std::filesystem::path();
       // A node's folder is the node (RV08): into it, its ports and wires shown, as cd
-      // <name> goes, while the view shows.
-      if (folder.empty() && call.view(level.shown()) == &call.view())
+      // <name> goes, while the view shows; but the view's own folder is the view.
+      if (shown == &call.view() && path != view_folder)
         for (const VP::Node &node : call.unfolded().nodes)
           if (!node.folder.empty() && node.folder.lexically_normal() == path) {
             const std::size_t box = level.find(node.name);
@@ -250,25 +263,40 @@ struct Going {
             else
               enter(call, box);
             went = path;
+            into = node.name;
             call.reply(std::format("went into {}", node.name));
             return;
           }
+      if (shown &&
+          path.parent_path() ==
+              (place.folder.empty() ? view_folder : std::filesystem::path(place.folder)))
+        if (const std::size_t box = box_named(path.filename().string());
+            box != no_box && goes_in(level.box(box)) &&
+            !listed_folder(call.files(), path)) {
+          go();
+          enter(call, box);
+          if (const VP::Node *const node = call.unfolded().node(level.box(box).name);
+              node && !level.box(box).view) {
+            went = node->folder;
+            into = node->name;
+          }
+          call.reply(std::format("went into {}", level.box(box).name));
+          return;
+        }
       must_be_folder(call.files(), path);
       go();
       into_folder(call, path);
       went = path;
       call.reply(std::format("went to {}", said_path(path)));
     } else {
-      const auto named = std::ranges::find_if(level.boxes().boxes, [&](const Box &box) {
-        return box.role && (box.name == to || box.title == to);
-      });
-      if (named == level.boxes().boxes.end())
+      const std::size_t named = box_named(to);
+      if (named == no_box)
         throw std::runtime_error(
             std::format("no box the graph shows is named {}; ls lists what is here", to));
-      if (!goes_in(*named))
+      if (!goes_in(level.box(named)))
         throw std::runtime_error(std::format("{} holds nothing to go into", to));
       go();
-      enter(call, static_cast<std::size_t>(named - level.boxes().boxes.begin()));
+      enter(call, named);
       call.reply(std::format("went into {}", to));
     }
   }

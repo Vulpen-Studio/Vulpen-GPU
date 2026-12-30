@@ -1030,7 +1030,8 @@ void Graph::cd(VP::Call &call) {
   _tab.went(_level.shown().empty() && shown &&
                     same_place(shown->file.parent_path(), ways.went)
                 ? std::string()
-                : ways.went.string());
+                : ways.went.string(),
+            ways.into);
 }
 
 void Graph::show_path(VP::Call &call) {

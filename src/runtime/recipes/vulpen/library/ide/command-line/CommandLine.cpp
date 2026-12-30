@@ -1277,7 +1277,8 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // go of the param, the prompt showing the folder of the view lines go to again; .., a
   // name or a path, from its folder, by either separator the system knows, a folder or
   // refused, naming why. Linked with its graph, the graph goes there instead, by the
-  // whole path, so a place is found alike in both.
+  // whole path, so a place is found alike in both; but out of a node by .. itself, as
+  // the level above one is no folder's, where its files lie elsewhere, as a recipe's.
   std::string cd(VP::Cook &frame, const std::string &to) {
     if (to.empty())
       return _named.empty() ? std::string("/") : said_path(_named);
@@ -1286,7 +1287,11 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     const std::filesystem::path path = to == "/" ? top : as_listed(whole_folder() / to);
     if (_linked && !path.empty())
       return frame.commands().send_typed(
-          address(std::format("{} {}", cd_command, VP::quoted(path.generic_string()))),
+          address(std::format("{} {}",
+                              cd_command,
+                              to == ".." && !_place->node.empty()
+                                  ? to
+                                  : VP::quoted(path.generic_string()))),
           _folder);
     if (to == "/") {
       if (!_own_folder.empty())
