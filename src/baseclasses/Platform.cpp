@@ -249,12 +249,15 @@ std::filesystem::path loaded_copy(const std::filesystem::path &file) {
 // as Linux's name the build's own module.
 constexpr std::string_view copied_from_suffix = ".from";
 constexpr std::size_t process_digits = 9; // at most, in a copy's name; no id has more
+constexpr std::size_t hash_digits = 16;   // of the file's hash, as loaded_copy writes it
 
 std::filesystem::path copied_from(const std::filesystem::path &copy) {
   return std::filesystem::path(copy).concat(copied_from_suffix);
 }
 
-// The process a copy's name, or its .from's, says made it; none for another file.
+// The process a copy's name, or its .from's, says made it; none for another file, as a
+// person's own vulpen-2026-notes.txt in the temp folder: a copy's name goes on with its
+// hash, then its extension.
 std::optional<DWORD> made_by(std::wstring_view name) {
   constexpr std::wstring_view prefix = L"vulpen-";
   if (!name.starts_with(prefix))
@@ -263,6 +266,12 @@ std::optional<DWORD> made_by(std::wstring_view name) {
   const std::size_t digits = name.find_first_not_of(L"0123456789");
   if (digits == 0 || digits > process_digits || digits == std::wstring_view::npos ||
       name[digits] != L'-')
+    return std::nullopt;
+  const std::wstring_view hash = name.substr(digits + 1, hash_digits);
+  const std::size_t after = digits + 1 + hash_digits;
+  if (hash.size() != hash_digits ||
+      hash.find_first_not_of(L"0123456789abcdef") != std::wstring_view::npos ||
+      (after < name.size() && name[after] != L'.'))
     return std::nullopt;
   std::array<char, process_digits> id{};
   for (std::size_t at = 0; at < digits; ++at)
