@@ -114,7 +114,7 @@ private:
   void preview_code(VP::Call &call);
   bool on_interacting(glm::vec2 point) const;
   void hand(VP::Cook &frame);
-  void follow_manifest(VP::Cook &frame, const VP::View *edited);
+  void follow_manifest(VP::Cook &frame, const std::filesystem::path &file);
   void scroll(std::size_t at, glm::vec2 turn);
   void pan_image(glm::vec2 to);
   // Where what the level shows lies on screen, as the eye is now.

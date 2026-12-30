@@ -179,7 +179,10 @@ void Graph::cook(VP::Cook &frame) {
   _now.git = _git ? _git->changes : 0;
   _now.extras = _extras;
   _now.isolate = _isolate;
-  follow_manifest(frame, folder ? nullptr : edited);
+  follow_manifest(frame,
+                  folder   ? manifest_in(_relations->tree)
+                  : edited ? edited->file
+                           : std::filesystem::path());
   if (_extras != _level.source().extras)
     keep_places(frame);
   if (!(_now == _level.source()))
@@ -884,15 +887,15 @@ void Graph::follow_panes(VP::Cook &frame) {
   }
 }
 
-// The manifest of the view shown, read as its box is built, and again once it changed on
-// disk, as a param set on it does; none while a folder shows, whose boxes are files. One
-// that cannot be read lists no line, its cause logged once (RC04).
-void Graph::follow_manifest(VP::Cook &frame, const VP::View *edited) {
-  if (!edited || edited->file.empty()) {
+// The manifest of the view or the folder shown, read as its box is built, and again once
+// it changed on disk, as a param set on it does; none for a folder holding none. One that
+// cannot be read lists no line, its cause logged once (RC04).
+void Graph::follow_manifest(VP::Cook &frame, const std::filesystem::path &file) {
+  if (file.empty()) {
     _manifest.reset();
     _manifest_path.clear();
-  } else if (edited->file != _manifest_path) {
-    _manifest_path = edited->file;
+  } else if (file != _manifest_path) {
+    _manifest_path = file;
     _manifest.reset();
     try {
       _manifest = frame.file(

@@ -7,7 +7,7 @@
 # terminal moves the terminal's own folder, any other cd the graph. A git-status part's
 # status, connected to its git, marks each file and folder box a remote lacks, as the
 # tree marks its rows.
-# The view's manifest shows a box at the top, whose rows are what it says, with no
+# The manifest of the view, or of a folder, shows a box whose rows are what it says, no
 # comment: the views it hosts, its nodes and its connections, each kind together. A node
 # inside another shows under it, and under each its words: a param by its name, in the
 # color of the curve that hands it on, any other word muted, the values in a column. It

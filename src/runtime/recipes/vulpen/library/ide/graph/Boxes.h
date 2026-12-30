@@ -625,11 +625,23 @@ std::string header_of(const std::set<std::string, std::less<>> &names,
   return {};
 }
 
+// The manifest a folder shown holds, by its path, as the first node of its tree is that
+// folder; none for a folder holding none, or not read yet.
+std::filesystem::path manifest_in(const VP::View &tree) {
+  if (tree.nodes.empty())
+    return {};
+  const VP::Node &folder = tree.nodes.front();
+  return std::ranges::find(folder.files, manifest_name) == folder.files.end()
+             ? std::filesystem::path()
+             : folder.folder / manifest_name;
+}
+
 // The files of the node or the folder whose inside shows, a box each, so a relation
 // between two shows as a curve, a press on the name opening it; but a
 // header and its sources, which include one another, one box named by their stem, a row
 // a file, the header first. A box's name is its node's and its file's joined by /, the
-// header's for its sources too, which no node's name holds.
+// header's for its sources too, which no node's name holds. The manifest of a folder
+// shown lists what it says, as a view's does at the view's top.
 void file_boxes(Boxes &boxes, Building &building, const VP::Node &folder) {
   const std::set<std::string, std::less<>> names(folder.files.begin(),
                                                  folder.files.end());
@@ -652,6 +664,9 @@ void file_boxes(Boxes &boxes, Building &building, const VP::Node &folder) {
         }))
       continue;
     const std::size_t box = boxes.boxes.size();
+    const bool manifest = building.folders && file == manifest_name;
+    if (manifest)
+      building.manifest = paired.front().generic_string();
     VP_VIEW::GitMark git =
         VP_VIEW::GitMark::none; // a header's and its sources', changed first
     for (const std::filesystem::path &path : paired)
@@ -665,7 +680,8 @@ void file_boxes(Boxes &boxes, Building &building, const VP::Node &folder) {
         {.name = std::move(name),
          .title = paired.size() > 1 ? paired.front().stem().string() : file,
          .role = file_role(file),
-         .opens = paired.front()});
+         .opens = paired.front(),
+         .lines = manifest});
     mark_git(boxes.boxes.back(), git);
     if (paired.size() > 1)
       building.paired.emplace(box, std::move(paired));
