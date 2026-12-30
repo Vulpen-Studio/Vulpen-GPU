@@ -632,11 +632,12 @@ std::wstring environment(const wchar_t *name) {
   return value;
 }
 
-// The file a program's name stands for, found as cmd finds it: the name itself where it
-// holds a folder, else in the working folder, then in each folder of the PATH in order;
-// as named where it has an extension, then with each extension PATHEXT names. Empty where
-// none holds it. Found here, as where.exe, a process of its own, took a quarter of a
-// second of the frame that started a program.
+// The file a program's name stands for: the name itself where it holds a folder, else in
+// each folder of the PATH in order; as named where it has an extension, then with each
+// extension PATHEXT names. Never in the working folder, where cmd looks first: a git.cmd
+// lying where vulpen was started would run in git's place (RP02). Empty where none holds
+// it. Found here, as where.exe, a process of its own, took a quarter of a second of the
+// frame that started a program.
 std::filesystem::path on_path(const std::string &program) {
   const std::filesystem::path name(program);
   const std::wstring pathext = environment(L"PATHEXT");
@@ -647,9 +648,10 @@ std::filesystem::path on_path(const std::string &program) {
   for (const auto extension : std::views::split(pathext, L';'))
     if (!extension.empty())
       extensions.emplace_back(extension.begin(), extension.end());
-  std::vector<std::filesystem::path> folders{
-      name.has_parent_path() ? std::filesystem::path() : std::filesystem::current_path()};
-  if (!name.has_parent_path())
+  std::vector<std::filesystem::path> folders;
+  if (name.has_parent_path())
+    folders.emplace_back();
+  else
     for (const auto folder : std::views::split(path, L';'))
       if (!folder.empty())
         folders.emplace_back(std::wstring(folder.begin(), folder.end()));
@@ -762,13 +764,14 @@ int Shell::run(const std::string &command) {
 // included, and is deaf to Ctrl+C, as a background job on Linux is; its streams go to
 // nul, as there to /dev/null. A script, as code.cmd, runs only through cmd: start runs it
 // so, whose first quoted word is a title, so an empty one comes first, and every word is
-// in quotes, as cmd reads none of what they hold as its own.
+// in quotes, as cmd reads none of what they hold as its own. It is handed the file found,
+// as it would look for the name alone in the working folder first.
 void Shell::start(const std::string &program, std::span<const std::string> arguments) {
   const std::filesystem::path file = on_path(program);
   if (file.empty())
     fail("{} is not on the PATH", program);
   if (!executable(file)) {
-    std::string line = quoted(program, true);
+    std::string line = quoted(file.string(), true);
     for (const std::string &argument : arguments)
       line.append(" ").append(quoted(argument, true));
     if (const int ended = run(std::format("start \"\" /b {} <nul >nul 2>&1", line));
