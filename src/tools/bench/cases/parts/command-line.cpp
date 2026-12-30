@@ -355,8 +355,8 @@ void cases(Bench &bench) {
                                   error("a button's line", true, false),
                                   error("the start's own line", true, true)};
       terminal.framed();
-      rows.row(
-          std::format("the desk of {} -> {}", desk.empty() ? "none" : desk, terminal.rows()));
+      rows.row(std::format(
+          "the desk of {} -> {}", desk.empty() ? "none" : desk, terminal.rows()));
     }
   });
 
@@ -458,6 +458,140 @@ void cases(Bench &bench) {
                              held,
                              show(commands.sent, rows.names())));
       }
+  });
+
+  // Two graphs and two terminals of a desk, each terminal with the place of the first
+  // graph, the first holding a conversation's tab too, and a graph of another desk: what
+  // cli link and cli unlink send, a line at a time, each on the view as those before it
+  // left it. A slip there leaves a terminal with two graphs, or a prompt naming a folder
+  // the graph is not in.
+  bench.check("CommandLine.cpp/CommandLine::link", [](Rows &rows) {
+    constexpr std::string_view one = "d.terminal.command-line";
+    constexpr std::string_view two = "d.terminal2.command-line";
+    FakeCall call;
+    call.views[""] = {.name = "cli", .file = "/apps/cli/view.vlp"};
+    VP::View &view = call.views["v"];
+    view.name = "v";
+    const auto add = [&](std::string_view name, std::vector<VP::Param> params) {
+      VP::Node &node = view.nodes.emplace_back();
+      node.name = name;
+      node.params = std::move(params);
+    };
+    add("d.graph.graph", {{"project", ":"}});
+    add("d.graph2.graph", {{"project", ":"}});
+    add("e.graph.graph", {{"project", "life"}});
+    add(one, {{"on", "window"}, {"sticky", "ai"}, {"project", ":"}, {"chats", "3"}});
+    add(two, {{"on", "window"}, {"sticky", "ai"}, {"project", ":"}});
+    const auto wire = [&](std::string name, VP::Endpoint from, VP::Endpoint to) {
+      view.connections.push_back(
+          {.name = std::move(name), .from = std::move(from), .to = {std::move(to)}});
+    };
+    wire("graphs", {"d.graph.graph", "graphs"}, {"d.graph2.graph", "graphs"});
+    wire("graphs2", {"d.graph2.graph", "graphs"}, {"d.docking", "graphs"});
+    wire("graphs3", {"e.graph.graph", "graphs"}, {"e.docking", "graphs"});
+    wire("place", {"d.graph.graph", "place"}, {std::string(one), "place"});
+    view.connections.back().to.push_back({std::string(two), "place"});
+    view.connections.back().to.push_back({"d.menus", "place"});
+    Seated first;
+    Seated second;
+    // As a line that changed the view binds them, the place of each as its graph says it.
+    const auto bind = [&](Seated &terminal, std::string_view name) {
+      FakeBind &to = terminal.node.bind;
+      to.node_name = name;
+      to.in_view = view;
+      to.params.clear();
+      const std::string_view graph = connection_into(view, name, "place")->from.node;
+      VP_VIEW::Place &place = terminal.node.port<VP_VIEW::Place>("place");
+      place = {.folder = "/repo/game", .graph = std::string(graph)};
+      for (const VP::Node &node : view.nodes)
+        for (const VP::Param &param : node.params)
+          if (node.name == name)
+            to.params.emplace_back(param.key, param.value);
+          else if (node.name == graph && param.key == "linked" &&
+                   param.value == tab_key(name))
+            place.linked = name;
+      terminal.registered.clear();
+      terminal.node.bound();
+    };
+    const auto bind_both = [&] {
+      bind(second, two);
+      bind(first, one);
+      first.node.port<VP_VIEW::Terminals>("terminals")
+          .push_back(second.node.port<VP_VIEW::Terminals>("terminals").back());
+    };
+    FakeCommands commands;
+    commands.now = "";
+    commands.listed.emplace();
+    // The lines it sends change the view, as the engine has them, a connection made with
+    // no name taking one of its own.
+    std::size_t named = 1;
+    commands.answers = [&](std::string_view line) {
+      const std::vector<std::string_view> words = words_in(line);
+      const auto end = [](std::string_view port) {
+        const std::size_t dot = port.rfind('.');
+        return VP::Endpoint{std::string(port.substr(0, dot)),
+                            std::string(port.substr(dot + 1))};
+      };
+      if (words[1] == "param") {
+        for (VP::Node &node : view.nodes)
+          if (node.name == words[3]) {
+            std::erase_if(node.params,
+                          [&](const VP::Param &param) { return param.key == words[4]; });
+            if (words[2] == "set")
+              node.params.push_back({std::string(words[4]), std::string(words[5])});
+          }
+      } else if (words[1] == "disconnect") {
+        std::erase_if(view.connections, [&](const VP::Connection &connection) {
+          return connection.name == words[2];
+        });
+      } else if (words[1] == "connect") {
+        const std::size_t from = words[2].find('.') == words[2].npos ? 3 : 2;
+        VP::Connection &made = view.connections.emplace_back();
+        made.name = from == 3 ? std::string(words[2]) : std::format("place{}", ++named);
+        made.from = end(words[from]);
+        for (std::size_t at = from + 1; at < words.size(); ++at)
+          made.to.push_back(end(words[at]));
+      }
+      return std::string();
+    };
+    call.command_port = &commands;
+    for (const std::string_view line : {"link",
+                                        "link d.terminal2.command-line",
+                                        "link d.terminal.command-line d.graph2.graph",
+                                        "link d.terminal2.command-line d.graph.graph",
+                                        "link d.terminal2.command-line d.graph2.graph",
+                                        "link d.terminal.command-line d.graph.graph",
+                                        "unlink d.graph2.graph",
+                                        "unlink",
+                                        "unlink d.graph.graph",
+                                        "link #3",
+                                        "link nothing",
+                                        "link d.terminal.command-line nowhere.graph",
+                                        "link d.terminal.command-line e.graph.graph",
+                                        "link d.terminal.command-line d.graph.graph "
+                                        "more"}) {
+      bind_both();
+      const std::vector<std::string_view> words = words_in(line);
+      const std::string_view usage =
+          words[0] == "link" ? "cli link [<value>...]" : "cli unlink [<value>]";
+      call.running = {static_cast<std::uint32_t>(
+          std::ranges::find(first.registered, usage) - first.registered.begin() + 1)};
+      call.words.assign(words.begin() + 1, words.end());
+      call.replies.clear();
+      commands.sent.clear();
+      std::string answer;
+      try {
+        first.node.called(call);
+        for (const std::string &reply : call.replies)
+          answer += reply;
+      } catch (...) {
+        answer = thrown();
+      }
+      rows.row(std::format("cli {} -> {}; sent {}",
+                           line,
+                           escaped(answer),
+                           show(commands.sent, rows.names())));
+    }
   });
 
   // A conversation's line runs for the desk of the terminal it runs in, whichever shows:

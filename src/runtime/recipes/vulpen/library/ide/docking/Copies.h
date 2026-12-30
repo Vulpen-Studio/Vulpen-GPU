@@ -9,6 +9,7 @@
 #include "Seating.h"
 #include "runtime/Operator.h"
 #include "runtime/View.h"
+#include "shared/Links.h"
 #include "shared/Words.h"
 
 #include <algorithm>
@@ -68,6 +69,17 @@ void drop_drafts(Edit &edit, std::string_view terminal) {
           edit.call.files().remove((folder / name).string());
 }
 
+// The graph linked with a terminal going lets go of it, so a terminal later given its
+// name is linked with none.
+void unlink_terminal(Edit &edit, const std::string terminal) {
+  const VP::Connection *const place = connection_into(edit.view(), terminal, place_port);
+  if (!place)
+    return;
+  const std::string graph = place->from.node; // copied: a line replaces the view
+  if (held_param(edit.view(), graph, linked_param) == tab_key(terminal))
+    send(edit, std::format("param unset {} {}", graph, linked_param));
+}
+
 // A copy the docking part added goes, by its node in the chain: the panel holding it
 // alone goes too, the dock seating that panel giving its other half its place, or from
 // a stack the stack goes, leaving its panel the content beside it; and the chain closes
@@ -85,9 +97,11 @@ void remove_copy(Edit &edit, std::string_view chained, std::string_view chain_po
                     chain_port,
                     going,
                     [&](std::string_view member) { return edit.desk.owns(member); });
-  if (chain_port == terminals_port)
+  if (chain_port == terminals_port) {
     drop_drafts(edit, chained);
-  remove_seated(edit, room_in(view, finder.empty() ? content : finder));
+    unlink_terminal(edit, std::string(chained));
+  }
+  remove_seated(edit, room_in(edit.view(), finder.empty() ? content : finder));
   if (!finder.empty())
     send(edit, std::format("node remove keep {}", finder));
   send(edit, std::format("node remove keep {}", content));
@@ -104,6 +118,9 @@ void remove_graph(Edit &edit, const std::string graph) {
        chain_to(edit.view(), chain_head(edit.view(), graph, graphs_port)))
     if (each != graph && edit.desk.owns(each))
       staying = each;
+  // The terminal linked with it stays where the two are.
+  if (!held_param(edit.view(), graph, linked_param).empty())
+    send(edit, std::format("cli unlink {}", graph));
   std::vector<VP::Connection> handed;
   for (const VP::Connection &each : edit.view().connections)
     if (!staying.empty() && each.from.node == graph && each.from.port != graphs_port &&
@@ -459,7 +476,7 @@ void check_room(const Edit &edit, const std::string &panel, std::string_view sid
 
 // A graph splits beside itself into a copy showing what it shows from where it is, in
 // a panel of its own at the side given, or in the middle as a tab of its own panel. It
-// brings no terminal, so the desk keeps one terminal tab.
+// brings no terminal, so the desk keeps one terminal tab, and is linked with none.
 void split(Edit &edit,
            const std::string graph, // copied: an edit may rebind the node naming it
            const std::string &panel,
@@ -472,8 +489,12 @@ void split(Edit &edit,
                     edit.desk.nested() ? "a desk" : "a view",
                     most_graphs));
   check_room(edit, panel, side);
-  const Copy copy =
-      add_copy(edit, graph, graphs_port, edit.desk.graphs->back()->name(), true);
+  const Copy copy = add_copy(edit,
+                             graph,
+                             graphs_port,
+                             edit.desk.graphs->back()->name(),
+                             true,
+                             std::format("{}.{}", VP::short_name(graph), linked_param));
   seat_or_join(edit, copy.content, panel, panel, side);
 }
 

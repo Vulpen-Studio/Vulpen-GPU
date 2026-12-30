@@ -44,6 +44,8 @@ struct Going {
   Eye &eye;
   std::string asked = relations.asked; // the folder to show; empty for the view
   std::string top = relations.top;     // the folder going up from it stops at
+  bool shows = true;                   // the graph's panel, as a cd goes somewhere
+  std::filesystem::path went{}; // the folder a line took the graph to; empty for none
 
   // The view again, in place of the folder the relations part reads.
   void show_view(VP::CommandPort &commands) const {
@@ -112,6 +114,7 @@ struct Going {
       if (!top.empty() && below && *below != ".") {
         eye.leave(folder.lexically_normal().generic_string());
         show_folder(port.commands(), folder.parent_path());
+        went = folder.parent_path();
       }
       return;
     }
@@ -192,7 +195,8 @@ struct Going {
     }
     // Another level, where the box graph show asked for stays out of focus.
     const auto go = [&] {
-      show_panel(call.commands(), own_view, own_name);
+      if (shows)
+        show_panel(call.commands(), own_view, own_name);
       eye.forget();
     };
     const auto goes_in = [](const Box &box) { return box.view || box.has_inside; };
@@ -214,6 +218,7 @@ struct Going {
     } else if (to == "/" && !folder.empty()) {
       go();
       into_folder(call, top);
+      went = top;
       call.reply(std::format(
           "went to {}, its repository's top",
           VP::named_from(top, std::filesystem::current_path()).generic_string()));
@@ -244,12 +249,14 @@ struct Going {
                   "{}: param set {} inside {}", own_view, own_name, node.name));
             else
               enter(call, box);
+            went = path;
             call.reply(std::format("went into {}", node.name));
             return;
           }
       must_be_folder(call.files(), path);
       go();
       into_folder(call, path);
+      went = path;
       call.reply(std::format("went to {}", said_path(path)));
     } else {
       const auto named = std::ranges::find_if(level.boxes().boxes, [&](const Box &box) {
@@ -281,44 +288,6 @@ Going for_line(Going ways, VP::Call &call) {
                                        ways.relations.top);
   }
   return ways;
-}
-
-// A terminal's own folder, as a shell's cd moves one: its folder param, which its prompt
-// shows and the lines typed in it count from, the graph and its panel staying where they
-// are. With none, where it is, from where vulpen started; / lets go of the param, the
-// prompt showing the folder of the view lines go to again, as it does from the start;
-// .., a name or a path, from its folder, by either separator the system knows, a folder
-// or refused, naming why.
-void cd_terminal(VP::Call &call, const std::string &view, std::string_view terminal) {
-  const VP::View *const own = call.view(view);
-  const std::string_view kept = own ? held_param(*own, terminal, prompt_param) : "";
-  const std::string_view current = call.commands().current();
-  const auto view_of = [&](std::string_view name) { return call.view(name); };
-  const std::filesystem::path here = prompt_folder(kept, current, view_of);
-  if (call.arguments().empty())
-    return call.reply(here.empty() ? std::string("/") : said_path(here));
-  const std::string_view to = call.arguments().front();
-  if (to == "/") {
-    if (!kept.empty())
-      call.commands().send(
-          std::format("{}: param unset {} {}", view, terminal, prompt_param));
-    const std::filesystem::path top = prompt_folder({}, current, view_of);
-    return call.reply(top.empty()
-                          ? std::string("went to the view's top")
-                          : std::format("went to {}, the view's", said_path(top)));
-  }
-  const std::filesystem::path from =
-      here.empty() ? std::filesystem::current_path() : here;
-  std::filesystem::path path = (from / to).lexically_normal();
-  if (path.filename().empty())
-    path = path.parent_path();
-  must_be_folder(call.files(), path);
-  call.commands().send(std::format("{}: param set {} {} {}",
-                                   view,
-                                   terminal,
-                                   prompt_param,
-                                   VP::quoted(path.generic_string())));
-  call.reply(std::format("went to {}", said_path(path)));
 }
 
 } // namespace

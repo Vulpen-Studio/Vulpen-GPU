@@ -1,6 +1,7 @@
 #pragma once
 
 #include "runtime/Operator.h"
+#include "runtime/View.h"
 
 #include <algorithm>
 #include <array>
@@ -55,6 +56,19 @@ inline bool listed_folder(VP::FilePort &files, const std::filesystem::path &give
 // Whether a file or a folder is there.
 inline bool listed_path(VP::FilePort &files, const std::filesystem::path &path) {
   return listed_file(files, as_listed(path)) || listed_folder(files, path);
+}
+
+// A path as cd answers it, from where vulpen started, as a prompt names a folder.
+inline std::string said_path(const std::filesystem::path &path) {
+  return VP::named_from(path, std::filesystem::current_path()).generic_string();
+}
+
+// A folder cd goes to, whole and normal, by its path, refused where none is there, naming
+// why, so a line refused moves nothing; one for the graph and a terminal alike. A root,
+// as / or C:\, which no folder lists, is one while it lists anything.
+inline void must_be_folder(VP::FilePort &files, const std::filesystem::path &path) {
+  if (!listed_folder(files, path))
+    throw std::runtime_error(std::format("{} is no folder", said_path(path)));
 }
 
 // Deletes a folder and all it holds, by the file port, which the last file of a folder

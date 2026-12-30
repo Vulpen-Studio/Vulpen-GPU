@@ -17,7 +17,9 @@
 #include "shared/Connections.h"
 #include "shared/Fields.h"
 #include "shared/Labels.h"
+#include "shared/Links.h"
 #include "shared/Params.h"
+#include "shared/Paths.h"
 #include "Rows.h"
 #include "Tabs.h"
 #include "shared/Presented.h"
@@ -203,10 +205,14 @@ constexpr std::string_view param_word = "param"; // whose values Tab lists: the 
 // finish, alone or with what may come next listed, as the terminals' contract names it.
 using Way = VP_VIEW::Typing;
 // The ports a terminal in a window chains by, the terminals before it and those it hands
-// on, and the one a graph's place comes to.
+// on, and the one a graph's place comes to, by the graph's port of that name; and the one
+// a graph hands its chain on by, as each has, so a node without it is none.
 constexpr std::string_view before_port = "before";
 constexpr std::string_view terminals_port = "terminals";
 constexpr std::string_view place_port = "place";
+constexpr std::string_view graphs_port = "graphs";
+// The graph part's command, which typed here moves the terminal alone.
+constexpr std::string_view cd_command = "cd";
 // What parts a typed path into folders: Windows takes \ beside /.
 constexpr std::string_view separators =
     std::filesystem::path::preferred_separator == '/' ? "/" : "/\\";
@@ -980,10 +986,11 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     // too: asked for and left at that, as a param nothing reads is refused.
     static_cast<void>(node.sets(old_own_param));
     // The graph a connection to its place pairs it with, whose presses and menus run
-    // their lines here; where that graph is moves nothing here, as the terminal keeps its
-    // own folder, which cd typed here moves, as a shell's.
-    if (connected(node.view(), _name, place_port))
-      node.input<VP_VIEW::Place>(place_port);
+    // their lines here; where that graph is moves nothing here unless the two are linked,
+    // as the terminal keeps its own folder, which cd typed here moves, as a shell's.
+    _place = connected(node.view(), _name, place_port)
+                 ? &node.input<VP_VIEW::Place>(place_port)
+                 : nullptr;
     _graph = graph_of(node);
     _own_folder =
         node.sets(prompt_param) ? node.param<std::string>(prompt_param) : std::string();
@@ -1057,6 +1064,19 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
                         "it the keys, as that one's panel moved to its own right edge "
                         "does; its tab's x lets it go, and ai /new starts a conversation "
                         "in a tab instead");
+    _link = node.command(
+        "cli link [<value>...]",
+        "links a terminal with a graph of its desk, so both are at one place: cd typed "
+        "in any of its tabs moves the graph, and the graph going anywhere moves their "
+        "prompt; the terminal's node, then the graph's, else the graph that terminal "
+        "runs lines of, and alone, the terminal it is typed in. A graph has one terminal "
+        "and a terminal one graph, so a link either had ends; as the button at the right "
+        "of the graph's tab sends, which goes round the terminals");
+    _unlink = node.command(
+        "cli unlink [<value>]",
+        "ends the link of the graph named by its node, else of the one the terminal "
+        "typed in runs lines of, and the terminal stays in the folder it was in; as a "
+        "press on the mark at the right of the linked terminal's tabs sends");
   }
 
   // The terminals before it come through a connection to its before, when one brings
@@ -1100,6 +1120,10 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     return _graph;
   }
 
+  bool linked() const override {
+    return _place && _place->linked == _name;
+  }
+
   void type(VP::Call &call, VP_VIEW::Typing typing) override {
     bring(call, typing);
   }
@@ -1112,13 +1136,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
         std::ranges::find_if(*_terminals, [&](const VP_VIEW::Terminal *each) {
           return each->name() == focus;
         });
-    if (named != _terminals->end())
-      return *named;
-    const auto paired =
-        std::ranges::find_if(*_terminals, [&](const VP_VIEW::Terminal *each) {
-          return each->graph() == focus;
-        });
-    return paired == _terminals->end() ? nullptr : *paired;
+    return named != _terminals->end() ? *named : terminal_paired(*_terminals, focus);
   }
 
   // The terminal of the desk showing a view, as chain_target picks it: the one in focus,
@@ -1206,19 +1224,29 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // once it changed, as a line typed may change it, or its own folder did, which a bind
   // reads. What it shows is its desk's: with desks beside each other, one in use says
   // nothing about where another's terminals are, so the prompt and its tab keep to the
-  // view its desk is for, as desk_view finds it, as the graph does. The folder is its own,
-  // as cd typed here moved it, else that view's, the one vulpen started with too, as
+  // view its desk is for, as desk_view finds it, as the graph does. The folder is its
+  // own, as cd typed here moved it, else that view's, the one vulpen started with too, as
   // prompt_folder finds it: a line typed counts its relative paths from there, as a shell
-  // does, and the prompt names it.
+  // does, and the prompt names it. Linked with its graph it is where that graph is, in
+  // every tab, which goes there as a line asks it to, so of two lines typed at once the
+  // second counts from where the first went, as it does by its own folder's param, read
+  // as the lines so far left it.
   void follow(VP::Cook &frame) {
     const std::string_view now = frame.commands().current();
-    if (_followed && now == _view)
+    const bool pair = linked();
+    if (_followed && now == _view && pair == _linked &&
+        (!pair || _place->folder == _linked_at))
       return;
     _followed = true;
     _view = now;
+    _linked = pair;
+    _linked_at = pair ? _place->folder : std::string();
+    if (const VP::View *const view = frame.view(_own_view))
+      _own_folder = param_held(*view, prompt_param);
     const auto view_of = [&](std::string_view name) { return frame.view(name); };
     _at = std::string(desk_view(view_of, _project, _view, _at));
-    const std::filesystem::path folder = prompt_folder(_own_folder, _at, view_of);
+    const std::filesystem::path folder =
+        prompt_folder(_linked ? _linked_at : _own_folder, _at, view_of);
     const std::filesystem::path near =
         folder.lexically_proximate(std::filesystem::current_path());
     _folder = folder.empty() || near == "." ? std::string() : near.generic_string();
@@ -1226,6 +1254,50 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     if (std::exchange(_named, folder) != folder || _named_folder.empty())
       _named_folder = named_folder(frame.files());
     name_tab();
+  }
+
+  // Where cd, typed by a person as a line of its own or to the view it names, asks to go:
+  // empty for one naming no place, and none for any other line, as one a press or a
+  // script hands the terminal, which moves the graph.
+  std::optional<std::string> cd_typed(std::string_view line) const {
+    if (!_window || _finder || _handed)
+      return std::nullopt;
+    std::vector<std::string_view> words = VP::words_in(line);
+    if (!words.empty() && words.front().ends_with(':'))
+      words.erase(words.begin());
+    if (words.empty() || words.size() > 2 || words.front() != cd_command ||
+        !_command_words.contains(cd_command))
+      return std::nullopt;
+    return words.size() == 1 ? std::string() : std::string(VP::unquoted(words.back()));
+  }
+
+  // cd as a shell's, and what it answers: moves the folder of the terminal, its folder
+  // param, which its prompt shows and its lines count from, the graph and its panel
+  // staying where they are. With nowhere, where it is, from where vulpen started; / lets
+  // go of the param, the prompt showing the folder of the view lines go to again; .., a
+  // name or a path, from its folder, by either separator the system knows, a folder or
+  // refused, naming why. Linked with its graph, the graph goes there instead, by the
+  // whole path, so a place is found alike in both.
+  std::string cd(VP::Cook &frame, const std::string &to) {
+    if (to.empty())
+      return _named.empty() ? std::string("/") : said_path(_named);
+    const std::filesystem::path top =
+        prompt_folder({}, _at, [&](std::string_view name) { return frame.view(name); });
+    const std::filesystem::path path = to == "/" ? top : as_listed(whole_folder() / to);
+    if (_linked && !path.empty())
+      return frame.commands().send_typed(
+          address(std::format("{} {}", cd_command, VP::quoted(path.generic_string()))),
+          _folder);
+    if (to == "/") {
+      if (!_own_folder.empty())
+        frame.commands().send_typed(param_line(_name, prompt_param, {}), _folder);
+      return top.empty() ? std::string("went to the view's top")
+                         : std::format("went to {}, the view's", said_path(top));
+    }
+    must_be_folder(frame.files(), path);
+    frame.commands().send_typed(
+        param_line(_name, prompt_param, VP::quoted(path.generic_string())), _folder);
+    return std::format("went to {}", said_path(path));
   }
 
   // The folder as the prompt names it: from the top of the repository it is in, that one's
@@ -2022,10 +2094,21 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
       settle_sent_none();
       return {};
     }
-    std::string answer =
-        piped     ? frame.commands().send_piped(address(line), _folder)
-        : _window ? frame.commands().send_typed(address(line), _folder)
-                  : frame.commands().send_at_terminal(address(line), _folder);
+    follow(frame); // where the line before it left the graph or this terminal
+    std::string answer;
+    if (const std::optional<std::string> to = cd_typed(line)) {
+      try {
+        answer = cd(frame, *to);
+      } catch (const std::runtime_error &refusal) {
+        frame.log(VP::Level::error, refusal.what());
+        settle_sent_none();
+        return {};
+      }
+    } else
+      answer = piped     ? frame.commands().send_piped(address(line), _folder)
+               : _window ? frame.commands().send_typed(address(line), _folder)
+                         : frame.commands().send_at_terminal(address(line), _folder);
+    _followed = false;
     follow(frame);
     // As the port answers it, a line, with the line break a reply ends with.
     if (_window && answer.starts_with(clear_screen)) {
@@ -2181,16 +2264,14 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // host, which has no name, the folder a cd typed here moved it to, by its last part, so
   // the tab is not cut, as a shell's title names the folder it is in. A copy's number
   // keeps terminals stacked under one strip apart. Then a tab for each conversation it
-  // holds. The own tab's close mark sends panel hide,
-  // which takes it as any tab: it leaves the strip while conversations' tabs stay beside
-  // it, else the terminal goes while another of its desk stays, else its panel hides. A
-  // conversation's closes its tab, the conversation kept, but the last of a terminal
-  // holding them alone, which closes as the own tab does; it is lit in the orange its
-  // line shows in, as ai #3, so it reads apart from the terminal's. A right press on
-  // either opens its lines. Holding its conversations' tabs alone, it has none of its
-  // own, unless it holds none, so no panel shows without a tab, or shows it, as a line
-  // handed on there brings it back. At the strip's right, the lines the conversation
-  // shown changed so far, as type changed told them, a press on which lists the files.
+  // holds. The own tab's close mark sends panel hide, which takes it as any tab: it
+  // leaves the strip while conversations' tabs stay beside it, else the terminal goes
+  // while another of its desk stays, else its panel hides. A conversation's closes its
+  // tab, the conversation kept, but the last of a terminal holding them alone, which
+  // closes as the own tab does; it is lit in the orange its line shows in, as ai #3. A
+  // right press on either opens its lines. Holding its conversations' tabs alone, it has
+  // none of its own, unless it holds none, so no panel shows without a tab, or shows it,
+  // as a line handed on there brings it back.
   void name_tab() {
     if (!_window)
       return;
@@ -2212,6 +2293,13 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
                         .lit = calls(tab) ? unseen_mark.size() : 0,
                         .key = std::to_string(tab.chat)});
     }
+    name_right();
+  }
+
+  // At the strip's right, the lines the conversation shown changed, as type changed told;
+  // and last, where the button of its graph's strip is, the mark that the two are linked,
+  // and which graph that is, as a desk may show several: a press on it ends the link.
+  void name_right() {
     if (const auto found = _chat_changes.find(_kept_tabs.shown().chat);
         found != _chat_changes.end())
       for (const auto &[label, role] :
@@ -2224,6 +2312,15 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
              .joined = role == removed_role,
              .end = true,
              .lit = label.size()});
+    if (_linked) {
+      std::string mark = std::format("{} {}", linked_mark, said_node(_graph));
+      const std::size_t bytes = mark.size();
+      _tabs->push_back({.label = std::move(mark),
+                        .command = std::format("{}: cli unlink {}", _own_view, _graph),
+                        .role = VP_VIEW::role("accent"),
+                        .end = true,
+                        .lit = bytes});
+    }
   }
 
   // Whether a conversation's tab calls the person to it, its unseen mark lit: its turn
@@ -2239,10 +2336,11 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
 
   // The own tab's, as name_tab tells it.
   VP_VIEW::Item own_item() const {
-    const std::string_view where =
-        !_at.empty() || _own_folder.empty()
-            ? std::string_view(_at)
-            : std::string_view(_named_folder).substr(_named_folder.rfind('/') + 1);
+    const std::string_view moved =
+        _linked ? std::string_view(_linked_at) : VP::unquoted(_own_folder);
+    const std::string where = !_at.empty() || moved.empty()
+                                  ? _at
+                                  : std::filesystem::path(moved).filename().string();
     const Tab &own = _kept_tabs.own();
     const std::string_view copy = copy_number(_name);
     return {.label = std::format("{}{}{}{}{}{}",
@@ -2972,8 +3070,9 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
       const std::string typed = std::exchange(_field.line, std::move(text));
       const std::size_t caret = _field.caret;
       _unseen = _area->extent.x == 0 || _area->extent.y == 0 || !shown;
+      _handed = true;
       submit(frame);
-      _unseen = false;
+      _unseen = _handed = false;
       const auto restore = [&] {
         _field.line = typed;
         _field.caret = caret;
@@ -5361,6 +5460,10 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     } else if (call.is(_new)) {
       const auto view_of = [&](std::string_view name) { return call.view(name); };
       add_beside(call, target(view_of, call.commands().current()).name());
+    } else if (call.is(_link)) {
+      link(call);
+    } else if (call.is(_unlink)) {
+      unlink(call);
     } else if (call.is(_type) || call.is(_begin) || call.is(_list)) {
       const auto view_of = [&](std::string_view name) { return call.view(name); };
       const std::size_t chat = chat_begun(line_of(call.arguments()));
@@ -5462,6 +5565,121 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     call.commands().send(
         std::format("{}: {} {} {} {}", _own_view, panel_move, held, held, new_side));
     call.reply(std::format("added a terminal at the {} of {}", new_side, held));
+  }
+
+  // The terminal a line's word names by its node; with no word, the one the line was
+  // typed in.
+  std::string terminal_named(VP::Call &call, std::string_view word) {
+    const auto view_of = [&](std::string_view name) { return call.view(name); };
+    if (word.empty())
+      return target(view_of, call.commands().current()).name();
+    if (std::ranges::none_of(*_terminals, [&](const VP_VIEW::Terminal *each) {
+          return each->name() == word;
+        }))
+      throw std::runtime_error(
+          std::format("{} is no terminal: cli link takes one's node", word));
+    return std::string(word);
+  }
+
+  // cli link: the graph's param names the terminal, whose place comes from that graph,
+  // wired anew where another gave it. What either was linked with before lets go, so a
+  // terminal named in two graphs' params never is, and each line is one of this one's, so
+  // undo takes the link back whole.
+  void link(VP::Call &call) {
+    const std::span<const std::string_view> words = call.arguments();
+    if (words.size() > 2)
+      throw std::runtime_error("cli link takes a terminal and a graph, no more");
+    const std::string terminal =
+        terminal_named(call, words.empty() ? std::string_view() : words.front());
+    const auto view = [&]() -> const VP::View & { return *call.view(_own_view); };
+    const VP::Connection *const place = connection_into(view(), terminal, place_port);
+    const std::string gives = place ? place->from.node : std::string(); // copied too
+    const std::string graph = words.size() > 1 ? std::string(words[1]) : gives;
+    if (!connection_from(view(), graph, graphs_port))
+      throw std::runtime_error(
+          graph.empty()
+              ? std::format("{} runs the lines of no graph: cli link takes one's "
+                            "node after the terminal's",
+                            said_node(terminal))
+              : std::format("{} is no graph: cli link takes one's node after "
+                            "the terminal's",
+                            graph));
+    const std::string desk(held_param(view(), graph, project_param));
+    if (desk != held_param(view(), terminal, project_param))
+      throw std::runtime_error(std::format(
+          "{} is in another desk than {}, and a link stays in one", graph, terminal));
+    std::string let_go;
+    for (const std::string &other : graphs_linked(view(), terminal, desk, graph)) {
+      call.commands().send(param_line(other, linked_param, {}));
+      let_go.append(let_go.empty() ? "; " : ", ").append(said_node(other));
+    }
+    if (gives != graph)
+      wire_place(call, terminal, graph);
+    call.commands().send(param_line(graph, linked_param, tab_key(terminal)));
+    call.reply(std::format("linked {} and {}{}{}",
+                           said_node(terminal),
+                           said_node(graph),
+                           let_go,
+                           let_go.empty() ? "" : " let go"));
+  }
+
+  // The graphs of a desk but the one given whose linked params name a terminal.
+  static std::vector<std::string> graphs_linked(const VP::View &view,
+                                                std::string_view terminal,
+                                                std::string_view desk,
+                                                std::string_view but) {
+    std::vector<std::string> graphs;
+    for (const VP::Connection &connection : view.connections)
+      if (const std::string &graph = connection.from.node;
+          connection.from.port == graphs_port && graph != but &&
+          held_param(view, graph, project_param) == desk &&
+          held_param(view, graph, linked_param) == tab_key(terminal))
+        graphs.push_back(graph);
+    return graphs;
+  }
+
+  // The terminal's place from another graph than the one that gave it, whose other
+  // readers stay.
+  void wire_place(VP::Call &call, const std::string &terminal, const std::string &graph) {
+    const auto send = [&](const std::string &line) {
+      call.commands().send(std::format("{}: {}", _own_view, line));
+    };
+    if (const VP::Connection *const place =
+            connection_into(*call.view(_own_view), terminal, place_port)) {
+      const VP::Connection was = *place; // copied: a line replaces the view
+      send(std::format("disconnect {}", was.name));
+      std::string line =
+          std::format("connect {} {}.{}", was.name, was.from.node, was.from.port);
+      for (const VP::Endpoint &to : was.to)
+        if (to.node != terminal)
+          line += std::format(" {}.{}", to.node, to.port);
+      if (was.to.size() > 1)
+        send(line);
+    }
+    send(std::format("connect {}.{} {}.{}", graph, place_port, terminal, place_port));
+  }
+
+  // cli unlink: the terminal takes the folder it shows as its own, so its prompt stays.
+  void unlink(VP::Call &call) {
+    const auto view_of = [&](std::string_view name) { return call.view(name); };
+    const std::string graph = call.arguments().empty()
+                                  ? target(view_of, call.commands().current()).graph()
+                                  : std::string(call.arguments().front());
+    const std::string linked(held_param(*call.view(_own_view), graph, linked_param));
+    if (linked.empty())
+      throw std::runtime_error(
+          graph.empty() ? std::string("this terminal runs the lines of no graph, so none "
+                                      "is linked with it")
+                        : std::format("{} is linked with no terminal", graph));
+    for (VP_VIEW::Terminal *const each : *_terminals)
+      if (auto *const own = dynamic_cast<CommandLine *>(each);
+          own && own->_graph == graph && own->linked())
+        if (const std::string folder = own->_place->folder;
+            !folder.empty() &&
+            prompt_folder(own->_own_folder, own->_at, view_of) != folder)
+          call.commands().send(param_line(own->_name, prompt_param, VP::quoted(folder)));
+    call.commands().send(param_line(graph, linked_param, {}));
+    call.reply(std::format("unlinked {} and {}", said_node(linked), said_node(graph)));
   }
 
   // type name: the name a conversation's tab reads after its number, in every terminal,
@@ -5847,6 +6065,8 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   VP::Command _name_chat;
   VP::Command _changed;
   VP::Command _new;
+  VP::Command _link;
+  VP::Command _unlink;
   const VP_VIEW::Terminals *_before = nullptr; // a connection's; none for none
   VP_VIEW::Terminals *_terminals = nullptr;    // those, then itself
   bool _head = false;             // it answers the terminal's commands for all of them
@@ -5859,11 +6079,17 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   std::filesystem::path _named;   // that folder whole, as _named_folder names it
   std::string _named_folder;      // as the prompt shows it
   std::string _own_folder;        // its folder param, absolute, as cd typed here set it
+  const VP_VIEW::Place *_place = nullptr; // that graph's; null for none
+  // Whether its graph's place says they are linked, as last followed, and where the graph
+  // was then, which its prompt shows.
+  bool _linked = false;
+  std::string _linked_at;
   bool _followed = false;         // until the first frame finds the current view
   std::vector<std::string> _kept; // the views the log keeps to, as it was told
   bool _prompted = false;
   bool _window = false;
   bool _unseen = false;                  // the line running is one no row shown shows
+  bool _handed = false;                  // is one a press or a script handed on
   VP::TerminalPort *_terminal = nullptr; // while a person's keys edit the line there
   // In a window: what it reads and writes, and the line being typed.
   const VP_VIEW::Rect *_area = nullptr;

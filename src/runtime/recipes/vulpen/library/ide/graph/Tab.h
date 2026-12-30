@@ -9,6 +9,7 @@
 #include "shared/Strip.h"
 #include "Boxes.h"
 #include "Level.h"
+#include "Link.h"
 #include "Stateless.h"
 
 #include <algorithm>
@@ -47,6 +48,7 @@ public:
     _place = &node.output<VP_VIEW::Place>(place_port);
     _place->graph = node.name();
     _words = &node.output<VP_VIEW::Items>("tabs");
+    find_link(node.view(), node.param<std::string>(linked_param, ""));
     find_terminals(node.view());
   }
 
@@ -57,6 +59,21 @@ public:
   // Whether the focus is on a terminal its place reaches.
   bool reaches(std::string_view focus) const {
     return std::ranges::find(_terminals, focus) != _terminals.end();
+  }
+
+  // Whether the focus is on the terminal linked with the graph, whose cd moves the graph
+  // while the person looks at that terminal.
+  bool linked_in(std::string_view focus) const {
+    return !_place->linked.empty() && focus == _place->linked;
+  }
+
+  // Where a cd took the graph, as the frame's follow will find it, so a line typed after
+  // it in one paste counts from there already.
+  void went(std::string folder) {
+    if (_place->folder != folder) {
+      _place->folder = std::move(folder);
+      stale();
+    }
   }
 
   // Before the first frame named it.
@@ -91,10 +108,7 @@ public:
                : level.shown().empty() ? std::filesystem::path()
                                        : edited->file.parent_path();
     }
-    if (_place->folder != folder.string()) {
-      _place->folder = folder.string();
-      stale(); // its words count from the place
-    }
+    went(folder.string()); // its words count from the place
   }
 
   // The tab names where the graph is, a word a level, joined as one tab, a press on a
@@ -107,7 +121,8 @@ public:
   // while another of its desk stays, else hides its panel, as a terminal's own tab's
   // does. It names the view the graph runs in, as the panel's close mark does: the
   // docking finds a node inside a recipe, as this one inside its graph-editor, only by a
-  // line to its own view, and a press goes to the current one.
+  // line to its own view, and a press goes to the current one. At the strip's right,
+  // where the desk has a terminal, the button that links the graph with it.
   void name(VP::Cook &frame, const Titled &graph) {
     if (std::exchange(_named, true))
       return;
@@ -121,7 +136,8 @@ public:
     const std::filesystem::path typed_at =
         _terminals.empty()
             ? std::filesystem::path(_place->folder)
-            : prompt_folder(_typed_from,
+            : prompt_folder(_place->linked == _terminals.front() ? _place->folder
+                                                                 : _typed_from,
                             frame.commands().current(),
                             [&](std::string_view v) { return frame.view(v); });
     const std::filesystem::path prompt =
@@ -163,9 +179,23 @@ public:
     _words->front().key = tab_key(graph.name);
     _words->back().command.clear();
     _words->back().close = std::format("{}: panel hide {}", graph.view, graph.name);
+    if (!_linkable.empty())
+      _words->push_back(link_button(_linkable, _place->linked, graph.view, graph.name));
   }
 
 private:
+  // The terminal linked with the graph, and those it may be linked with, which its button
+  // names, as the view is now.
+  void find_link(const VP::View &view, std::string_view named) {
+    std::vector<std::string> linkable = link_terminals(view, _place->graph);
+    std::string linked = linked_terminal(view, _place->graph, named, linkable);
+    if (_place->linked == linked && linkable == _linkable)
+      return;
+    _place->linked = std::move(linked);
+    _linkable = std::move(linkable);
+    _named = false;
+  }
+
   void find_terminals(const VP::View &view) {
     // Its place reaches the menus too, which a press in any graph opens.
     _terminals.clear();
@@ -175,6 +205,10 @@ private:
           if (const VP::Node *const found = view.node(to.node);
               found && found->recipe == terminal_recipe)
             _terminals.push_back(to.node);
+    // The one linked with the graph first, as it runs the graph's lines.
+    if (const auto linked = std::ranges::find(_terminals, _place->linked);
+        linked != _terminals.end())
+      std::ranges::rotate(_terminals.begin(), linked, linked + 1);
     // A press on its tab's words runs them in its terminal, which counts their paths from
     // its own folder, so they are named again as cd there moves it.
     if (const std::string_view own =
@@ -191,6 +225,7 @@ private:
   std::string _followed; // the folder asked as the place last followed it
   bool _named = false;
   std::vector<std::string> _terminals; // its place reaches, as named
+  std::vector<std::string> _linkable;  // the terminals it may be linked with
   // The first's folder param, as its bind read the view: where cd typed there moved it,
   // which the words count from, as that terminal runs them; empty for none.
   std::string _typed_from;

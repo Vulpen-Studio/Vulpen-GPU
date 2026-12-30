@@ -36,7 +36,8 @@ struct Commands {
                       "top of the view vulpen started with; typed in a terminal's field "
                       "and sent, moves that terminal's own folder alone, which its "
                       "prompt shows and its lines count from, / back to the view's, and "
-                      "with none says where the terminal is");
+                      "with none says where the terminal is; in one cli link linked "
+                      "with the graph, moves the graph, whose place its prompt shows");
     show = node.command("graph show <path>",
                         "goes to the folder holding a file or a folder, by its path, as "
                         "cd goes to a folder, and selects the box showing it there, in "

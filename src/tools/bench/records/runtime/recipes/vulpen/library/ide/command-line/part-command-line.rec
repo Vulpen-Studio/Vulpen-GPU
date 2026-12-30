@@ -132,6 +132,22 @@ a project hosted, before -> help /  lists every command / cwd / >
 cleared -> cwd / > 
 cleared, before -> help /  lists every command / cwd / > 
 
+## CommandLine.cpp/CommandLine::link
+cli link #3 -> "throws runtime_error: \"#3 is no terminal: cli link takes one's node\""; sent []
+cli link -> "linked terminal and graph"; sent ["v: param set d.graph.graph linked terminal.command-line"]
+cli link d.terminal.command-line d.graph.graph -> "linked terminal and graph"; sent ["v: disconnect place2", "v: connect d.graph.graph.place d.terminal.command-line.place", "v: param set d.graph.graph linked terminal.command-line"]
+cli link d.terminal.command-line d.graph.graph more -> "throws runtime_error: \"cli link takes a terminal and a graph, no more\""; sent []
+cli link d.terminal.command-line d.graph2.graph -> "linked terminal and graph 2"; sent ["v: disconnect place", "v: connect place d.graph.graph.place d.terminal2.command-line.place d.menus.place", "v: connect d.graph2.graph.place d.terminal.command-line.place", "v: param set d.graph2.graph linked terminal.command-line"]
+cli link d.terminal.command-line e.graph.graph -> "throws runtime_error: \"e.graph.graph is in another desk than d.terminal.command-line, and a link stays in one\""; sent []
+cli link d.terminal.command-line nowhere.graph -> "throws runtime_error: \"nowhere.graph is no graph: cli link takes one's node after the terminal's\""; sent []
+cli link d.terminal2.command-line -> "linked terminal 2 and graph"; sent ["v: param set d.graph.graph linked terminal2.command-line"]
+cli link d.terminal2.command-line d.graph.graph -> "linked terminal 2 and graph"; sent ["v: param set d.graph.graph linked terminal2.command-line"]
+cli link d.terminal2.command-line d.graph2.graph -> "linked terminal 2 and graph 2; graph let go"; sent ["v: param unset d.graph.graph linked", "v: disconnect place", "v: connect place d.graph.graph.place d.menus.place", "v: connect d.graph2.graph.place d.terminal2.command-line.place", "v: param set d.graph2.graph linked terminal2.command-line"]
+cli link nothing -> "throws runtime_error: \"nothing is no terminal: cli link takes one's node\""; sent []
+cli unlink -> "unlinked terminal and graph"; sent ["v: param set d.terminal.command-line folder /repo/game", "v: param unset d.graph.graph linked"]
+cli unlink d.graph.graph -> "throws runtime_error: \"d.graph.graph is linked with no terminal\""; sent []
+cli unlink d.graph2.graph -> "unlinked terminal 2 and graph 2"; sent ["v: param set d.terminal2.command-line folder /repo/game", "v: param unset d.graph2.graph linked"]
+
 ## CommandLine.cpp/CommandLine::ours
 the desk of : -> error:  / wave: a fault / error:  / a button's line / error:  / the start's own line / cwd / > 
 the desk of life -> error:  / wave: a fault / error:  / a button's line / cwd / > 

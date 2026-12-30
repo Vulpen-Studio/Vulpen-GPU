@@ -47,7 +47,10 @@
 # absolute, which the lines typed in it count their paths from, as a shell's: cd typed in
 # it sets it and cd / lets it go; unset, the folder of the view lines go to. A graph's
 # place connected to its place pairs them, the graph's presses and menus running their
-# lines here, but moves nothing here.
+# lines here, but moves nothing here, until cli link names it in that graph's linked
+# param: the prompt of each tab here is then where the graph is, cd typed here moves the
+# graph, and the mark at the right of the tabs, as <> graph, says so, a press on which
+# unlinks them.
 [manifest]
 version = 1
 

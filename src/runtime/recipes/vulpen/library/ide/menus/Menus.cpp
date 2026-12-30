@@ -12,6 +12,7 @@
 #include "runtime/View.h"
 #include "shared/Connections.h"
 #include "shared/Fields.h"
+#include "shared/Links.h"
 #include "shared/Paths.h"
 #include "shared/Presented.h"
 #include "shared/Words.h"
@@ -676,15 +677,18 @@ class Menus final : public VP::Operator {
   }
 
   // Where the terminal's lines count from, as its prompt shows: the folder of the
-  // terminal of the graph the lines act on, as prompt_folder reads it; with no terminal,
-  // where the graph is, as a line runs there; where vulpen started for neither.
+  // terminal of the graph the lines act on, as prompt_folder reads it, its own or, linked
+  // with that graph, the graph's; with no terminal, where the graph
+  // is, as a line runs there; where vulpen started for neither.
   std::filesystem::path from(VP::Call &call) const {
     const std::string terminal = here_terminal();
     const VP::View *const own = call.view(_view);
     const std::filesystem::path folder =
         terminal.empty() || !own
             ? std::filesystem::path(_place ? _place->folder : std::string())
-            : prompt_folder(held_param(*own, terminal, prompt_param),
+            : prompt_folder(_place->linked == terminal
+                                ? std::string_view(_place->folder)
+                                : held_param(*own, terminal, prompt_param),
                             call.commands().current(),
                             [&](std::string_view name) { return call.view(name); });
     return folder.empty() ? std::filesystem::current_path() : folder;
@@ -857,11 +861,8 @@ class Menus final : public VP::Operator {
   std::string here_terminal() const {
     if (!_terminals || !_place)
       return {};
-    const auto found =
-        std::ranges::find_if(*_terminals, [&](const VP_VIEW::Terminal *terminal) {
-          return terminal->graph() == _place->graph;
-        });
-    return found == _terminals->end() ? std::string() : (*found)->name();
+    const VP_VIEW::Terminal *const found = terminal_paired(*_terminals, _place->graph);
+    return found ? found->name() : std::string();
   }
 
   // What a menu opens for, each as it is named: a path without the quotes a blank in it

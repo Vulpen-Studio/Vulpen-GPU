@@ -101,9 +101,14 @@ void cases(Bench &bench) {
         {"with another line in its frame",
          "together cd ../lib/ | cd ..; together cd ../lib/ | cd /; together cd "
          "../game/draw/ | cd shade; together cd / | cd .."},
-        {"in its terminal",
-         "typed cd; typed cd draw; typed cd; typed cd ..; typed cd ../lib; typed cd "
-         "nothere; typed cd /; typed cd /; cd draw"},
+        {"typed in the terminal linked with it",
+         "typed cd draw; cd /; ide: param set ide.graph linked ide.terminal; typed cd; "
+         "typed cd draw; typed cd; typed cd ..; typed cd ../lib; typed cd nothere; cd "
+         "../game; ide: param unset ide.graph linked"},
+        {"linked with its terminal, whatever tabs that holds, and one there is not",
+         "ide: param set ide.graph linked ide.terminal; ide: param set ide.terminal "
+         "chats 3,5; ide: param set ide.terminal on chats; ide: param set ide.graph "
+         "linked nothere; ide: param set ide.graph linked 3"},
         {"with no panel to show", "ide: param set ide.graph kind map; cd draw; cd .."},
     };
     tell(rows, stories);

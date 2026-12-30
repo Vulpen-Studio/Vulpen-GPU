@@ -199,19 +199,6 @@ typed_path(const std::filesystem::path &path,
   return (name ? "." / typed : typed).generic_string();
 }
 
-// A path as cd answers it, from where vulpen started, as a prompt names a folder.
-std::string said_path(const std::filesystem::path &path) {
-  return VP::named_from(path, std::filesystem::current_path()).generic_string();
-}
-
-// A folder cd goes to, whole and normal, by its path, refused where none is there, naming
-// why, so a line refused moves nothing; one for the graph and a terminal alike. A root,
-// as / or C:\, which no folder lists, is one while it lists anything.
-void must_be_folder(VP::FilePort &files, const std::filesystem::path &path) {
-  if (!listed_folder(files, path))
-    throw std::runtime_error(std::format("{} is no folder", said_path(path)));
-}
-
 // Whether two paths name one place, each from where vulpen started or whole, as a line
 // gives a path either way.
 bool same_place(const std::filesystem::path &one, const std::filesystem::path &other) {

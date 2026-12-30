@@ -123,7 +123,8 @@ void Graph::cook(VP::Cook &frame) {
         target([&](std::string_view name) { return frame.view(name); },
                frame.commands().current());
     if (const VP_VIEW::Place &at = (shown ? shown : this)->place();
-        _here->folder != at.folder || _here->graph != at.graph)
+        _here->folder != at.folder || _here->graph != at.graph ||
+        _here->linked != at.linked)
       *_here = at;
   }
   _lines = frame.commands().done();
@@ -1010,19 +1011,26 @@ void Graph::preview(VP::Call &call) {
   preview_image(call, own());
 }
 
-// One cd, acting on whoever sent it: a line a person sent from the field of a terminal of
-// this graph, which holds the keys and took the enter that sent it this frame, as the
-// line runs as it is sent, and the lines it sends on its way, as ls asking where, moves
-// that terminal's folder alone; any other, as a press on a box, its menu or a word of the
-// tab, a script's line or an ai's, moves the graph.
+// The graph goes, whoever sent the line, as a cd a person types in a terminal moves that
+// terminal alone and never comes here, but one typed in the terminal linked with this
+// graph, by its whole path: the graph's panel then stays where it is, hidden too, as the
+// person looks at the terminal.
 void Graph::cd(VP::Call &call) {
   const auto sent = [](const VP::Event &event) {
     return event.kind == VP::Event::Kind::key && event.down && event.name == "enter";
   };
-  if (const std::string &typed = _typed->focus;
-      _tab.reaches(typed) && std::ranges::any_of(_typed->to(typed), sent))
-    return cd_terminal(call, _view, typed);
-  for_line(going(), call).cd(call, _tab.place());
+  Going ways = for_line(going(), call);
+  const std::string &focus = _typed->focus;
+  ways.shows = !_tab.linked_in(focus) || std::ranges::none_of(_typed->to(focus), sent);
+  ways.cd(call, _tab.place());
+  if (ways.went.empty())
+    return;
+  // As Tab::follow says it: none at the top of the start view.
+  const VP::View *const shown = call.view(_level.shown());
+  _tab.went(_level.shown().empty() && shown &&
+                    same_place(shown->file.parent_path(), ways.went)
+                ? std::string()
+                : ways.went.string());
 }
 
 void Graph::show_path(VP::Call &call) {

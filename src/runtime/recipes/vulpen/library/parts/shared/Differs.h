@@ -17,7 +17,8 @@
 namespace {
 
 // "For who maketh thee to differ from another? and what hast thou that thou didst not
-// receive?" 1 Corinthians 4:7
+// receive? now if thou didst receive it, why dost thou glory, as if thou hadst not
+// received it?" 1 Corinthians 4:7
 
 // A run of rows gone, from was up to was_end, and the run in its place, from now up to
 // now_end: the one is empty where rows were only added, the other where they only went.

@@ -17,6 +17,7 @@
 #include "runtime/View.h"
 #include "shared/Chains.h"
 #include "shared/Connections.h"
+#include "shared/Links.h"
 #include "tools/bench/Bench.h"
 #include "tools/bench/Fakes.h"
 
@@ -181,7 +182,8 @@ class PlayedTerminal final : public VP_VIEW::Terminal {
 public:
   using Handed = VP_VIEW::Terminal;
   std::string node;
-  std::string paired; // the graph whose place it shows
+  std::string paired;     // the graph whose place it shows
+  bool goes_with = false; // that graph, linked with it
   std::string shows_as;
   std::optional<std::string> desk;
   std::size_t front = 0;
@@ -192,6 +194,9 @@ public:
   }
   const std::string &graph() const override {
     return paired;
+  }
+  bool linked() const override {
+    return goes_with;
   }
   void type(Call &, VP_VIEW::Typing) override {}
   void wait_for(const View &, std::span<const std::string_view>) override {}
@@ -325,6 +330,7 @@ public:
     _open = _commands.add("open <file>", "shows a file an editor holds", *this);
     _ai = _commands.add("ai <value>...", "the conversations' lines", *this);
     _type = _commands.add("type begin", "shows a terminal's own tab", *this);
+    _unlink = _commands.add("cli unlink <node>", "parts a graph and a terminal", *this);
     swap();
   }
 
@@ -465,6 +471,8 @@ private:
         editor->second.open(std::format("/untitled-{}", ++_untitled));
       else
         throw std::runtime_error(std::format("{} is no editor", word));
+    } else if (call.is(_unlink)) {
+      call.commands().send(std::format("param unset {} {}", word, linked_param));
     } else if (call.is(_ai) && word.starts_with('#')) {
       const std::string chat = word.substr(1);
       for (auto &[node, terminal] : _terminals)
@@ -596,6 +604,11 @@ private:
              terminal.paired = place ? place->from.node : std::string();
              terminal.typed_in = std::filesystem::current_path() / node.name;
              const std::string chats(terminal.chats_in(bind.in_view));
+             const auto graph =
+                 std::ranges::find(bind.in_view.nodes, terminal.paired, &Node::name);
+             const Param *const linked =
+                 graph == bind.in_view.nodes.end() ? nullptr : graph->param("linked");
+             terminal.goes_with = linked && linked->value == ::tab_key(node.name);
              if (std::format(",{},", chats).find(std::format(",{},", terminal.front)) ==
                  std::string::npos)
                terminal.front = 0;
@@ -790,7 +803,7 @@ private:
   Commands _commands;
   std::optional<Edits> _edits;
   FakeInput _input;
-  Command _focus, _close, _open, _tab, _ai, _type;
+  Command _focus, _close, _open, _tab, _ai, _type, _unlink;
   std::vector<Command> _registered;
   std::map<std::string, PlayedEditor> _editors;
   std::map<std::string, PlayedGraph> _graphs;

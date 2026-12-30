@@ -46,6 +46,9 @@ public:
   // The graph whose lines it runs, as a connection to its place pairs them; empty for
   // none.
   virtual const std::string &graph() const = 0;
+  // Whether that graph is linked with it, so of the terminals the graph's place reaches
+  // this one runs its lines.
+  virtual bool linked() const = 0;
   // A line handed to it, as the words of type, type begin or type list.
   virtual void type(VP::Call &call, Typing typing) = 0;
   // Dots running where what type wait names, a node and each of its conversations

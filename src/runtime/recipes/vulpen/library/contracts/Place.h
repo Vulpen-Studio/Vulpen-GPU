@@ -11,10 +11,14 @@ namespace VP_VIEW {
 // shows, absolute: a folder shown in place of a view, or the folder of the node whose
 // inside shows (RV08), or of the view shown; empty for none. And which graph, by its
 // node, as a view seats several: a terminal it reaches runs the lines its presses and
-// menus hand on, but keeps a folder of its own, which cd typed there moves.
+// menus hand on, but keeps a folder of its own, which cd typed there moves. And the
+// terminal linked with it, by its node, as its linked param names one there is
+// (shared/Links.h), whose prompt is this folder in place of its own, so both are at one
+// place; empty for none.
 struct Place {
   std::string folder;
   std::string graph;
+  std::string linked;
 };
 
 } // namespace VP_VIEW

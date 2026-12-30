@@ -14,6 +14,7 @@
 #include "shared/Chains.h"
 #include "shared/Connections.h"
 #include "shared/Halves.h"
+#include "shared/Links.h"
 #include "shared/Panels.h"
 #include "shared/Strip.h"
 
@@ -972,14 +973,17 @@ struct Desk {
     });
   }
 
-  // The terminal a graph's place reaches, or the terminal named itself, by its node;
-  // empty for none.
+  // The terminal that runs a graph's lines (shared/Links.h), or the terminal named
+  // itself, by its node; empty for none.
   std::string terminal_of(std::string_view graph) const {
-    const VP_VIEW::Terminal *const found =
-        picked(terminals, [&](const VP_VIEW::Terminal *terminal) {
-          return terminal->graph() == graph || terminal->name() == graph;
-        });
-    return found ? found->name() : std::string();
+    if (const VP_VIEW::Terminal *const named =
+            picked(terminals, [&](const VP_VIEW::Terminal *terminal) {
+              return terminal->name() == graph;
+            }))
+      return named->name();
+    const VP_VIEW::Terminal *const paired =
+        terminals ? terminal_paired(*terminals, graph) : nullptr;
+    return paired ? paired->name() : std::string();
   }
 };
 

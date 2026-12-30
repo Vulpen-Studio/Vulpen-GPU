@@ -692,6 +692,12 @@ void cases(Bench &bench) {
          "~.graph-panel ~.graph-panel middle"},
         {"closed in the frame it came",
          "panel move ~.graph-panel ~.graph-panel right; panel close ~.graph2.graph"},
+        {"linked with the terminal, a copy with none",
+         "param set ~.graph.graph linked terminal.command-line; panel move ~.graph-panel "
+         "~.graph-panel right; panel close ~.graph2-panel"},
+        {"its first closed, linked with the terminal",
+         "param set ~.graph.graph linked terminal.command-line; panel move ~.graph-panel "
+         "~.graph-panel right; panel close ~.graph-panel"},
     };
     tell(rows, stories);
   });
@@ -744,6 +750,10 @@ void cases(Bench &bench) {
         {"merged the other way round",
          "panel move ~.terminal-panel ~.terminal-panel right; panel move "
          "~.terminal-panel ~.terminal2-panel middle"},
+        {"closed, linked with the graph",
+         "panel move ~.terminal-panel ~.terminal-panel right; param set ~.graph.graph "
+         "linked terminal2.command-line; panel focus terminal; panel close "
+         "~.terminal2-panel"},
     };
     tell(rows, stories);
   });
