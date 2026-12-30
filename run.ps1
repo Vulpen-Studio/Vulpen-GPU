@@ -107,6 +107,66 @@ if (-not $log) {
 $folder = Split-Path -Parent $log
 if ($folder) { New-Item -ItemType Directory -Force -Path $folder | Out-Null }
 
+# What a build needs and this machine lacks, all of it at once, each with the line that
+# installs it, as run.sh's; empty where it lacks nothing. Asked before a build folder is
+# first configured, which it then stops, and after a build failed.
+function Lacking {
+    $has = { param($name) [bool](Get-Command $name -CommandType Application -ErrorAction SilentlyContinue) }
+    $lines = @()
+    $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+    $visual = if (Test-Path -LiteralPath $vswhere) {
+        & $vswhere -latest -products * -requiresAny -property installationPath `
+            -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 Microsoft.VisualStudio.Component.VC.Tools.ARM64
+    }
+    if (-not $visual -and -not $env:CXX -and -not (& $has 'cl')) {
+        $lines += "  a C++ compiler: Visual Studio's, or its Build Tools alone"
+        $lines += '    winget install Microsoft.VisualStudio.2022.BuildTools --override "--wait --passive --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"'
+    }
+    if (-not (& $has 'cmake')) { $lines += '  CMake', '    winget install Kitware.CMake' }
+    if (-not (& $has 'glslangValidator') -or -not (& $has 'spirv-val') -or -not $env:VULKAN_SDK) {
+        $lines += '  the Vulkan SDK', '    winget install KhronosGroup.VulkanSDK'
+    }
+    if (-not (PythonName)) { $lines += '  Python 3', '    winget install Python.PythonInstallManager' }
+    if (-not $lines) { return }
+    $lines = @('Vulpen builds itself as it starts, and this machine lacks:') + $lines
+    $lines += 'Then open a new terminal, which sees what was installed, and start again.',
+              'More: README.md, Prerequisites. Stuck here? Tell us which line:',
+              '  https://github.com/Vulpen-Studio/Vulpen-GPU/issues/new?template=setup.yml'
+    Add-Content -LiteralPath $log -Value $lines -Encoding utf8
+    $lines
+}
+# How Python 3 is called here: python3, as the ide's parts and ai call it, else python or
+# py; none where there is none. Asked its version, as Windows has a python3 of its own that
+# only names the Store.
+function PythonName {
+    foreach ($name in 'python3', 'python', 'py') {
+        if (Get-Command $name -CommandType Application -ErrorAction SilentlyContinue) {
+            if ("$(try { & $name --version 2>&1 } catch { })" -match '^Python 3') { return $name }
+        }
+    }
+}
+
+# The ide's parts and ai call python3, which python.org's installer does not make: where
+# Python answers to python or py alone, a python3.exe that starts it goes into out\python3,
+# first on the PATH of this run, and nowhere else. It is the one a virtual environment has
+# as its python, which starts the Python that made it whatever its own name.
+function NamePython3 {
+    $python = PythonName
+    if (-not $python -or $python -eq 'python3') { return }
+    $folder = Join-Path $PSScriptRoot 'out\python3'
+    $scripts = Join-Path $folder 'Scripts'
+    $named = Join-Path $scripts 'python3.exe'
+    if (-not (Test-Path -LiteralPath $named)) {
+        try { & $python -m venv --without-pip $folder 2>&1 | Out-Null } catch { }
+        $made = Join-Path $scripts 'python.exe'
+        if (Test-Path -LiteralPath $made) { Move-Item -LiteralPath $made -Destination $named }
+    }
+    $env:PATH = $scripts + [System.IO.Path]::PathSeparator + $env:PATH
+    if ((PythonName) -ne 'python3') {
+        Write-Host "Vulpen's ide calls python3, and only $python answers here: copy python.exe as python3.exe beside it."
+    }
+}
+
 # CMake reads the presets from the current folder; vulpen itself runs from the
 # caller's, since nothing in it may depend on the working directory. One build at a time
 # on a tree, as two at once corrupt it: the build folder's build.lock, opened unshared,
@@ -117,6 +177,10 @@ if ($folder) { New-Item -ItemType Directory -Force -Path $folder | Out-Null }
 # every project's nodes, so its target builds them all.
 $built = Join-Path $PSScriptRoot "out\build\$preset"
 New-Item -ItemType Directory -Force -Path $built | Out-Null
+if (-not (Test-Path -LiteralPath (Join-Path $built 'CMakeCache.txt'))) {
+    if ($lacking = @(Lacking)) { $lacking | Out-Host; exit 2 }
+}
+NamePython3
 # Before the build, which reads them as it configures, each in place of a line of its
 # name, as Live.cpp writes them too; with no byte order mark, which no path starts with.
 $mounts = Join-Path $built 'mounted-views'
@@ -182,7 +246,10 @@ try {
 if ($engine -ne 0 -or $failed -or $verbose -or $first) {
     Add-Content -LiteralPath $log -Value (@($first) + @($said)) -Encoding utf8
 }
-if ($engine -ne 0) { exit $engine }
+if ($engine -ne 0) {
+    Lacking | Out-Host
+    exit $engine
+}
 foreach ($target in $failed) {
     Write-Host "$($target -replace '^vulpen_view_') failed to build, so its nodes say why as vulpen starts; the build said it in $log"
 }

@@ -69,7 +69,7 @@ Next, [make your own node](#write) in four steps.
 > [!NOTE]
 > Vulpen needs a driver with Vulkan 1.1 or newer, descriptor indexing and buffer device address.
 
-On every system: CMake 3.24 or newer, Python 3, and the Vulkan headers and loader with `glslangValidator` and `spirv-val`, as the [LunarG Vulkan SDK](https://vulkan.lunarg.com/) installs them.
+On every system: CMake 3.24 or newer, Python 3, and the Vulkan headers and loader with `glslangValidator` and `spirv-val`, as the [LunarG Vulkan SDK](https://vulkan.lunarg.com/) installs them. Not sure what you have? Start Vulpen: before its first build it names everything missing at once, with the line that installs it.
 
 **Linux:** GCC 13 or newer, or Clang with a standard library that has `std::format`, and the X11 and Wayland headers the bundled GLFW builds against. PulseAudio's headers add sound, which PipeWire desktops play too; without them, Vulpen builds and runs silent. On Ubuntu 24.04 and Debian 13 or newer, the distribution's packages hold all of it:
 
@@ -88,9 +88,20 @@ sudo apt install g++-13
 pip3 install --user cmake    # then cmake --version names 3.24 or newer
 ```
 
-**Windows:** Visual Studio 2022, or its Build Tools, with the C++ workload, and the LunarG Vulkan SDK; CMake and Python on the `PATH`. The ide's parts and `ai` run `python3`, which python.org's installer does not create: copy `python.exe` as `python3.exe` beside it, so Windows' Store stub is not run instead. If PowerShell refuses to run `run.ps1`, allow local scripts once with `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
+**Windows:** Visual Studio 2022, or its Build Tools, with the C++ workload, the LunarG Vulkan SDK, CMake and Python. `winget` installs them all; then open a new terminal, which sees them:
+
+```powershell
+winget install Microsoft.VisualStudio.2022.BuildTools --override "--wait --passive --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
+winget install Kitware.CMake
+winget install KhronosGroup.VulkanSDK
+winget install Python.PythonInstallManager
+```
+
+The ide's parts and `ai` call Python as `python3`. Where yours answers only to `python` or `py`, `run.ps1` makes a `python3` for itself in `out\python3\`. If PowerShell refuses to run `run.ps1`, allow local scripts once with `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
 
 GLFW, GLM, stb, tinyobjloader, sokol_audio and the Vulkan Memory Allocator come with the repository, pinned in [`src/external-libraries/`](src/external-libraries) ([licenses](docs/licenses/README.md)).
+
+Stuck here? [Tell us which line](https://github.com/Vulpen-Studio/Vulpen-GPU/issues/new?template=setup.yml).
 
 </details>
 

@@ -163,6 +163,56 @@ for mount in "${mounted[@]}"; do
   mv -- "$mounts.new" "$mounts"
 done
 
+# What a build needs and this machine lacks, all of it at once, with the line that installs
+# it on Ubuntu and Debian; 1 and nothing said where it lacks nothing. Asked before a build
+# folder is first configured, which it then stops, and after a build failed; never of a
+# tree that builds, as CMake may find a header in ways this does not know.
+lacking() {
+  local missing=() packages=() compiler=${CXX:-} each
+  need() { missing+=("$1"); [[ -z ${2:-} ]] || packages+=("$2"); }
+  tool() { command -v "$1" >/dev/null; }
+  # A header, by its library's name to pkg-config, else in the system's own folder.
+  header() { pkg-config --exists "$1" 2>/dev/null || [[ -f /usr/include/$2 ]]; }
+  if [[ -z $compiler ]]; then
+    for each in c++ g++ clang++; do tool "$each" && { compiler=$each; break; }; done
+  fi
+  compiler=${compiler%% *}
+  if [[ -z $compiler ]] || ! tool "$compiler"; then
+    need "a C++ compiler${CXX:+, as CXX names $CXX}" build-essential
+  elif ! printf '#if !__has_include(<format>)\n#error\n#endif\n' |
+    "$compiler" -std=c++20 -fsyntax-only -x c++ - 2>/dev/null; then
+    need "a newer C++ compiler: $compiler has no std::format, as GCC has from 13 on"
+  fi
+  tool make || tool ninja || need "make" build-essential
+  if ! tool cmake; then
+    need "CMake" cmake
+  elif ! printf '3.24\n%s\n' "$(cmake --version | sed -nE '1s/[^0-9]*([0-9.]+).*/\1/p')" | sort -CV; then
+    need "a newer CMake: 3.24 on, and this is $(cmake --version | sed -n 1p)"
+  fi
+  tool python3 || need "Python 3" python3
+  [[ -n ${VULKAN_SDK:-} && -f $VULKAN_SDK/include/vulkan/vulkan.h ]] ||
+    header vulkan vulkan/vulkan.h || need "Vulkan's headers and loader" libvulkan-dev
+  tool glslangValidator || need "glslangValidator, which compiles shaders" glslang-tools
+  tool spirv-val || need "spirv-val, which checks them" spirv-tools
+  tool pkg-config || need "pkg-config" pkg-config
+  tool wayland-scanner && header wayland-client wayland-client.h ||
+    need "Wayland's headers" libwayland-dev
+  header xkbcommon xkbcommon/xkbcommon.h || need "xkbcommon's headers" libxkbcommon-dev
+  header xrandr X11/extensions/Xrandr.h && header xinerama X11/extensions/Xinerama.h &&
+    header xcursor X11/Xcursor/Xcursor.h && header xi X11/extensions/XInput2.h ||
+    need "X11's headers" xorg-dev
+  ((${#missing[@]})) || return 1
+  echo "Vulpen builds itself as it starts, and this machine lacks:"
+  printf '  %s\n' "${missing[@]}"
+  if ((${#packages[@]})); then
+    echo "On Ubuntu 24.04, Debian 13 and newer, this installs what is missing; elsewhere, the"
+    echo "same under your system's names:"
+    echo "  sudo apt install $(printf '%s\n' "${packages[@]}" | awk '!seen[$0]++' | paste -sd ' ')"
+  fi
+  echo "More, for older systems too: README.md, Prerequisites. Stuck here? Tell us which line:"
+  echo "  https://github.com/Vulpen-Studio/Vulpen-GPU/issues/new?template=setup.yml"
+}
+
 # CMake reads the presets from the current folder; vulpen itself runs from the caller's,
 # since nothing in it may depend on the working directory. One build runs on a tree at a
 # time, as two at once corrupt it: the build folder's build.lock, which a running
@@ -209,7 +259,8 @@ shown() {
 built() {
   said=
   if $verbose; then
-    { build vulpen || { echo "$retry"; build vulpen clean; }; } 2>&1 | tee -a "$log" || return
+    { build vulpen || { echo "$retry"; build vulpen clean || { lacking; false; }; }; } 2>&1 |
+      tee -a "$log" || return
     for target in "${opened[@]}"; do (build "$target") 2>&1 | tee -a "$log" || true; done
     return
   fi
@@ -217,7 +268,10 @@ built() {
     printf '%s' "$said" >>"$log" # the first failure too, as what a clean tree mended
     echo "$retry" | tee -a "$log" >&2
     said=
-    build vulpen clean 2>&1 | shown || { printf '%s' "$said" | tee -a "$log" >&2; return 1; }
+    build vulpen clean 2>&1 | shown || {
+      { printf '%s' "$said"; lacking || true; } | tee -a "$log" >&2
+      return 1
+    }
   fi
   for target in "${opened[@]}"; do
     said=
@@ -245,6 +299,9 @@ lifeboat() {
   read -r reply && [[ $reply == [yY]* ]] || return 1
   python3 "$root/src/tools/claude/agent.py" lifeboat "$1 The run's log is $log." || true
 }
+if [[ ! -f $root/out/build/$preset/CMakeCache.txt ]] && lacking | tee -a "$log" >&2; then
+  exit 2
+fi
 signalled=128
 hung_up=129
 interrupted=130
