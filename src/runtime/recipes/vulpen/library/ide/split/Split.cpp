@@ -66,8 +66,12 @@ class Split final : public VP::Operator {
     const VP_VIEW::Rect &seam = split.seam;
     const bool lit = _dragging || VP_VIEW::contains(seam, _pointer);
     const std::span<VP_VIEW::Rect> rects = frame.write(_rects, backing);
+    // A dock inside another lies on the ground the outermost painted, the one whose area
+    // is the whole: painted again, each filled its area once more a frame.
+    const bool outermost =
+        _area->offset == whole().offset && _area->extent == whole().extent;
     rects[0] = {.offset = _area->offset,
-                .extent = _area->extent,
+                .extent = outermost ? _area->extent : glm::uvec2(0),
                 .role = VP_VIEW::role("background")};
     rects[1] = {.offset = seam.offset,
                 .extent = seam.extent,
