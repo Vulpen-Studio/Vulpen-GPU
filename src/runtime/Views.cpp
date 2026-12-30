@@ -246,7 +246,7 @@ void put_back(FilePort &files, const std::filesystem::path &folder, const Kept &
   }
   for (const auto &[path, file] : kept.files)
     if (const auto found = now.files.find(path);
-        found == now.files.end() ? !left_out(now, path) : !alike(found->second, file))
+        found == now.files.end() ? !left_out(now, path) : !alike(file, found->second))
       files.save((folder / path).string(), *file.text);
   for (const std::string &held : kept.folders) {
     std::error_code missing;
@@ -273,7 +273,7 @@ KeptMove save_point_move(const Kept &was, const Kept &now) {
   for (const auto &[path, file] : was.files)
     if (const auto found = now.files.find(path); found == now.files.end())
       by.files[path] = {file, KeptFile()};
-    else if (!alike(found->second, file))
+    else if (!alike(file, found->second))
       by.files[path] = {file, found->second};
   for (const auto &[path, file] : now.files)
     if (!was.files.contains(path))

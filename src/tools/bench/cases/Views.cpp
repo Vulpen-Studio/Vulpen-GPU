@@ -664,7 +664,17 @@ void cases(Bench &bench) {
         std::ranges::sort(named);
         return std::format("read [{}]", joined(std::exchange(named, {}), ", "));
       }
+      using SandboxFiles::save;
+      void save(std::string_view file, std::string_view text) override {
+        wrote.push_back(std::filesystem::path(file).filename().string());
+        SandboxFiles::save(file, text);
+      }
+      std::string written() {
+        std::ranges::sort(wrote);
+        return std::format("wrote [{}]", joined(std::exchange(wrote, {}), ", "));
+      }
       std::vector<std::string> named;
+      std::vector<std::string> wrote;
     } files;
     const std::filesystem::path folder =
         planted(rows, {"view.vlp=version = 1", "a=1", "n/b=2"});
@@ -697,6 +707,99 @@ void cases(Bench &bench) {
     Files::save(folder / "a", "4");
     std::filesystem::last_write_time(folder / "a", then);
     rows.row("a written in the same instant: " + differ());
+    put_back(files, folder, kept);
+    rows.row(
+        std::format("put back: {}; {}", files.written(), here(tree_of(folder), folder)));
+    // One made since is known by its name alone. One that stayed through every save is
+    // kept by the text its first read took, which each save point hands to the next
+    // (carry): written now, it is put back as it was hosted, and it alone is written.
+    files.said();
+    Files::save(folder / "made", "6");
+    rows.row("made made: " + differ());
+    Files::save(folder / "n" / "b", "5");
+    rows.row("b written, which no save read again: " + differ());
+    put_back(files, folder, kept);
+    rows.row(
+        std::format("put back: {}; {}", files.written(), here(tree_of(folder), folder)));
+  });
+  // What is no project keeps no save point (A03): an app beside the library, whose folder
+  // is there, and a project whose folder is gone.
+  bench.check("Views.cpp/kept_of, a view that is no project", [](Rows &rows) {
+    SandboxFiles files;
+    const auto said = [&](const std::filesystem::path &manifest) {
+      View view;
+      view.file = manifest;
+      const Kept kept = kept_of(files, view);
+      return std::format("there {}, past {}; {}", kept.there, kept.past, kept_text(kept));
+    };
+    rows.row("the cli, an app beside the library: " +
+             said(rows.repo() / "src/runtime/recipes/vulpen/cli/view.vlp"));
+    const std::filesystem::path folder = planted(rows, {"view.vlp=version = 1", "a=1"});
+    rows.row("a project: " + said(folder / "view.vlp"));
+    rows.row("a project whose folder is gone: " + said(folder / "gone" / "view.vlp"));
+  });
+  // How a save point moved between two saves, which the step of the second holds, as
+  // Views::save takes it (A03: what moved, never a copy of the project): a file changed
+  // by both its texts, one deleted or made by its one, one that stayed not at all, and a
+  // folder gone or made. Then the save undone and done again, and what a forced close
+  // puts back of it: nothing, where a file that stayed once counted as deleted by the
+  // save, went from the save point at the redo, and was deleted as one made since.
+  bench.check("Views.cpp/save_point_move, a save undone and done again", [](Rows &rows) {
+    SandboxFiles files;
+    const std::filesystem::path folder = planted(
+        rows, {"view.vlp=version = 1", "a=1", "b=2", "gone=4", "old/c=7", "n/d=8"});
+    const auto hour =
+        std::filesystem::file_time_type::clock::now() - std::chrono::hours(1);
+    for (const char *const file : {"a", "b", "gone", "old/c", "n/d"})
+      std::filesystem::last_write_time(folder / file, hour);
+    View view;
+    view.file = folder / "view.vlp";
+    Kept kept = kept_of(files, view);
+    const auto save = [&] {
+      Files::save(view.file, "version = 1");
+      Kept now = kept_of(files, view, kept, stamp(view.file));
+      KeptMove by = save_point_move(kept, now);
+      carry(kept, now);
+      kept = std::move(now);
+      return by;
+    };
+    const auto side = [](const KeptFile &file) {
+      return file.text ? *file.text : std::string("none");
+    };
+    const auto moved = [&](const KeptMove &by) {
+      std::vector<std::string> said;
+      for (const auto &[path, sides] : by.files)
+        said.push_back(std::format("{} {} -> {}", path, side(sides[0]), side(sides[1])));
+      for (const auto &[held, there] : by.folders)
+        said.push_back(std::format("{} {} -> {}",
+                                   held,
+                                   there[0] ? "there" : "none",
+                                   there[1] ? "there" : "none"));
+      return std::format("[{}]", joined(said, ", "));
+    };
+    const auto holds = [&] {
+      std::vector<std::string> said;
+      for (const auto &[path, file] : kept.files)
+        said.push_back(std::format("{}={}", path, side(file)));
+      return std::format(
+          "[{}]; folders [{}]", joined(said, ", "), joined(kept.folders, ", "));
+    };
+    rows.row("the first save moved " + moved(save()));
+    Files::save(folder / "b", "3");
+    Files::remove(folder / "gone");
+    Files::save(folder / "made", "5");
+    Files::remove(folder / "old" / "c"); // which takes the folder it emptied
+    Files::make(folder / "new");
+    const KeptMove by = save();
+    rows.row("b changed, gone and old/ deleted, made and new/ made, saved: moved " +
+             moved(by));
+    rows.row("it keeps " + holds());
+    move_save_point(kept, by, false);
+    rows.row("undone, it keeps " + holds());
+    move_save_point(kept, by, true);
+    rows.row("done again, it keeps " + holds());
+    rows.row(std::format("differences [{}]",
+                         joined(differences(kept, now_of(files, folder, kept)), ", ")));
     put_back(files, folder, kept);
     rows.row("put back: " + here(tree_of(folder), folder));
   });
