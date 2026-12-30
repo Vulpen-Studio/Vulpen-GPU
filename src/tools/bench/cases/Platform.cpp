@@ -445,12 +445,36 @@ void cases(Bench &bench) {
     }
   });
 
+  // A save the disk refuses as its stream opens, as under a name longer than a folder
+  // takes: the refusal carries the cause the call under the stream left (A02), and no
+  // temp stays beside.
+  bench.check("Platform.cpp/Files::save under a name too long", [](Rows &rows) {
+    const std::filesystem::path folder = planted(rows, {"a=1"});
+    const std::string name(300, 'x');
+    std::string said = after(folder, [&] { Files::save(folder / name, "text"); });
+    for (std::size_t at = said.find(name); at != std::string::npos; at = said.find(name))
+      said.replace(at, name.size(), "<300 x>");
+    rows.row("a name of 300 characters -> " + said);
+  });
+  // A program the PATH lacks is refused by its name, and one it holds starts with nothing
+  // said (A02).
+  bench.check("Platform.cpp/Shell::start", [](Rows &rows) {
+    for (const char *const program : {"true", "vulpen-no-such-program"})
+      try {
+        Shell::start(program, {});
+        rows.row(std::format("{} -> started", program));
+      } catch (...) {
+        rows.row(std::format("{} -> {}", program, thrown()));
+      }
+  });
+
   bench.leaves_out(
       "Platform.cpp/Terminal",
       "environment",
       "colors and columns follow TERM, NO_COLOR and COLUMNS, as they should");
 
   for (const char *const id : {"Platform.cpp/Files::save",
+                               "Platform.cpp/Files::save under a name too long",
                                "Platform.cpp/Files::copy",
                                "Platform.cpp/Files::rename",
                                "Platform.cpp/Files::remove",

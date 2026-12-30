@@ -1210,6 +1210,9 @@ a link to a link -> done; then [a=2, l -> m, m -> a]
 linked: a link to a file true, a link to nothing true, a file false, nothing false
 two links to each other -> throws "<here>/l: cannot be written: its links lead on without end"; then [l -> m, m -> l]
 
+## Platform.cpp/Files::save under a name too long
+a name of 300 characters -> throws "<here>/<300 x>: cannot be written: File name too long"; then [a=1]
+
 ## Platform.cpp/Files::save, the file's permissions
 a file not there before -> written true
 a script, 755 -> done; then [a=2]; its permissions 755
@@ -1355,6 +1358,10 @@ each let go -> alone
 none held -> alone
 the first holding it -> beside another
 the first let go, the second holding it -> beside another
+
+## Platform.cpp/Shell::start
+true -> started
+vulpen-no-such-program -> throws runtime_error: "vulpen-no-such-program is not on the PATH"
 
 ## Platform.cpp/Terminal
 colors -> false; columns -> 80
