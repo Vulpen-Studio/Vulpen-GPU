@@ -531,107 +531,110 @@ mistakes 2 node set paint log=warn: {nod} sum: stays as bound
 mistakes 2 node set paint log=warn: {nod} take: stays as bound
 mistakes 2 node set paint log=warn: {nod} twin: stays as bound
 mistakes 2 node set paint log=warn: {nod} wrong: keeps its pipeline
-mistakes 3 a frame at no size: {mem} both: keeps both.pairs and what it holds
-mistakes 3 a frame at no size: {mem} both: keeps both.pairs and what it holds
-mistakes 3 a frame at no size: {mem} both: keeps both.sums and what it holds
-mistakes 3 a frame at no size: {mem} both: keeps both.sums and what it holds
-mistakes 3 a frame at no size: {mem} draw: keeps draw.values and what it holds
-mistakes 3 a frame at no size: {mem} draw: keeps draw.values and what it holds
-mistakes 3 a frame at no size: {mem} dyed: keeps dyed.colors and what it holds
-mistakes 3 a frame at no size: {mem} dyed: keeps dyed.colors and what it holds
-mistakes 3 a frame at no size: {mem} frame: keeps frame.seen and what it holds
-mistakes 3 a frame at no size: {mem} frame: keeps frame.seen and what it holds
-mistakes 3 a frame at no size: {mem} look: keeps look.texels and what it holds
-mistakes 3 a frame at no size: {mem} look: keeps look.texels and what it holds
-mistakes 3 a frame at no size: {mem} maker: keeps maker.shapes and what it holds
-mistakes 3 a frame at no size: {mem} maker: keeps maker.shapes and what it holds
-mistakes 3 a frame at no size: {mem} paint: keeps the image paint.color
-mistakes 3 a frame at no size: {mem} pairs: keeps pairs.pairs and what it holds
-mistakes 3 a frame at no size: {mem} pairs: keeps pairs.pairs and what it holds
-mistakes 3 a frame at no size: {mem} picture: keeps picture.texels and what it holds
-mistakes 3 a frame at no size: {mem} picture: keeps picture.texels and what it holds
-mistakes 3 a frame at no size: {mem} runs: keeps runs.counts and what it holds
-mistakes 3 a frame at no size: {mem} runs: keeps runs.counts and what it holds
-mistakes 3 a frame at no size: {mem} shape: keeps shape.shapes and what it holds
-mistakes 3 a frame at no size: {mem} shape: keeps shape.shapes and what it holds
-mistakes 3 a frame at no size: {mem} shape: keeps shape.sums and what it holds
-mistakes 3 a frame at no size: {mem} shape: keeps shape.sums and what it holds
-mistakes 3 a frame at no size: {mem} sign: keeps sign.characters and what it holds
-mistakes 3 a frame at no size: {mem} sign: keeps sign.characters and what it holds
-mistakes 3 a frame at no size: {mem} sign: keeps sign.labels and what it holds
-mistakes 3 a frame at no size: {mem} sign: keeps sign.labels and what it holds
-mistakes 3 a frame at no size: {mem} sign: keeps sign.rects and what it holds
-mistakes 3 a frame at no size: {mem} sign: keeps sign.rects and what it holds
-mistakes 3 a frame at no size: {mem} skew: keeps skew.skews and what it holds
-mistakes 3 a frame at no size: {mem} skew: keeps skew.skews and what it holds
-mistakes 3 a frame at no size: {mem} skew: keeps skew.sums and what it holds
-mistakes 3 a frame at no size: {mem} skew: keeps skew.sums and what it holds
-mistakes 3 a frame at no size: {mem} sum: keeps sum.sums and what it holds
-mistakes 3 a frame at no size: {mem} sum: keeps sum.sums and what it holds
-mistakes 3 a frame at no size: {mem} wrong: keeps wrong.values and what it holds
-mistakes 3 a frame at no size: {mem} wrong: keeps wrong.values and what it holds
-mistakes 3 a frame at no size: {nod} both: keeps its operator
-mistakes 3 a frame at no size: {nod} both: keeps its operator
-mistakes 3 a frame at no size: {nod} both: keeps its pipeline
-mistakes 3 a frame at no size: {nod} both: keeps its pipeline
-mistakes 3 a frame at no size: {nod} draw: keeps its pipeline
-mistakes 3 a frame at no size: {nod} draw: keeps its pipeline
-mistakes 3 a frame at no size: {nod} dyed: keeps its operator
-mistakes 3 a frame at no size: {nod} dyed: keeps its operator
-mistakes 3 a frame at no size: {nod} dyed: keeps its pipeline
-mistakes 3 a frame at no size: {nod} dyed: keeps its pipeline
-mistakes 3 a frame at no size: {nod} frame: keeps its operator
-mistakes 3 a frame at no size: {nod} frame: keeps its operator
-mistakes 3 a frame at no size: {nod} frame: keeps its pipeline
-mistakes 3 a frame at no size: {nod} frame: keeps its pipeline
-mistakes 3 a frame at no size: {nod} give: stays as bound
-mistakes 3 a frame at no size: {nod} give: stays as bound
-mistakes 3 a frame at no size: {nod} input: keeps its operator
-mistakes 3 a frame at no size: {nod} input: keeps its operator
-mistakes 3 a frame at no size: {nod} look: keeps its operator
-mistakes 3 a frame at no size: {nod} look: keeps its operator
-mistakes 3 a frame at no size: {nod} look: keeps its pipeline
-mistakes 3 a frame at no size: {nod} look: keeps its pipeline
-mistakes 3 a frame at no size: {nod} maker: stays as bound
-mistakes 3 a frame at no size: {nod} maker: stays as bound
-mistakes 3 a frame at no size: {nod} paint: stays as bound
-mistakes 3 a frame at no size: {nod} pairs: stays as bound
-mistakes 3 a frame at no size: {nod} pairs: stays as bound
-mistakes 3 a frame at no size: {nod} picture: keeps its operator
-mistakes 3 a frame at no size: {nod} picture: keeps its operator
-mistakes 3 a frame at no size: {nod} picture: keeps its pipeline
-mistakes 3 a frame at no size: {nod} picture: keeps its pipeline
-mistakes 3 a frame at no size: {nod} runs: keeps its operator
-mistakes 3 a frame at no size: {nod} runs: keeps its operator
-mistakes 3 a frame at no size: {nod} runs: keeps its pipeline
-mistakes 3 a frame at no size: {nod} runs: keeps its pipeline
-mistakes 3 a frame at no size: {nod} scene: stays as bound
-mistakes 3 a frame at no size: {nod} scene: stays as bound
-mistakes 3 a frame at no size: {nod} scratch: stays as bound
-mistakes 3 a frame at no size: {nod} scratch: stays as bound
-mistakes 3 a frame at no size: {nod} shape: keeps its operator
-mistakes 3 a frame at no size: {nod} shape: keeps its operator
-mistakes 3 a frame at no size: {nod} shape: keeps its pipeline
-mistakes 3 a frame at no size: {nod} shape: keeps its pipeline
-mistakes 3 a frame at no size: {nod} sign: stays as bound
-mistakes 3 a frame at no size: {nod} sign: stays as bound
-mistakes 3 a frame at no size: {nod} skew: keeps its operator
-mistakes 3 a frame at no size: {nod} skew: keeps its operator
-mistakes 3 a frame at no size: {nod} skew: keeps its pipeline
-mistakes 3 a frame at no size: {nod} skew: keeps its pipeline
-mistakes 3 a frame at no size: {nod} stamp: stays as bound
-mistakes 3 a frame at no size: {nod} stamp: stays as bound
-mistakes 3 a frame at no size: {nod} sum: stays as bound
-mistakes 3 a frame at no size: {nod} sum: stays as bound
-mistakes 3 a frame at no size: {nod} take: stays as bound
-mistakes 3 a frame at no size: {nod} take: stays as bound
-mistakes 3 a frame at no size: {nod} twin: stays as bound
-mistakes 3 a frame at no size: {nod} twin: stays as bound
-mistakes 3 a frame at no size: {nod} wrong: keeps its pipeline
-mistakes 3 a frame at no size: {nod} wrong: keeps its pipeline
-mistakes 5 a frame at 64 by 64 again: {mem} paint: paint.color: 64 by 64 pixels of R8G8B8A8_UNORM, which it draws
-mistakes 5 a frame at 64 by 64 again: {mem} stamp: stamp.canvas: 64 by 64 pixels of R8G8B8A8_UNORM, which it stores into
-mistakes 5 a frame at 64 by 64 again: {mem} stamp: stamp.canvas: 64 by 64 pixels of R8G8B8A8_UNORM, which it stores into
+mistakes 3 a frame at 64 by 32: {mem} both: keeps both.pairs and what it holds
+mistakes 3 a frame at 64 by 32: {mem} both: keeps both.pairs and what it holds
+mistakes 3 a frame at 64 by 32: {mem} both: keeps both.sums and what it holds
+mistakes 3 a frame at 64 by 32: {mem} both: keeps both.sums and what it holds
+mistakes 3 a frame at 64 by 32: {mem} draw: keeps draw.values and what it holds
+mistakes 3 a frame at 64 by 32: {mem} draw: keeps draw.values and what it holds
+mistakes 3 a frame at 64 by 32: {mem} dyed: keeps dyed.colors and what it holds
+mistakes 3 a frame at 64 by 32: {mem} dyed: keeps dyed.colors and what it holds
+mistakes 3 a frame at 64 by 32: {mem} frame: keeps frame.seen and what it holds
+mistakes 3 a frame at 64 by 32: {mem} frame: keeps frame.seen and what it holds
+mistakes 3 a frame at 64 by 32: {mem} look: keeps look.texels and what it holds
+mistakes 3 a frame at 64 by 32: {mem} look: keeps look.texels and what it holds
+mistakes 3 a frame at 64 by 32: {mem} maker: keeps maker.shapes and what it holds
+mistakes 3 a frame at 64 by 32: {mem} maker: keeps maker.shapes and what it holds
+mistakes 3 a frame at 64 by 32: {mem} paint: keeps the image paint.color
+mistakes 3 a frame at 64 by 32: {mem} paint: paint.color: 64 by 32 pixels of R8G8B8A8_UNORM, which it draws
+mistakes 3 a frame at 64 by 32: {mem} pairs: keeps pairs.pairs and what it holds
+mistakes 3 a frame at 64 by 32: {mem} pairs: keeps pairs.pairs and what it holds
+mistakes 3 a frame at 64 by 32: {mem} picture: keeps picture.texels and what it holds
+mistakes 3 a frame at 64 by 32: {mem} picture: keeps picture.texels and what it holds
+mistakes 3 a frame at 64 by 32: {mem} runs: keeps runs.counts and what it holds
+mistakes 3 a frame at 64 by 32: {mem} runs: keeps runs.counts and what it holds
+mistakes 3 a frame at 64 by 32: {mem} shape: keeps shape.shapes and what it holds
+mistakes 3 a frame at 64 by 32: {mem} shape: keeps shape.shapes and what it holds
+mistakes 3 a frame at 64 by 32: {mem} shape: keeps shape.sums and what it holds
+mistakes 3 a frame at 64 by 32: {mem} shape: keeps shape.sums and what it holds
+mistakes 3 a frame at 64 by 32: {mem} sign: keeps sign.characters and what it holds
+mistakes 3 a frame at 64 by 32: {mem} sign: keeps sign.characters and what it holds
+mistakes 3 a frame at 64 by 32: {mem} sign: keeps sign.labels and what it holds
+mistakes 3 a frame at 64 by 32: {mem} sign: keeps sign.labels and what it holds
+mistakes 3 a frame at 64 by 32: {mem} sign: keeps sign.rects and what it holds
+mistakes 3 a frame at 64 by 32: {mem} sign: keeps sign.rects and what it holds
+mistakes 3 a frame at 64 by 32: {mem} skew: keeps skew.skews and what it holds
+mistakes 3 a frame at 64 by 32: {mem} skew: keeps skew.skews and what it holds
+mistakes 3 a frame at 64 by 32: {mem} skew: keeps skew.sums and what it holds
+mistakes 3 a frame at 64 by 32: {mem} skew: keeps skew.sums and what it holds
+mistakes 3 a frame at 64 by 32: {mem} stamp: stamp.canvas: 64 by 32 pixels of R8G8B8A8_UNORM, which it stores into
+mistakes 3 a frame at 64 by 32: {mem} stamp: stamp.canvas: 64 by 32 pixels of R8G8B8A8_UNORM, which it stores into
+mistakes 3 a frame at 64 by 32: {mem} sum: keeps sum.sums and what it holds
+mistakes 3 a frame at 64 by 32: {mem} sum: keeps sum.sums and what it holds
+mistakes 3 a frame at 64 by 32: {mem} wrong: keeps wrong.values and what it holds
+mistakes 3 a frame at 64 by 32: {mem} wrong: keeps wrong.values and what it holds
+mistakes 3 a frame at 64 by 32: {nod} both: keeps its operator
+mistakes 3 a frame at 64 by 32: {nod} both: keeps its operator
+mistakes 3 a frame at 64 by 32: {nod} both: keeps its pipeline
+mistakes 3 a frame at 64 by 32: {nod} both: keeps its pipeline
+mistakes 3 a frame at 64 by 32: {nod} draw: keeps its pipeline
+mistakes 3 a frame at 64 by 32: {nod} draw: keeps its pipeline
+mistakes 3 a frame at 64 by 32: {nod} dyed: keeps its operator
+mistakes 3 a frame at 64 by 32: {nod} dyed: keeps its operator
+mistakes 3 a frame at 64 by 32: {nod} dyed: keeps its pipeline
+mistakes 3 a frame at 64 by 32: {nod} dyed: keeps its pipeline
+mistakes 3 a frame at 64 by 32: {nod} frame: keeps its operator
+mistakes 3 a frame at 64 by 32: {nod} frame: keeps its operator
+mistakes 3 a frame at 64 by 32: {nod} frame: keeps its pipeline
+mistakes 3 a frame at 64 by 32: {nod} frame: keeps its pipeline
+mistakes 3 a frame at 64 by 32: {nod} give: stays as bound
+mistakes 3 a frame at 64 by 32: {nod} give: stays as bound
+mistakes 3 a frame at 64 by 32: {nod} input: keeps its operator
+mistakes 3 a frame at 64 by 32: {nod} input: keeps its operator
+mistakes 3 a frame at 64 by 32: {nod} look: keeps its operator
+mistakes 3 a frame at 64 by 32: {nod} look: keeps its operator
+mistakes 3 a frame at 64 by 32: {nod} look: keeps its pipeline
+mistakes 3 a frame at 64 by 32: {nod} look: keeps its pipeline
+mistakes 3 a frame at 64 by 32: {nod} maker: stays as bound
+mistakes 3 a frame at 64 by 32: {nod} maker: stays as bound
+mistakes 3 a frame at 64 by 32: {nod} paint: stays as bound
+mistakes 3 a frame at 64 by 32: {nod} pairs: stays as bound
+mistakes 3 a frame at 64 by 32: {nod} pairs: stays as bound
+mistakes 3 a frame at 64 by 32: {nod} picture: keeps its operator
+mistakes 3 a frame at 64 by 32: {nod} picture: keeps its operator
+mistakes 3 a frame at 64 by 32: {nod} picture: keeps its pipeline
+mistakes 3 a frame at 64 by 32: {nod} picture: keeps its pipeline
+mistakes 3 a frame at 64 by 32: {nod} runs: keeps its operator
+mistakes 3 a frame at 64 by 32: {nod} runs: keeps its operator
+mistakes 3 a frame at 64 by 32: {nod} runs: keeps its pipeline
+mistakes 3 a frame at 64 by 32: {nod} runs: keeps its pipeline
+mistakes 3 a frame at 64 by 32: {nod} scene: stays as bound
+mistakes 3 a frame at 64 by 32: {nod} scene: stays as bound
+mistakes 3 a frame at 64 by 32: {nod} scratch: stays as bound
+mistakes 3 a frame at 64 by 32: {nod} scratch: stays as bound
+mistakes 3 a frame at 64 by 32: {nod} shape: keeps its operator
+mistakes 3 a frame at 64 by 32: {nod} shape: keeps its operator
+mistakes 3 a frame at 64 by 32: {nod} shape: keeps its pipeline
+mistakes 3 a frame at 64 by 32: {nod} shape: keeps its pipeline
+mistakes 3 a frame at 64 by 32: {nod} sign: stays as bound
+mistakes 3 a frame at 64 by 32: {nod} sign: stays as bound
+mistakes 3 a frame at 64 by 32: {nod} skew: keeps its operator
+mistakes 3 a frame at 64 by 32: {nod} skew: keeps its operator
+mistakes 3 a frame at 64 by 32: {nod} skew: keeps its pipeline
+mistakes 3 a frame at 64 by 32: {nod} skew: keeps its pipeline
+mistakes 3 a frame at 64 by 32: {nod} stamp: stays as bound
+mistakes 3 a frame at 64 by 32: {nod} stamp: stays as bound
+mistakes 3 a frame at 64 by 32: {nod} sum: stays as bound
+mistakes 3 a frame at 64 by 32: {nod} sum: stays as bound
+mistakes 3 a frame at 64 by 32: {nod} take: stays as bound
+mistakes 3 a frame at 64 by 32: {nod} take: stays as bound
+mistakes 3 a frame at 64 by 32: {nod} twin: stays as bound
+mistakes 3 a frame at 64 by 32: {nod} twin: stays as bound
+mistakes 3 a frame at 64 by 32: {nod} wrong: keeps its pipeline
+mistakes 3 a frame at 64 by 32: {nod} wrong: keeps its pipeline
+mistakes 6 a frame at 64 by 64 again: {mem} paint: paint.color: 64 by 64 pixels of R8G8B8A8_UNORM, which it draws
+mistakes 6 a frame at 64 by 64 again: {mem} stamp: stamp.canvas: 64 by 64 pixels of R8G8B8A8_UNORM, which it stores into
+mistakes 6 a frame at 64 by 64 again: {mem} stamp: stamp.canvas: 64 by 64 pixels of R8G8B8A8_UNORM, which it stores into
 the device goes -> done
 triangle-compute 1 started, a frame at 64 by 64: {mem} raster: raster.canvas: 64 by 64 pixels of R8G8B8A8_UNORM, which it stores into
 triangle-compute 1 started, a frame at 64 by 64: {nod} raster: pass block of 32 bytes: uint frames_per_turn at 0, Image canvas at 16
@@ -639,7 +642,8 @@ triangle-compute 1 started, a frame at 64 by 64: {nod} raster: pipeline from Ras
 triangle-compute 1 started, a frame at 64 by 64: {nod} screen: pass block of 16 bytes: Texture picture at 0
 triangle-compute 1 started, a frame at 64 by 64: {nod} screen: pipeline from Screen.frag and Screen.vert
 triangle-compute 2 node set screen log=warn: {nod} raster: stays as bound
-triangle-compute 5 a frame at 64 by 64 again: {mem} raster: raster.canvas: 64 by 64 pixels of R8G8B8A8_UNORM, which it stores into
+triangle-compute 3 a frame at 64 by 32: {mem} raster: raster.canvas: 64 by 32 pixels of R8G8B8A8_UNORM, which it stores into
+triangle-compute 6 a frame at 64 by 64 again: {mem} raster: raster.canvas: 64 by 64 pixels of R8G8B8A8_UNORM, which it stores into
 wave 1 started, a frame at 64 by 64: {mem} probe: probe.samples of 32 bytes read back by the CPU
 wave 1 started, a frame at 64 by 64: {mem} wave: values of 4096 bytes on the GPU
 wave 1 started, a frame at 64 by 64: {nod} probe: new operator Probe

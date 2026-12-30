@@ -712,8 +712,11 @@ void cases(Bench &bench) {
   // What a rebuild keeps of the schedule it replaces, which the log says at debug: a
   // buffer of the same size and memory with what it holds, a stored image of the same
   // size and format, an image the C++ fills, one a draw renders into (F-426), a node's
-  // pipeline while its code is the same. Then frames at a size of none, of no height, and
-  // at a size again. A row each line about memory or nodes.
+  // pipeline while its code is the same. Then frames of another height alone, of a size
+  // of none, of no height, and at the first size again: an image is made anew for a side
+  // that changed, and none is asked of the GPU while a side is 0, which it would refuse
+  // (vmaCreateImage, VkResult -3). A row each line about memory or nodes, and each image
+  // refused, which the log says as an error.
   bench.check("Schedule.cpp/a rebuild keeps what it can", [](Rows &rows) {
     const std::filesystem::path folder = planted(rows, {});
     for (const char *const project : {"projects/wave",
@@ -753,12 +756,16 @@ void cases(Bench &bench) {
                 ++frame;
                 session.commands.frame();
                 for (const Logged &each : session.commands.log())
-                  if (each.text.find("{mem}") != std::string::npos ||
+                  if ((each.level <= Level::error &&
+                       each.text.find(" by ") != std::string::npos &&
+                       each.text.find(" pixels: ") != std::string::npos) ||
+                      each.text.find("{mem}") != std::string::npos ||
                       each.text.find("{nod}") != std::string::npos)
                     lines.push_back(std::format("{} {}: {}", frame, what, each.text));
               };
           step("started, a frame at 64 by 64", {}, {64, 64});
           step(line, line, {64, 64});
+          step("a frame at 64 by 32", {}, {64, 32});
           step("a frame at no size", {}, {0, 0});
           step("a frame at 64 by 0", {}, {64, 0});
           step("a frame at 64 by 64 again", {}, {64, 64});
