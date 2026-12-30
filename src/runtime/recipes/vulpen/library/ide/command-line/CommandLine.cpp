@@ -249,9 +249,10 @@ constexpr std::uint32_t label_room = (runs_most + 1) * rows_most + 17;
 // rule above a sticky line, its guides, and a field row's selection.
 constexpr std::uint32_t rect_room = 10 + (9 + guides_most) * rows_most;
 // The field of the line typed grows with the rows it wraps to, up to a third of the
-// area's, and keeps at least the rows a drag of the rule above it left, which takes a
-// press from a pixel above it down to the field, and shows lit and thicker while held or
-// pointed at.
+// area's, until a drag of the rule above it leaves it a height of its own, fewer rows
+// than the line's too, which a second press on the rule in a row lets go again. The rule
+// takes a press from a pixel above it down to the field, and shows lit and thicker while
+// held or pointed at.
 constexpr std::int32_t grow_share = 3;
 constexpr std::int32_t rule_held = 2;
 constexpr std::uint32_t character_room = 65536;
@@ -974,9 +975,11 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
       _ids_read.reset();
     }
     _ids_due = true;
-    // The least rows the field keeps, as a drag of the rule above it sets them.
-    _least_rows = node.sets("rows") ? node.param<std::uint32_t>("rows") : 1;
-    if (_least_rows == 0)
+    // The rows the field keeps, as a drag of the rule above it sets them.
+    _set_rows.reset();
+    if (node.sets("rows"))
+      _set_rows = node.param<std::uint32_t>("rows");
+    if (_set_rows == 0u)
       throw std::runtime_error("param rows = 0: the field keeps one row at least");
     _tabs = &node.output<VP_VIEW::Items>("tabs");
     // The conversations it holds a tab of, as 3,5, which its lines name as they change,
@@ -1868,7 +1871,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
         // The button goes with the focus, let go by nobody: the rule goes back where the
         // press found it, and the path pressed opens not.
         if (std::exchange(_dividing, false))
-          _least_rows = _rows_held;
+          _set_rows = _rows_held;
         _pressed_on.reset();
       } else if (event.kind == VP::Event::Kind::button && event.name == "left") {
         if (event.down)
@@ -1903,8 +1906,9 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     _rows.scroll.wheel(turn.y);
   }
 
-  // A press on a bar only scrolls, and one on the rule above the field holds it; else a
-  // press on the field puts the caret, and one on the rows starts a selection there. A
+  // A press on a bar only scrolls, and one on the rule above the field holds it, a second
+  // in a row letting the height a drag left go; else a press on the field puts the caret,
+  // and one on the rows starts a selection there. A
   // press that gives the terminal the focus opens no path under it, as it was meant to
   // focus; the next press there does, and only then is the path underlined.
   void pressed(VP::Cook &frame, std::uint32_t presses, const Grid &grid, bool inside) {
@@ -1913,9 +1917,14 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
         (_rows.scroll.press(_pointer, _rows.scroll.track(rows)) ||
          _field.scroll.press(_pointer, _field.scroll.track(field_area(grid)))))
       return;
-    _dividing = inside && grid.room && on_rule(grid);
-    _rows_held = _least_rows;
-    if (_dividing)
+    const bool ruled = inside && grid.room && on_rule(grid);
+    _dividing = ruled && presses < 2;
+    _rows_held = _set_rows;
+    _rows_from = field_rows();
+    _rule_from = _pointer.y;
+    if (ruled && !_dividing && _set_rows)
+      frame.commands().send(std::format("{}: param unset {} rows", _own_view, _name));
+    if (ruled)
       return;
     if (VP_VIEW::contains(_line_row, _pointer))
       press_line(presses);
@@ -1937,9 +1946,10 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
       frame.commands().send(std::format("focus {}", _name));
   }
 
-  // Letting go ends what a press held. The rule let go where it was not pressed sends
-  // param set, as the split part's seam does, so the log keeps one line a drag and a
-  // replay leaves the field as tall (V08).
+  // Letting go ends what a press held. The rule let go where the field is as tall as it
+  // was pressed changes nothing; anywhere else it sends param set, as the split part's
+  // seam does, so the log keeps one line a drag and a replay leaves the field as tall
+  // (V08).
   void let_go(VP::Cook &frame) {
     _rows.scroll.release();
     _field.scroll.release();
@@ -1948,9 +1958,13 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     if (const auto on = std::exchange(_pressed_on, std::nullopt);
         on && _rows.anchor == _rows.end && reference_at(grid()) == on)
       open_reference(frame, *on);
-    if (std::exchange(_dividing, false) && _least_rows != _rows_held)
+    if (!std::exchange(_dividing, false))
+      return;
+    if (_set_rows && field_rows() != _rows_from)
       frame.commands().send(
-          std::format("{}: param set {} rows {}", _own_view, _name, _least_rows));
+          std::format("{}: param set {} rows {}", _own_view, _name, *_set_rows));
+    else
+      _set_rows = _rows_held;
   }
 
   // Whether the pointer is on the rule above the field: from a pixel above it down to
@@ -1961,18 +1975,17 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
            _pointer.y < static_cast<float>(grid.line);
   }
 
-  // The rows the field keeps as the rule is dragged: as many as fit between the pointer
-  // and the area's bottom.
+  // The rows the field keeps as the rule is dragged: those it showed as the rule was
+  // pressed, and a row more or fewer for each the pointer went up or down since.
   void divide() {
     const auto cell = static_cast<float>(_font->font.cell.y);
     if (cell <= 0.0f)
       return;
-    const auto bottom = static_cast<float>(
-        _area->offset.y + static_cast<std::int32_t>(_area->extent.y) - 2 * margin);
     const float rows =
-        std::round((bottom - _pointer.y) / cell) - static_cast<float>(head_row());
-    _least_rows = static_cast<std::uint32_t>(
-        std::clamp(rows, 1.0f, static_cast<float>(field_most())));
+        static_cast<float>(_rows_from) + std::round((_rule_from - _pointer.y) / cell);
+    const std::int32_t most = std::max(field_most() - head_row(), 1);
+    _set_rows =
+        static_cast<std::uint32_t>(std::clamp(rows, 1.0f, static_cast<float>(most)));
   }
 
   // Each frame a drag selects with the pointer above or below the rows shown, they
@@ -4924,8 +4937,8 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
                                   static_cast<std::int32_t>(rows_most));
   }
 
-  // The rows the field shows: as many as the line typed wraps to, up to a third of the
-  // area's, or as many as the rule was dragged to leave it, whichever is more.
+  // The rows the field shows: as many as the rule was dragged to leave it, the line typed
+  // scrolling in them; else as many as the line wraps to, up to a third of the area's.
   std::int32_t field_rows() const {
     const auto cell = static_cast<std::int32_t>(_font->font.cell.y);
     if (cell <= 0)
@@ -4934,10 +4947,11 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
         std::max(static_cast<std::int32_t>(_area->extent.y) / cell / grow_share, 1);
     const auto wrapped = static_cast<std::int32_t>(
         std::min<std::size_t>(_field.wrapped.size(), rows_most));
-    return std::clamp(
-        std::max(static_cast<std::int32_t>(_least_rows), std::min(wrapped, third)),
-        1,
-        std::max(field_most() - head_row(), 1));
+    return std::clamp(_set_rows ? static_cast<std::int32_t>(
+                                      std::min<std::size_t>(*_set_rows, rows_most))
+                                : std::min(wrapped, third),
+                      1,
+                      std::max(field_most() - head_row(), 1));
   }
 
   // The field's rows, down whose right edge its bar runs.
@@ -5001,7 +5015,8 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // The field: the prompt at its top, then the line typed as it wraps, each row under the
   // first's words, or in a window the folder alone on its first row and the rows under
   // it, the first led by the > and the head hanging before it, as ai >, as many as show
-  // from the field's first, which follows the caret as it moves; behind them what is
+  // from the field's first, which follows the caret as it moves, and as a drag of the
+  // rule above leaves the field another height; behind them what is
   // selected, and down its right edge a bar while rows do not show. The caret, while its
   // row shows.
   std::optional<VP_VIEW::Rect> lay_out_field(Labels &text,
@@ -5020,8 +5035,8 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
                       shown,
                       _field.wrapped.size() - std::min(shown, _field.wrapped.size()));
     const auto [row, column] = caret_place();
-    if (std::exchange(_field.caret_shown, {_field.caret, _field.line.size()}) !=
-        std::pair{_field.caret, _field.line.size()})
+    const Field::Followed now{_field.caret, _field.line.size(), shown};
+    if (std::exchange(_field.followed, now) != now)
       _field.scroll.show(row);
     const std::size_t first = _field.scroll.first();
     if (headed && first == 0) {
@@ -6159,11 +6174,14 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   std::map<std::size_t, std::pair<std::size_t, std::size_t>> _chat_changes;
   std::optional<Pointed> _hovered;
   std::optional<Pointed> _pressed_on;
-  // The least rows a drag of the rule above the field left it, and whether the rule is
-  // held, and its rows when pressed.
-  std::uint32_t _least_rows = 1;
+  // The rows a drag of the rule above the field left it, none while it grows with the
+  // line; whether the rule is held; and the rows set, those shown and the pointer's place
+  // down when it was pressed.
+  std::optional<std::uint32_t> _set_rows;
   bool _dividing = false;
-  std::uint32_t _rows_held = 1;
+  std::optional<std::uint32_t> _rows_held;
+  std::int32_t _rows_from = 1;
+  float _rule_from = 0.0f;
   // Where the line typed shows, which a press reaches, and its first character, across;
   // and where a press on it put the caret, which a drag selects from until let go.
   VP_VIEW::Rect _line_row{};

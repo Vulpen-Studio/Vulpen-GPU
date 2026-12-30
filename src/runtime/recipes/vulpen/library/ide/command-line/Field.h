@@ -71,11 +71,18 @@ struct Field {
   std::size_t caret = 0;
   // Where the selection of the line starts, the caret at its other end; none for none.
   std::optional<std::size_t> from;
-  // The line as it wraps in the field, the rows the field shows, and the caret and size
-  // of the line when it last followed the caret.
+  // The line as it wraps in the field, the rows the field shows, and the caret, the size
+  // of the line and how many rows showed when it last followed the caret.
+  struct Followed {
+    std::size_t caret = 0;
+    std::size_t size = 0;
+    std::size_t shown = 0;
+
+    bool operator==(const Followed &) const = default;
+  };
   std::vector<Wrapped> wrapped{Wrapped{}};
   Scroll scroll;
-  std::pair<std::size_t, std::size_t> caret_shown;
+  Followed followed;
   std::size_t first = 0; // the first character of the line shown
   std::string drafted;   // the line as its file keeps it, none for none
   // The line before each edit, and before each taken back, the newest last; and whether

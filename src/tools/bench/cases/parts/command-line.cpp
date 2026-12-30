@@ -273,6 +273,73 @@ void cases(Bench &bench) {
       key(name);
   });
 
+  // A drag of the rule above the field leaves it as tall as a person says, below what the
+  // line typed takes too, its caret's row in sight, and says so in one line; a drag that
+  // ends where it began, and the window losing the focus, leave it as it was; and a
+  // second press in a row has it grow with the line again.
+  bench.check("CommandLine.cpp/CommandLine::divide", [](Rows &rows) {
+    Seated terminal;
+    std::vector<Event> typed;
+    for (int line = 1; line <= 8; ++line) {
+      typed.push_back({.kind = Event::Kind::text, .name = std::format("line{}", line)});
+      if (line < 8)
+        for (const bool down : {true, false}) {
+          typed.push_back({.kind = Event::Kind::key, .down = down, .name = "shift"});
+          if (down)
+            typed.push_back({.kind = Event::Kind::key, .down = true, .name = "enter"});
+        }
+    }
+    terminal.framed(std::move(typed));
+    terminal.framed();
+    const auto given = [&](std::vector<Event> events) {
+      terminal.input.given = std::move(events);
+      terminal.framed();
+      terminal.input.given.clear();
+      terminal.framed();
+    };
+    const auto rule = [&] {
+      const VP_VIEW::Drawn drawn =
+          terminal.node.port<VP_VIEW::Terminals>("terminals").back()->drawn();
+      const auto found = std::ranges::find_if(drawn.rects, [](const VP_VIEW::Rect &rect) {
+        return rect.extent.x == 480 && rect.extent.y <= 2;
+      });
+      return static_cast<float>(found->offset.y);
+    };
+    const auto to = [](float down) {
+      return Event{.kind = Event::Kind::pointer, .at = {100.0f, down}};
+    };
+    const auto button = [](bool down, std::uint32_t presses = 1) {
+      return Event{.kind = Event::Kind::button,
+                   .down = down,
+                   .name = "left",
+                   .presses = down ? presses : 0};
+    };
+    const auto shows = [&](std::string_view when) {
+      rows.row(std::format("{} -> sent {} | {}",
+                           when,
+                           show(std::exchange(terminal.commands.sent, {}), rows.names()),
+                           terminal.rows()));
+    };
+    const auto drag = [&](float down) {
+      given({to(rule()), button(true)});
+      given({to(down)});
+      given({button(false)});
+    };
+    shows("8 lines typed, a third of the area's rows");
+    drag(188.0f);
+    shows("dragged to the bottom");
+    drag(100.0f);
+    shows("dragged up");
+    drag(rule() + 1.0f);
+    shows("dragged a pixel");
+    given({to(rule()), button(true)});
+    given({to(188.0f)});
+    given({{.kind = Event::Kind::focus, .down = false}});
+    shows("dragged, and the window's focus lost");
+    given({to(rule()), button(true, 1), button(false), button(true, 2), button(false)});
+    shows("pressed twice in a row");
+  });
+
   // The files its ids param names are read at once where they are others, and the same
   // ones again after an edit, but at most every two seconds, as a drag edits each frame.
   // They are missing here, so each reading of them warns.

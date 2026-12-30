@@ -94,6 +94,14 @@ status # of "no con" -> cwd / >  / status #; sent ["complete status # (typed at 
 "open pl\nsta", 1 -> cwd / >  / open pl / status 
 "status\nopen pl", 1 -> cwd / >  / status / open /  plain.txt 
 
+## CommandLine.cpp/CommandLine::divide
+8 lines typed, a third of the area's rows -> sent [] | cwd / line5 / line6 / line7 / line8
+dragged a pixel -> sent [] | cwd / line5 / line6 / line7 / line8
+dragged to the bottom -> sent ["v: param set terminal rows 1"] | cwd / line8
+dragged up -> sent ["v: param set terminal rows 4"] | cwd / line5 / line6 / line7 / line8
+dragged, and the window's focus lost -> sent [] | cwd / line5 / line6 / line7 / line8
+pressed twice in a row -> sent ["v: param unset terminal rows"] | cwd / line5 / line6 / line7 / line8
+
 ## CommandLine.cpp/CommandLine::fit
 #3 again -> ai  / >  / words5 / ai  / >  / words6 / ran ai #3 words6 (typed at .) / ai  / >  / words7 / ran ai #3 words7 (typed at .) / cwd / ai  / > 
 #3, its newest -> ai  / >  / words9 / ai  / >  / words10 / ran ai #3 words10 (typed at .) / ai  / >  / words11 / ran ai #3 words11 (typed at .) / cwd / ai  / > 
