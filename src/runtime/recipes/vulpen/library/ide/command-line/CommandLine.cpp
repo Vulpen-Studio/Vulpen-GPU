@@ -2634,7 +2634,9 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
         }
       return;
     }
-    if (_history.empty() || _history.back() != line)
+    // Nor does the history keep that line, as switched's, so up brings back what a person
+    // ran before the press.
+    if (line != own_tab_line() && (_history.empty() || _history.back() != line))
       _history.push_back(line);
     std::size_t bytes = 0;
     for (const std::string &each : _history)

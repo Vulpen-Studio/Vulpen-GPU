@@ -146,6 +146,13 @@ no edit for long -> []
 no edit since -> []
 two seconds after the first reading -> ["warn: param ids: /node/one.md: cannot be read"]
 
+## CommandLine.cpp/CommandLine::recall
+down -> cwd / >  / status one / cwd / >  / status two / ran status two (typed at .) / cwd / >  / panel focus terminal / ran panel focus terminal (typed at .) / cwd / > 
+down -> cwd / >  / status one / cwd / >  / status two / ran status two (typed at .) / cwd / >  / panel focus terminal / ran panel focus terminal (typed at .) / cwd / >  / status two
+up -> cwd / >  / status one / cwd / >  / status two / ran status two (typed at .) / cwd / >  / panel focus terminal / ran panel focus terminal (typed at .) / cwd / >  / status one
+up -> cwd / >  / status one / cwd / >  / status two / ran status two (typed at .) / cwd / >  / panel focus terminal / ran panel focus terminal (typed at .) / cwd / >  / status one
+up -> cwd / >  / status one / cwd / >  / status two / ran status two (typed at .) / cwd / >  / panel focus terminal / ran panel focus terminal (typed at .) / cwd / >  / status two
+
 ## CommandLine.cpp/CommandLine::run_brought, a line typed
 ai #5 /stop -> ai  / >  / /stop / ran ai #5 /stop (typed at .) / cwd / ai  / > 
 begin ai #3 -> cwd / ai  / > 

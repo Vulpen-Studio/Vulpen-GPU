@@ -256,6 +256,23 @@ void cases(Bench &bench) {
     shows("its newest, hidden and shown");
   });
 
+  // Up brings back the lines run, newest first, and down goes forward again; a press on a
+  // tab, the own one's or a conversation's, is none of them.
+  bench.check("CommandLine.cpp/CommandLine::recall", [](Rows &rows) {
+    Seated terminal;
+    const auto key = [&](const std::string &name) {
+      terminal.framed({{.kind = Event::Kind::key, .down = true, .name = name},
+                       {.kind = Event::Kind::key, .down = false, .name = name}});
+      rows.row(std::format("{} -> {}", name, terminal.rows()));
+    };
+    terminal.brought(type, {"status", "one"});
+    terminal.brought(type, {"status", "two"});
+    terminal.brought(type, {"ai", "#3"});
+    terminal.brought(type, {"panel", "focus", "terminal"});
+    for (const char *const name : {"up", "up", "up", "down", "down"})
+      key(name);
+  });
+
   // The files its ids param names are read at once where they are others, and the same
   // ones again after an edit, but at most every two seconds, as a drag edits each frame.
   // They are missing here, so each reading of them warns.
