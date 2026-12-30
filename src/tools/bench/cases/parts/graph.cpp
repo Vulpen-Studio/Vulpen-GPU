@@ -388,14 +388,14 @@ void cases(Bench &bench) {
   bench.check("Graph.cpp/the manifest's lines", [](Rows &rows) {
     static constexpr Story stories[] = {
         {"scrolled in a box too small for them",
-         "press view.vlp br; to by -100,-300; release; to by -20,-40; hold control; "
+         "press view.vlp br; to by -100,-250; release; to by -20,-40; hold control; "
          "wheel -1; wheel -40; wheel 2; hold shift; wheel -2; wheel -40; wheel 1; free "
          "shift; wheel 40; free control; to ...*; wheel 1"},
         {"scrolled where all of them show",
          "to view.vlp; hold control; wheel -3; hold shift; wheel -3; free shift; free "
          "control"},
         {"scrolled, then its box as large as before, and another level",
-         "press view.vlp br; to by 0,-300; release; to by -20,-40; hold control; wheel "
+         "press view.vlp br; to by 0,-250; release; to by -20,-40; hold control; wheel "
          "-2; free control; arrange; cd draw; cd .."},
         {"a second press on one, and on the name",
          "twice version*; release; twice view.vlp"},
@@ -406,6 +406,27 @@ void cases(Bench &bench) {
         {"none in a folder", "cd ../lib; to Lib.h; cd ../game; to view.vlp"},
     };
     tell(rows, stories);
+  });
+  // Each row by the line it stands for: what shows, and the column each role starts at.
+  bench.check("Graph.cpp/the manifest's rows", [](Rows &rows) {
+    static constexpr std::string_view manifest =
+        "# a comment, and [node \"none\"]\n[manifest]\nversion = 1\n\n"
+        "[ node \"sim\" ] # after it\ninvocations = 64\nparam = speed=0.5 # a half\n"
+        "param = at = 1,2\nimage = canvas=R8_UNORM\nparam = bare\n\n"
+        "[connection \"canvas\"]\nfrom = sim.canvas\nto = draw.inner.picture\n"
+        "to = lone.picture\nbefore = sim.last\n\n"
+        "[node \"draw\"]\n[node \"draw.inner\"]\nvertex_count = 3\n"
+        "[node \"draw.inner.deep\"]\nlog = info\n[node \"draw.next\"]\n"
+        "[node \"drawn\"]\nparam = file=a=b.png\n[node \"draw.late\"]\n\n"
+        "[odd \"kind\"]\nword = 1\n[view \"inner\"]\r\nfile = inner/view.vlp\r\n";
+    for (const std::string_view text :
+         {manifest, std::string_view(), std::string_view("[node \"cut")})
+      for (const ManifestRow &row : manifest_rows(text).rows) {
+        std::string said = std::format("line {} -> \"{}\"", row.line, row.shown.text);
+        for (const auto &[column, role] : row.shown.runs)
+          said += std::format(", {} from {}", VP_VIEW::role_names[role], column);
+        rows.row(said);
+      }
   });
   bench.check("Graph.cpp/two graphs of one view", [](Rows &rows) {
     static constexpr Story stories[] = {

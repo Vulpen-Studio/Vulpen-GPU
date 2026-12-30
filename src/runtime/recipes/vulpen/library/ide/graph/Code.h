@@ -1,10 +1,14 @@
 #pragma once
 
+#include "contracts/Palette.h"
+#include "contracts/Relation.h"
 #include "runtime/Text.h"
 #include "runtime/View.h"
 #include "shared/Syntax.h"
+#include "Layers.h"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -138,22 +142,177 @@ code_rows(std::string_view text, std::string_view path, std::optional<RowRange> 
   return rows;
 }
 
-// The lines of a view's manifest from its first section, past the comment that heads it,
-// to the last that holds anything, and the first one's number, counted from 1.
-struct Lines {
-  std::vector<CodeRow> rows;
-  std::size_t first = 1;
+// The kinds of a manifest's sections in the order a save writes them, which the rows of
+// its box keep, and the role each names itself in: a node's and a view's as their boxes
+// are, and a connection's as its curve is.
+struct SectionKind {
+  std::string_view word;
+  std::uint32_t role;
+};
+constexpr auto section_kinds = std::to_array<SectionKind>(
+    {{"manifest", VP_VIEW::role("muted")},
+     {"view", VP_VIEW::role("view")},
+     {"node", VP_VIEW::role("node")},
+     {"connection", layer_roles[static_cast<std::size_t>(VP_VIEW::Layer::flow)]}});
+
+constexpr std::size_t row_indent = 2; // columns a row is set in under the one it is of
+constexpr std::size_t value_gap = 2;  // columns between the longest word and the values
+
+// A word of a section as its box shows it: a param by its own name, in the role of the
+// curve that hands it on, and any other word muted, as a node's box shows its recipe.
+struct SectionWord {
+  std::string key;
+  std::string_view value;
+  std::uint32_t role = VP_VIEW::role("muted");
+  std::size_t line = 0;
 };
 
-Lines manifest_lines(std::string_view text) {
-  const std::size_t section = text.starts_with('[') ? 0 : text.find("\n[") + 1;
-  Lines lines{.rows = {}, .first = row_count(text.substr(0, section))};
-  lines.rows = code_rows(
-      text, "view.vlp", RowRange{.first = lines.first, .last = row_count(text)});
-  while (!lines.rows.empty() &&
-         lines.rows.back().text.find_first_not_of(' ') == std::string::npos)
-    lines.rows.pop_back();
-  return lines;
+// A section of a manifest, its kind by its place in section_kinds, and how many of the
+// nodes above it in the file it shows under.
+struct Section {
+  std::size_t kind = 0;
+  std::string_view name;
+  std::string_view title; // its name, past the node it shows under
+  std::size_t depth = 0;
+  std::size_t line = 0;
+  std::vector<SectionWord> words;
+};
+
+// A row of a manifest's box: what shows, and the line of the file it stands for, counted
+// from 1; 0 for the blank row between two kinds of sections.
+struct ManifestRow {
+  CodeRow shown;
+  std::size_t line = 0;
+};
+
+// The rows a view's manifest shows as, and where among them each section is, by its kind
+// and its name, as node sim: its own name's row, and its words' after it.
+struct ManifestRows {
+  struct Place {
+    std::string said;
+    std::size_t first = 0;
+    std::size_t count = 0;
+  };
+  std::vector<ManifestRow> rows;
+  std::vector<Place> places;
+};
+
+// A line of a section: a param's and an image's name part from their value at the second
+// =, any other word's at the first.
+SectionWord word_of(std::string_view text, std::size_t line) {
+  const auto halves = [](std::string_view whole) {
+    const std::size_t equals = std::min(whole.find('='), whole.size());
+    return std::pair(VP::trim(whole.substr(0, equals)),
+                     VP::trim(whole.substr(std::min(equals + 1, whole.size()))));
+  };
+  const auto [word, value] = halves(text);
+  const auto [name, given] = halves(value);
+  if (word == "param")
+    return {.key = std::string(name),
+            .value = given,
+            .role = layer_roles[static_cast<std::size_t>(VP_VIEW::Layer::engine)],
+            .line = line};
+  if (word == "image")
+    return {.key = std::format("{} {}", word, name), .value = given, .line = line};
+  return {.key = std::string(word), .value = value, .line = line};
+}
+
+// A manifest's sections, each kind's together, in the order the file has them; the
+// comments, the blank lines and what stands before the first section left out. A node
+// whose section follows that of a node it is inside, or of another inside that one, shows
+// under it by the rest of its name, as that node's box lists it.
+std::vector<Section> sections_in(std::string_view text) {
+  std::vector<Section> sections;
+  std::vector<std::string_view> inside; // the nodes the last one is inside, then itself
+  bool known = false; // whether the section read is of a kind above, as no other loads
+  std::size_t line = 0;
+  for (const std::string_view row : VP::rows_in(text)) {
+    ++line;
+    const std::string_view said = VP::trim(row.substr(0, row.find('#')));
+    if (!said.starts_with('[')) {
+      if (known && !said.empty())
+        sections.back().words.push_back(word_of(said, line));
+      continue;
+    }
+    const std::string_view header = VP::trim(said.substr(1, said.find(']') - 1));
+    const std::size_t space = std::min(header.find_first_of(VP::blanks), header.size());
+    const auto kind =
+        std::ranges::find(section_kinds, header.substr(0, space), &SectionKind::word);
+    known = kind != section_kinds.end();
+    if (!known)
+      continue;
+    const std::string_view name = VP::unquoted(VP::trim(header.substr(space)));
+    Section section{.kind = static_cast<std::size_t>(kind - section_kinds.begin()),
+                    .name = name,
+                    .title = name,
+                    .line = line};
+    if (kind->word == "node") {
+      while (!inside.empty() && !VP::within(name, inside.back()))
+        inside.pop_back();
+      if (!inside.empty() && name.size() > inside.back().size())
+        section.title.remove_prefix(inside.back().size() + 1);
+      section.depth = inside.size();
+      inside.push_back(name);
+    }
+    sections.push_back(std::move(section));
+  }
+  std::ranges::stable_sort(sections, {}, &Section::kind);
+  return sections;
+}
+
+// The columns a section's words are set in: under its name, but for the manifest's own,
+// which has none.
+std::size_t words_indent(const Section &section) {
+  return section.name.empty() ? 0 : (section.depth + 1) * row_indent;
+}
+
+// A section's rows: its kind and its name, as another box names a node inside it, and
+// under it its words, their values from a column on. A word given again right after
+// itself, as a connection's to, is named once.
+void add_section(ManifestRows &shown, const Section &section, std::size_t column) {
+  const SectionKind &kind = section_kinds[section.kind];
+  if (!section.name.empty()) {
+    shown.places.push_back({.said = std::format("{} {}", kind.word, section.name),
+                            .first = shown.rows.size(),
+                            .count = section.words.size() + 1});
+    shown.rows.push_back({.shown = {.text = std::format("{:{}}{} {}",
+                                                        "",
+                                                        section.depth * row_indent,
+                                                        kind.word,
+                                                        section.title),
+                                    .runs = {{0, kind.role}}},
+                          .line = section.line});
+  }
+  const std::size_t indent = words_indent(section);
+  std::string_view last;
+  for (const SectionWord &word : section.words) {
+    const std::string_view key = word.key == last ? std::string_view() : word.key;
+    shown.rows.push_back(
+        {.shown = {.text = std::format(
+                       "{:{}}{:<{}}{}", "", indent, key, column - indent, word.value),
+                   .runs = {{0, word.role}, {column, VP_VIEW::role("text")}}},
+         .line = word.line});
+    last = word.key;
+  }
+}
+
+// A view's manifest as the rows its box lists, a blank one between two kinds of
+// sections, the values of a kind's words all in one column.
+ManifestRows manifest_rows(std::string_view text) {
+  const std::vector<Section> sections = sections_in(text);
+  std::array<std::size_t, section_kinds.size()> columns{};
+  for (const Section &section : sections)
+    for (const SectionWord &word : section.words)
+      columns[section.kind] = std::max(
+          columns[section.kind], words_indent(section) + word.key.size() + value_gap);
+  ManifestRows shown;
+  std::size_t kind = 0;
+  for (const Section &section : sections) {
+    if (std::exchange(kind, section.kind) != section.kind && !shown.rows.empty())
+      shown.rows.emplace_back();
+    add_section(shown, section, columns[section.kind]);
+  }
+  return shown;
 }
 
 } // namespace

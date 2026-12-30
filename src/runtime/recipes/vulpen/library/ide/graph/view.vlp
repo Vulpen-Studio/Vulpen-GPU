@@ -7,11 +7,14 @@
 # terminal moves the terminal's own folder, any other cd the graph. A git-status part's
 # status, connected to its git, marks each file and folder box a remote lacks, as the
 # tree marks its rows.
-# The view's manifest shows a box at the top, whose rows are its lines past the comment
-# that heads it, 40 of them and a row counting the rest, as its file holds them: a
-# curve to a node leaves from the line that says it, as its param's; control with the
-# wheel scrolls the lines, with shift too across them; and a second press on one opens it
-# there. The tip over a node's box tells the node's own lines of it and its connections.
+# The view's manifest shows a box at the top, whose rows are what it says, with no
+# comment: the views it hosts, its nodes and its connections, each kind together. A node
+# inside another shows under it, and under each its words: a param by its name, in the
+# color of the curve that hands it on, any other word muted, the values in a column. It
+# shows 40 rows and one counting the rest. A curve to a node leaves from the row that says
+# it, as its param's; control with the wheel scrolls the rows, with shift too across them;
+# and a second press on one opens the file at its line. The tip over a node's box tells
+# the node's own words of it and its connections.
 #   inside     the node whose inside shows, which a second press or zooming in sets
 #   heat       gpu or cpu: fills each box by what it holds costs a frame; or a column
 #              of its table, by its name or by its number, the first after the path 1:

@@ -38,7 +38,7 @@ constexpr std::uint32_t node_room = 256; // boxes shown at most; the rest are cu
 // more stands for the rest, which the pointer over it shows, so a folder of many files
 // stays a box one reads. Made larger it lists more, and smaller fewer.
 constexpr std::size_t listed_room = 10;
-// The lines of the view's manifest its box lists, at most, so most projects show whole.
+// The rows of the view's manifest its box lists, at most, so most projects show whole.
 constexpr std::size_t line_room = 40;
 constexpr std::size_t no_box = static_cast<std::size_t>(-1);
 // An end on a box's name, as a relation's, rather than on a row.
@@ -69,8 +69,8 @@ struct BoxRow {
   // each, by VP_VIEW::Layer, so a port whose curves are all hidden shows no mark.
   std::uint32_t read_layers = 0;
   std::uint32_t written_layers = 0;
-  // Of a line of a file, each run of it in the role the editor colours it in, as a
-  // CodeRow's; none for a row of one role.
+  // Of a row of the manifest's box, each run of it in one role, as a CodeRow's; none for
+  // a row of one role.
   std::vector<std::pair<std::size_t, std::uint32_t>> runs;
 };
 
@@ -103,8 +103,8 @@ struct Box {
   // A folder of the level no node names, as one a node remove keep left, which every
   // load warns of (RV08); its name the node's it would be, which a right press makes it.
   bool stray = false;
-  // The view's manifest's, whose rows are its lines, line_room of them, which control
-  // with the wheel scrolls.
+  // The view's manifest's, whose rows are its sections and their words, line_room of
+  // them, which control with the wheel scrolls.
   bool lines = false;
 };
 
@@ -143,7 +143,7 @@ struct Boxes {
   // after an edit frees it, before the graph builds them anew (F-400, A01).
   std::vector<VP::Connection> connections;
   // The view's manifest, which its box lists and a node's tip tells the node's part of.
-  Lines manifest;
+  ManifestRows manifest;
 };
 
 // A box's rows, as its first and count give them.
@@ -424,15 +424,17 @@ std::size_t row_showing(const Building &building, std::string_view path) {
   return file == building.file_rows.end() ? title_row : file->second;
 }
 
-// The row of the file that says a relation: the line of the view's manifest saying it,
-// as a param's, so its curve leaves from there; as row_showing for any other file.
+// The row of the file that says a relation: that of the line of the view's manifest
+// saying it, as a param's, so its curve leaves from there; as row_showing for any other
+// file.
 std::size_t row_saying(const Boxes &boxes,
                        const Building &building,
                        const VP_VIEW::Relation &relation) {
-  const std::size_t first = boxes.manifest.first;
-  if (relation.from == building.manifest && relation.line >= first &&
-      relation.line - first < boxes.manifest.rows.size())
-    return relation.line - first;
+  const std::vector<ManifestRow> &rows = boxes.manifest.rows;
+  if (relation.from == building.manifest)
+    if (const auto said = std::ranges::find(rows, relation.line, &ManifestRow::line);
+        said != rows.end())
+      return static_cast<std::size_t>(said - rows.begin());
   return row_showing(building, relation.from);
 }
 
@@ -515,8 +517,8 @@ void relate(Boxes &boxes,
 // recipe its node uses, whose row opens the recipe's manifest, then the nodes inside it,
 // in the node's color as their boxes' names are, or a folder's, then its files, each
 // opening itself, listed_room of them showing as its room lets them and a row for the
-// rest, which the layout counts; the manifest's box its lines, in the editor's colours.
-// A view's box lists the nodes at its top, then the file it is hosted from; a header and
+// rest, which the layout counts; the manifest's box its sections and their words. A
+// view's box lists the nodes at its top, then the file it is hosted from; a header and
 // its source's box, which has no ports, its files, from its first row, as their
 // relations end there; and what lies outside, whose rows are all ports, lists them, so
 // many count as the rest do.
@@ -569,8 +571,9 @@ void list_rows(Boxes &boxes,
       boxes.rows.push_back(
           {.text = std::format("node {}", name), .role = VP_VIEW::role("node")});
   if (listed.lines)
-    for (const CodeRow &line : boxes.manifest.rows)
-      boxes.rows.push_back({.text = line.text, .opens = listed.opens, .runs = line.runs});
+    for (const ManifestRow &row : boxes.manifest.rows)
+      boxes.rows.push_back(
+          {.text = row.shown.text, .opens = listed.opens, .runs = row.shown.runs});
   if (listed.stray)
     boxes.rows.push_back(
         {.text = std::string(stray_row), .role = VP_VIEW::role("muted")});
@@ -805,8 +808,8 @@ void layer_rows(Boxes &boxes) {
 // layers show; the graph draws only theirs. With git, a file or a folder a remote lacks
 // is marked, as the tree marks its row. With no extras, what lies outside shows no box,
 // and the curves reaching it none, nor do the files and folders named from a dot, so
-// the level's own boxes fill the area. The manifest's lines are its box's rows, and what
-// a node's tip tells.
+// the level's own boxes fill the area. The manifest's rows are its box's, and what a
+// node's tip tells.
 Boxes boxes_of(const VP::View &edited,
                const VP::View &flat,
                std::string_view scope,
@@ -819,7 +822,7 @@ Boxes boxes_of(const VP::View &edited,
                const VP_VIEW::GitStatus *git,
                bool extras,
                std::vector<std::string> isolate,
-               Lines manifest) {
+               ManifestRows manifest) {
   Boxes boxes;
   boxes.manifest = std::move(manifest);
   Building building{.folders = folders,

@@ -149,8 +149,8 @@ void tell(VP_VIEW::Items &tip,
 
 // A box's name or one of its rows, whole, where the box cuts it short at its end, a cell
 // in from either edge, as the graph draws them: a row with a port read and a port
-// written, side by side a cell apart, the two two blanks apart; empty while it shows
-// whole. The cells are those of the layout.
+// written, side by side a cell apart, the two two blanks apart; one set in without the
+// blanks it starts with; empty while it shows whole. The cells are those of the layout.
 std::string cut_short(const Boxes &boxes,
                       const Placed &placed,
                       std::size_t at,
@@ -172,7 +172,7 @@ std::string cut_short(const Boxes &boxes,
   if (shown.text.size() + shown.written.size() + (both ? 1 : 0) <= room)
     return {};
   return both ? std::format("{}  {}", shown.text, shown.written)
-              : shown.text + shown.written;
+              : std::string(VP::trim(shown.text + shown.written));
 }
 
 // The names a box lists past those it shows, two blanks apart, as many a row as fit in
@@ -189,22 +189,21 @@ void tell_more(VP_VIEW::Items &tip, std::span<const BoxRow> rows, std::size_t wi
 }
 
 // What the view says of the node or the hosted view a box is, a row an Item: where its
-// section of the manifest starts, and the lines of it, its params among them, past the
-// blanks and the comments; then what each connection brings it and takes from it. None of
-// a node a recipe brings, which the manifest names nowhere, but its connections.
+// section of the manifest starts, and its words, its params among them, as the manifest's
+// box shows them; then what each connection brings it and takes from it. None of a node a
+// recipe brings, which the manifest names nowhere, but its connections.
 void tell_node(VP_VIEW::Items &tip, const Boxes &boxes, const Box &box) {
-  const std::vector<CodeRow> &rows = boxes.manifest.rows;
-  const std::string said = std::format("{} \"{}\"", box.view ? "view" : "node", box.name);
-  for (std::size_t row = 0; row < rows.size(); ++row) {
-    if (!VP::trim(rows[row].text).starts_with(std::format("[{}]", said)))
-      continue;
+  const std::vector<ManifestRows::Place> &places = boxes.manifest.places;
+  const auto place =
+      std::ranges::find(places,
+                        std::format("{} {}", box.view ? "view" : "node", box.name),
+                        &ManifestRows::Place::said);
+  if (place != places.end()) {
+    const auto rows = std::span(boxes.manifest.rows).subspan(place->first, place->count);
     tip.push_back({.label = std::format(
-                       "{}:{} {}", manifest_name, boxes.manifest.first + row, said)});
-    while (++row < rows.size() && !VP::trim(rows[row].text).starts_with('['))
-      if (const std::string_view line = VP::trim(rows[row].text);
-          !line.empty() && !line.starts_with('#'))
-        tip.push_back({.label = std::string(line)});
-    break;
+                       "{}:{} {}", manifest_name, rows.front().line, place->said)});
+    for (const ManifestRow &row : rows.subspan(1))
+      tip.push_back({.label = std::string(VP::trim(row.shown.text))});
   }
   const auto inside = [&](const VP::Endpoint &end) {
     return VP::within(end.node, box.name);

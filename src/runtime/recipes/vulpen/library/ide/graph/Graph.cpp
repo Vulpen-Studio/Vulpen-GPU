@@ -465,7 +465,7 @@ void Graph::build(VP::FilePort &files, const VP::View *edited, const VP::View *f
                      _extras,
                      named_of(split_names(_isolate),
                               folder.empty() ? base : std::filesystem::path(_now.top)),
-                     _manifest ? manifest_lines(files.text(*_manifest)) : Lines());
+                     _manifest ? manifest_rows(files.text(*_manifest)) : ManifestRows());
   }
   _level.build(_now, std::move(boxes), std::move(base));
   _bar_stale = true; // a folder's boxes are named another way than a view's
@@ -770,8 +770,8 @@ void Graph::release(VP::Cook &frame, bool room) {
 // lies outside naming what a relation reaches, a folder showing in the graph; a box's
 // name and its ports open none, nor the rest of a row past its name, which is the box's,
 // as a second press there goes into a node. Whether one was opened. open shows the panel
-// it hands the file to, as it does for a line typed. On a line of the manifest it opens
-// there, the caret at that line, as jump takes a place.
+// it hands the file to, as it does for a line typed. On a row of the manifest's it
+// opens there, the caret at the line that says it, as jump takes a place.
 bool Graph::open(VP::Cook &frame, std::size_t at) {
   const std::size_t row = sight().row_under(at, _pointer);
   const std::filesystem::path opened =
@@ -779,11 +779,11 @@ bool Graph::open(VP::Cook &frame, std::size_t at) {
                        : (row < _level.box(at).rows ? _level.rows(at)[row].opens
                                                     : std::filesystem::path());
   if (_level.box(at).lines && row < _level.box(at).rows) {
-    frame.commands().send(std::format(
-        "jump {}",
-        VP::quoted(std::format(
-            "{}:{}", opened.generic_string(), _level.boxes().manifest.first + row))));
-    return true;
+    const std::size_t line = _level.boxes().manifest.rows[row].line;
+    if (line != 0)
+      frame.commands().send(std::format(
+          "jump {}", VP::quoted(std::format("{}:{}", opened.generic_string(), line))));
+    return line != 0;
   }
   if (opened.empty() ||
       (row != title_row && !sight().on_text(at, _level.rows(at)[row].text, _pointer)))
