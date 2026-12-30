@@ -2273,8 +2273,9 @@ def shortened(path: str, start: str) -> str:
 
 
 # A span between backticks, whole, or a run of what a path is made of, as the terminal's
-# Rows.h finds the references a row holds.
-REFERENCE = re.compile(r"`[^`]*`|[A-Za-z0-9_.~/:-]+")
+# Rows.h finds the references a row holds: never past the row's end, as a Bash line's
+# here-document may hold a fenced block.
+REFERENCE = re.compile(r"`[^`\n]*`|[A-Za-z0-9_.~/:-]+")
 # A Bash line's cd to a folder by its whole path first, which the rest runs in.
 CD = re.compile(r"cd +(['\"]?)(/[^'\"&;|]*?)/?\1 *(&&|;) *")
 
@@ -2321,7 +2322,8 @@ def named_paths(line: str, folder: str, name) -> str:
         inner = word[1:-1] if quoted else word.rstrip(".:")
         path, colon, rows = inner.partition(":")
         if (not path_like(inner, quoted) or os.path.isabs(path)
-                or not (Path(folder) / path).exists()):
+                # os.path's, as Path's raises for a span longer than a name may be.
+                or not os.path.exists(os.path.join(folder, path))):
             return word
         named = name(str(Path(folder) / path)) + colon + rows
         return f"`{named}`" if quoted else named + word[len(inner):]
