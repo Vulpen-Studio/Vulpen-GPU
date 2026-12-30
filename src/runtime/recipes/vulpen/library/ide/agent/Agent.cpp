@@ -997,13 +997,21 @@ class Agent final : public VP::Operator {
     const bool retyped = std::exchange(_retyped, 0) > 0;
     if (chat.answering && chat.question.empty() && !words.starts_with(own_mark))
       return pass_on(call, chat, words);
-    if (chat.answering)
+    // While it asks the person, words typed answer nothing, so the refusal names the
+    // lines that do (A02).
+    if (chat.answering && !chat.question.empty())
       throw std::runtime_error(std::format(
-          "claude still answers \"{}\" in #{}{}; `ai #{} /stop` ends it",
+          "claude still answers \"{0}\" in #{1}, and asks to {2} first; `ai #{1} /yes` "
+          "lets it, `ai #{1} /no` does not, `ai #{1} /stop` ends it",
           chat.asked,
           chat.number,
-          chat.question.empty() ? "" : std::format(", and asks to {} first", chat.asking),
-          chat.number));
+          chat.asking));
+    if (chat.answering)
+      throw std::runtime_error(
+          std::format("claude still answers \"{}\" in #{}; `ai #{} /stop` ends it",
+                      chat.asked,
+                      chat.number,
+                      chat.number));
     refuse_missing_bridge();
     if (!retyped) {
       chat.where.folder =

@@ -3462,8 +3462,11 @@ def asks_first(line: str) -> bool:
     keeps, as force does: each may lose what a node holds unsaved, as an editor's
     changes, or end what the person works in, so the person allows it first (A00). So
     does a source, whose lines pass no ask of their own, and a view remove, which closes
-    its project by force and removes its folder by force (F-390)."""
+    its project by force and removes its folder by force (F-390). A line that only
+    prints asks nothing, whatever words it holds, as help view close force."""
     words = command_words(line)
+    if words[:1] in (["help"], ["find"], ["search"]):
+        return False
     return (words[:1] in (["quit"], ["source"])
             or words[:2] in (["view", "close"], ["view", "remove"]) or "force" in words)
 

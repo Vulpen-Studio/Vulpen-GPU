@@ -819,7 +819,10 @@ def lines_judged_as_sent(scratch: Scratch) -> None:
     job's command is fenced as a Bash line is (F-390, F-392)."""
     for line, asks in (("view remove wave", True), ('ide: type "" view remove wave', True),
                        ("view close", True), ("remove force notes/", True),
-                       ("view rename wave2", False), ("menu chat for #3", False)):
+                       ("view rename wave2", False), ("menu chat for #3", False),
+                       ("help view close force", False), ("ide: help quit force", False),
+                       ("find force", False), ("search view close force", False),
+                       ("type help view close force", False)):
         expect(f"asks first: {line}", agent.asks_first(line), asks)
     work, folder = scratch.top, scratch.top / "projects"
     away = scratch.box.resolve()
