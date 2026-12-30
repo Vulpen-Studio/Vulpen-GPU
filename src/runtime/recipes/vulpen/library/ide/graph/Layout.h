@@ -388,7 +388,8 @@ private:
     for (std::size_t box = 0; box < _placed.size(); ++box)
       if (_joined[box])
         _sorted.push_back(box);
-    std::ranges::sort(_sorted, {}, [&](std::size_t box) { return _placed[box].at.x; });
+    std::ranges::stable_sort(
+        _sorted, {}, [&](std::size_t box) { return _placed[box].at.x; });
     _across.assign(_placed.size(), false);
     std::size_t count = runs_without(none);
     for (const std::size_t box : _sorted)
@@ -741,7 +742,7 @@ private:
   std::size_t assign(float middle) {
     std::size_t tracks = 0;
     for (const bool above : {true, false}) {
-      std::ranges::sort(_wires, [&](const Wire &a, const Wire &b) {
+      std::ranges::stable_sort(_wires, [&](const Wire &a, const Wire &b) {
         return above ? a.from < b.from : a.from > b.from;
       });
       for (std::size_t at = 0; at < _wires.size(); ++at) {
@@ -789,7 +790,7 @@ private:
       turned.left /= static_cast<float>(std::max(turned.lefts, 1u));
       turned.right /= static_cast<float>(std::max(turned.rights, 1u));
     }
-    std::ranges::sort(_turning, before);
+    std::ranges::stable_sort(_turning, before);
     for (const Turn &turned : _turning)
       _lanes.push_back({.wire = turned.wire, .gap = turned.gap});
   }
