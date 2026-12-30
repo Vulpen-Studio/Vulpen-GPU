@@ -523,6 +523,13 @@ def sandbox_in(scratch: Path, context: Context) -> Sandbox:
     """The folders one process runs in, made afresh: its root with the fixtures, its
     working folder, its temporary folder, and its HOME where the context gives it one."""
     if scratch.exists():
+        # A function that took a folder's write right away and ended before it gave it
+        # back, as one a mutant broke part way, leaves what no rmtree removes: each folder
+        # is made its owner's to write first. Never through a link, which may lead out.
+        for folder, inside, _ in os.walk(scratch):
+            for name in inside:
+                if not (each := Path(folder) / name).is_symlink():
+                    each.chmod(0o700)
         shutil.rmtree(scratch)
     sandbox = Sandbox(scratch / "root", scratch / "cwd",
                       scratch / "home" if context.home else Path.home(), scratch / "temp")
