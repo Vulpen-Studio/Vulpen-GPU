@@ -115,10 +115,12 @@ struct Placed {
 };
 
 // What a box shows under its rows, as the graph's previews param asks: an image, or so
-// many rows of a file; neither for none.
+// many rows of a file; neither for none. A file's own box, which lists no row to be as
+// wide as, starts as wide as the longest of them, up to line_columns.
 struct Shows {
   bool image = false;
   std::size_t code = 0;
+  std::size_t columns = 0;
   bool any() const {
     return image || code != 0;
   }
@@ -329,7 +331,8 @@ private:
     placed.after = shown.rows - shown.list_from - shown.listed;
     // Each row as wide as the mark at what a preview shows, which may be any of them.
     const std::size_t marked = wants.any() ? shown_mark : 0;
-    std::size_t widest = shown.title.size() + marked;
+    std::size_t widest =
+        std::max(shown.title.size() + marked, std::min(wants.columns, line_columns));
     for (std::size_t slot = 0; slot < shown_rows(placed); ++slot) {
       const std::size_t row = row_at(placed, slot);
       widest = std::max(

@@ -209,7 +209,11 @@ void Graph::cook(VP::Cook &frame) {
   const auto lay_out = [&] {
     if (room && (!_level.laid() || cell != _level.cell()))
       _level.lay_out(
-          _places.arranged(), _panes.shows(_level.boxes()), glm::uvec2(_scrolled), cell);
+          _places.arranged(),
+          _panes.shows(_level.boxes(),
+                       beside ? beside->file.parent_path() : std::filesystem::path()),
+          glm::uvec2(_scrolled),
+          cell);
   };
   lay_out();
   if (room && _eye.due(_area->extent))

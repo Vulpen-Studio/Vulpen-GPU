@@ -252,6 +252,12 @@ public:
     return no_box;
   }
 
+  // The box of a file, by its path: its own, or the one of the header it is paired
+  // with; none for a file only a node's or a folder's box lists.
+  std::size_t file_box(const std::filesystem::path &file) const {
+    return box_of_file(_boxes, file);
+  }
+
   // A box's folder, as an absolute path: a folder's, a node's, a view's or a stray's.
   std::filesystem::path folder(std::size_t at) const {
     const Box &shown = box(at);

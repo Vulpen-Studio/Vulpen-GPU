@@ -154,6 +154,14 @@ void cases(Bench &bench) {
          "press lone br; to by 80,0; release; alone; alone it draws nothing; graph "
          "preview lone/Lone.frag",
          "stand_ins=ide.stand-ins"},
+        {"a file's own box, in a folder and out of the view's",
+         "graph preview ../lib/Lib.h; cd ../lib; graph preview ../lib/Lib.h; graph "
+         "preview ../lib/Lib.h 1-1; to Lib.h; moves ../lib/Lib.h ../lib/Kept.h; cd "
+         "../game; graph preview ./view.vlp 2-3; graph preview ../lib/Lib.h; cd ../lib; "
+         "graph preview ../lib/Lib.h"},
+        {"a file's own box, in a node's inside",
+         "cd draw; graph preview draw/Draw.vert; graph preview draw/Draw.frag 1-1; cd "
+         "..; cd draw; graph preview draw/Draw.vert; graph preview draw/Draw.frag"},
         {"a file gone",
          "graph preview sim/Sim.comp; deletes sim/Sim.comp; view switch inner; view "
          "switch game"},

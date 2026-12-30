@@ -97,9 +97,11 @@ public:
   }
 
   // The interact toggle at the right end of the band of a box's name, square, centered in
-  // the band: on a box showing an image; none on any other, or one too far out to press.
+  // the band: on a node's box showing an image; none on any other, or one too far out to
+  // press.
   std::optional<VP_VIEW::Rect> toggle(std::size_t at) const {
-    if (at >= _level.size() || !_panes.image_in(_level.box(at)))
+    if (at >= _level.size() || !_level.box(at).opens.empty() ||
+        !_panes.image_in(_level.box(at)))
       return std::nullopt;
     const Placed &placed = _level.placed(at);
     const float width = static_cast<float>(
@@ -138,7 +140,7 @@ public:
     std::optional<std::pair<std::size_t, bool>> found;
     if (const std::string *const entry = _panes.entry_in(_level.box(at))) {
       const std::string_view node = _panes.node_of(*entry);
-      if (node != box.name) {
+      if (node != box.name && box.opens.empty()) {
         if (const std::optional<std::size_t> row = inner(node))
           found = std::pair{*row, false};
       } else if (entry->find('/') == std::string::npos) {

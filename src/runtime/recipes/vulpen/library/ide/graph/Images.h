@@ -33,6 +33,9 @@ namespace {
 // and over all the earth, and over every creeping thing that creepeth upon the earth."
 // Genesis 1:26
 
+// How far into a file a zero byte tells it is no text, as git looks.
+constexpr std::size_t sniffed_bytes = 8000;
+
 // The graph a line acts on, borrowed: where it runs, what its params name and what it
 // shows.
 struct Own {
@@ -90,26 +93,32 @@ Previews previews_now(VP::Call &call, const Own &graph) {
       entries_view(graph.project, showing(call, graph)));
 }
 
-// A file a line names, as its path from the view's folder, as entry_path names it: given
-// from the folder the line was typed at, as a menu names it from where the prompt is and
-// open reads it, from the view's folder, or from where vulpen started; throws where the
-// view's folder holds no such file.
-std::string
-file_in_view(VP::Call &call, const std::filesystem::path &folder, std::string_view word) {
+// A file a line names, whole, and as its path from the view's folder, as entry_path names
+// it: given from the folder the line was typed at, as a menu names it from where the
+// prompt is and open reads it, from the view's folder, or from where vulpen started; one
+// outside that folder only while the level shows its box, as a folder's does. Throws
+// where there is no such file.
+std::pair<std::filesystem::path, std::string>
+file_shown(VP::Call &call,
+           const Level &level,
+           const std::filesystem::path &folder,
+           std::string_view word) {
   const std::filesystem::path base = std::filesystem::absolute(folder).lexically_normal();
   const std::filesystem::path given(word);
   for (const std::filesystem::path &whole :
        {std::filesystem::path(call.resolved(word)).lexically_normal(),
         (base / given).lexically_normal(),
         std::filesystem::absolute(given).lexically_normal()}) {
-    const std::optional<std::filesystem::path> inside = VP::below(whole, base);
-    if (!inside)
-      continue;
-    if (listed_file(call.files(), whole))
-      return entry_path(*inside);
+    std::optional<std::filesystem::path> from = VP::below(whole, base);
+    if (!from && level.file_box(whole) != no_box)
+      from = whole.lexically_relative(base); // none between two drives
+    if (from && !from->empty() && listed_file(call.files(), whole))
+      return {whole, entry_path(*from)};
   }
   throw std::runtime_error(
-      std::format("{} is no file in the folder of {}", word, base.generic_string()));
+      std::format("{} is no file in the folder of {}, nor one whose box the graph shows",
+                  word,
+                  base.generic_string()));
 }
 
 // The pins of the desk keeping the image, else the first holding none, as an output
@@ -189,14 +198,14 @@ void pin_image(VP::Call &call, const Own &graph) {
   call.reply(std::format("pinned {} in the output panel", image));
 }
 
-// A file of a node of the view shown, by its path as file_in_view reads it, as a menu
-// names it from where the prompt is: its rows behind its box's own, those a range names
-// or from its first, in place of what the box showed, an image or code, one a box. Shown
-// already and given no range, it hides them again; given one, it shows those rows, and a
-// range past the file's last row is refused (A02). The path counts from the folder of
-// the view shown, also while the graph shows a folder of it, as graph show went there:
-// its boxes are then the folder's files, so the node is the view's, whose box shows the
-// rows a level up. A file beside the manifest is the top node's, root's.
+// A file, by its path as file_shown reads it, as a menu names it from where the prompt
+// is: its rows in the box the level shows it in, its own, as in a folder or a node's
+// inside, else behind the rows of the box of its node; those a range names or from its
+// first, in place of what the box showed, an image or code, one a box. Shown already and
+// given no range, it hides them again; given one, it shows those rows, and a range past
+// the file's last row is refused, as a file that is no text is (A02). A file of a node
+// with neither box here shows once the graph shows one. A file beside the manifest is
+// the top node's, root's.
 void preview_code(VP::Call &call, const Own &graph) {
   const std::span<const std::string_view> words = call.arguments();
   const VP::View *const view = call.view(showing(call, graph));
@@ -204,19 +213,24 @@ void preview_code(VP::Call &call, const Own &graph) {
     throw std::runtime_error(std::format(
         "{} is no file of a node: the graph shows no view with a folder", words.front()));
   const std::filesystem::path folder = view->file.parent_path();
-  const std::string file = file_in_view(call, folder, words.front());
+  const auto [whole, file] = file_shown(call, graph.level, folder, words.front());
+  const std::size_t own = graph.level.file_box(whole);
   const std::string node = node_of_file(file);
-  if ((node == VP::top_node && !VP::is_top(*view, node)) ||
-      std::ranges::none_of(view->nodes,
-                           [&](const VP::Node &each) { return each.name == node; }))
+  if (own == no_box && ((node == VP::top_node && !VP::is_top(*view, node)) ||
+                        std::ranges::none_of(view->nodes, [&](const VP::Node &each) {
+                          return each.name == node;
+                        })))
     throw std::runtime_error(std::format(
         "{} is no file of a node: a node's files are in its folder, as tone/Tone.comp",
         words.front()));
+  if (call.files().first_bytes(whole.string(), sniffed_bytes).find('\0') !=
+      std::string::npos)
+    throw std::runtime_error(std::format(
+        "{} is not text: it holds a zero byte; open shows a picture", words.front()));
   std::string entry = file;
   if (words.size() > 1) {
     const RowRange range = range_of(words[1]);
-    if (const std::size_t rows = row_count(call.files().read(
-            (std::filesystem::absolute(folder) / file).lexically_normal().string()));
+    if (const std::size_t rows = row_count(call.files().read(whole.string()));
         range.first > rows)
       throw std::runtime_error(std::format(
           "{} has {} rows, so {} shows none of them", words.front(), rows, words[1]));
@@ -232,13 +246,20 @@ void preview_code(VP::Call &call, const Own &graph) {
                        return file_entry(each).first == file;
                      });
   std::erase_if(previewed.here, [&](const std::string &each) {
-    return VP::within(entry_node(each), box);
+    return own == no_box
+               ? VP::within(entry_node(each), box)
+               : each.find('/') != std::string::npos &&
+                     graph.level.file_box(folder / file_entry(each).first) == own;
   });
   if (!hides)
     previewed.here.push_back(entry);
   send_previews(call.commands(), graph, previewed);
-  call.reply(hides ? std::format("hid {}'s rows behind {}'s", file, box)
-                   : std::format("showed {} behind {}'s rows", entry, box));
+  if (own != no_box)
+    call.reply(std::format(
+        "{} {} in its box", hides ? "hid" : "showed", hides ? file + "'s rows" : entry));
+  else
+    call.reply(hides ? std::format("hid {}'s rows behind {}'s", file, box)
+                     : std::format("showed {} behind {}'s rows", entry, box));
 }
 
 // The box shows the image in place of another it shows, its node's or a node's inside

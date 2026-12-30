@@ -117,15 +117,15 @@ struct Look {
   }
 };
 
-// The moves of the frame before in a view's folder, of a node's folder or of a file, as
-// rename and remove make them, and where each leaves a path or a node of the view.
+// The moves of the frame before, of a node's folder or of a file, as rename and remove
+// make them, and where each leaves a path or a node of the view.
 class Carried {
 public:
   Carried(std::span<const VP::Moved> moves, std::filesystem::path top)
       : _moves(moves), _top(std::move(top)) {}
 
   // A path from the view's folder: where it went, the same where no move was of it, and
-  // empty where it went out of the folder or was deleted.
+  // empty where it was deleted, or went out of the folder it was in.
   std::filesystem::path path(std::filesystem::path at) const {
     for (const VP::Moved &moved : _moves)
       if (!at.empty())
@@ -153,14 +153,14 @@ private:
       return at.empty() || at == "." || *at.begin() == "..";
     };
     const std::filesystem::path from = inside(moved.from);
-    if (outside(from))
-      return path;
+    if (from.empty() || from == "." || from.filename() == "..")
+      return path; // of the view's own folder, or of one holding it
     const auto [left, rest] = std::ranges::mismatch(from, path);
     if (left != from.end())
       return path;
     std::filesystem::path went =
         moved.to.empty() ? std::filesystem::path() : inside(moved.to);
-    if (outside(went))
+    if (went.empty() || (outside(went) && !outside(path)))
       return {};
     for (auto part = rest; part != path.end(); ++part)
       went /= *part;
@@ -200,9 +200,9 @@ std::vector<std::string> whole(const Previews &previews) {
 }
 
 // The one owner of what the previews param names, an entry each: an image by node.port,
-// or a file by its path from the view's folder and its range. A box shows the first it
-// holds. Each that says whether the boxes are to be laid out again says so as a box
-// showing one, or no longer, grows or shrinks for it.
+// or a file by its path from the view's folder, in it or not, and its range. A box shows
+// the first it holds, a file's own box that file. Each that says whether the boxes are to
+// be laid out again says so as a box showing one, or no longer, grows or shrinks for it.
 class Panes {
 public:
   Previews previews() const {
@@ -230,6 +230,7 @@ public:
     _nodes.clear();
     for (const std::string &entry : _entries)
       _nodes.push_back(entry_node(entry));
+    _own.assign(_entries.size(), {});
     std::erase_if(_looks, [&](const auto &kept) { return !named(kept.first); });
     return true;
   }
@@ -246,7 +247,8 @@ public:
 
   // The boxes were built anew, as a change of the view's files does, so each file is read
   // anew: of a view, whose nodes' lone stages are drawn alone, or with none of a folder,
-  // whose boxes are named from it, not from the view the entries are of, and show none.
+  // whose boxes are named from it, not from the view the entries are of, so only a file's
+  // own box shows one.
   void built(const VP::View *view) {
     _of_view = view != nullptr;
     _code.clear();
@@ -332,16 +334,16 @@ public:
     return Previews{.view = _view, .here = std::move(entries), .elsewhere = _elsewhere};
   }
 
-  // What a box shows, one entry a box: the first that names its node or a node inside it,
-  // an image while a node makes it, or a file, so a box holding two nodes asked for at
-  // their own level shows one of them; none for none, a view's box, or a folder's level.
-  // It allocates nothing, as each box asks every frame.
+  // What a box shows, one entry a box: of a file's own box, the first of a file it opens;
+  // of a node's, the first that names it or a node inside it, an image while a node makes
+  // it, or a file, so a box holding two nodes asked for at their own level shows one of
+  // them; none for none, a view's box, or a folder's. It allocates nothing, as each box
+  // asks every frame.
   const std::string *entry_in(const Box &box) const {
-    if (box.view || !_of_view)
-      return nullptr;
+    const bool of_node = _of_view && !box.view;
     for (std::size_t each = 0; each < _entries.size(); ++each)
-      if (VP::within(_nodes[each], box.name) &&
-          (of_file(_entries[each]) || makes(_entries[each])))
+      if (_own[each] == box.name || (of_node && VP::within(_nodes[each], box.name) &&
+                                     (of_file(_entries[each]) || makes(_entries[each]))))
         return &_entries[each];
     return nullptr;
   }
@@ -384,8 +386,16 @@ public:
 
   // What each box shows, as entry_in finds it, for the layout to make room for: an image,
   // or a file's rows, as many as its range names, or preview_rows from its first, as few
-  // as it has once read, none for one that could not be, and as few as code_most.
-  std::span<const Shows> shows(const Boxes &boxes) {
+  // as it has once read, none for one that could not be, and as few as code_most. The
+  // files' own boxes are found first, by the folder of the view the entries are of.
+  std::span<const Shows> shows(const Boxes &boxes, const std::filesystem::path &folder) {
+    for (std::size_t each = 0; each < _entries.size(); ++each) {
+      const std::size_t own =
+          of_file(_entries[each]) && !folder.empty()
+              ? box_of_file(boxes, folder / file_entry(_entries[each]).first)
+              : no_box;
+      _own[each] = own == no_box ? std::string() : boxes.boxes[own].name;
+    }
     _shows.assign(boxes.boxes.size(), {});
     for (std::size_t at = 0; at < boxes.boxes.size(); ++at) {
       const std::string *const entry = entry_in(boxes.boxes[at]);
@@ -403,9 +413,13 @@ public:
         } catch (const std::runtime_error &) {
           // a range set by hand the graph would have refused: from the file's first row
         }
-      if (const auto code = _code.find(*entry); code != _code.end())
+      const auto code = _code.find(*entry);
+      if (code != _code.end())
         rows = std::min(rows, code->second.rows.size());
       _shows[at].code = std::min(rows, code_most);
+      if (code != _code.end() && !boxes.boxes[at].opens.empty())
+        for (const CodeRow &row : std::span(code->second.rows).first(_shows[at].code))
+          _shows[at].columns = std::max(_shows[at].columns, row.text.size());
     }
     return _shows;
   }
@@ -510,6 +524,7 @@ private:
   std::vector<std::string> _entries;   // of the view shown
   std::vector<std::string> _elsewhere; // of another, as the param holds them
   std::vector<std::string> _nodes;     // the node each of the view shown is of
+  std::vector<std::string> _own;       // the file's own box each shows in; empty for none
   std::string _stand_ins;
   bool _of_view = false;
   // The images the nodes of the view shown make, by node.port, and the ports they were

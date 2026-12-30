@@ -625,6 +625,28 @@ std::string header_of(const std::set<std::string, std::less<>> &names,
   return {};
 }
 
+// The box of a file among a level's, by its path: its own, or the one of the header it is
+// paired with, which lists it in a row; none for a file only the box of its node or its
+// folder lists.
+std::size_t box_of_file(const Boxes &boxes, const std::filesystem::path &file) {
+  const auto whole = [](const std::filesystem::path &path) {
+    return std::filesystem::absolute(path).lexically_normal();
+  };
+  const std::filesystem::path named = whole(file);
+  for (std::size_t at = 0; at < boxes.boxes.size(); ++at) {
+    const Box &box = boxes.boxes[at];
+    if (!box.opens.empty() &&
+        (whole(box.opens) == named ||
+         (!box.lines &&
+          std::ranges::any_of(std::span(boxes.rows).subspan(box.first, box.rows),
+                              [&](const BoxRow &row) {
+                                return !row.opens.empty() && whole(row.opens) == named;
+                              }))))
+      return at;
+  }
+  return no_box;
+}
+
 // The manifest a folder shown holds, by its path, as the first node of its tree is that
 // folder; none for a folder holding none, or not read yet.
 std::filesystem::path manifest_in(const VP::View &tree) {

@@ -48,9 +48,10 @@
 #   previews   what the boxes show behind their rows, a box's one at most, its node's or
 #              a node's inside it, which graph preview sets: an image by node.port, or a
 #              file's rows by its path from the view's folder, and its range, as
-#              tone/Tone.comp:3-8; none by default. One of a view inside the desk's own
-#              has that view's name before it, as inner:tone/Tone.comp, and shows while
-#              the graph shows that view. A lone .vert or .frag given no range is drawn
+#              tone/Tone.comp:3-8; none by default. A file's own box shows its rows, as
+#              in a folder, whose path may lead out of the view's, as ../lib/Lib.h. One
+#              of a view inside the desk's own has that view's name before it, as
+#              inner:tone/Tone.comp, and shows while the graph shows that view. A lone .vert or .frag given no range is drawn
 #              alone instead, while stand_ins is set
 #   interact   the node whose box's image takes the pointer's presses and the wheel, as
 #              the output panel's interact gives its picture them, which the toggle at
@@ -61,7 +62,7 @@
 # Its commands: select, selected, select find, arrange, cd, graph show, graph pin and
 # graph preview. A box's image draws through previews, which its host connects to a
 # previews part. A right press on a box lists graph preview with the images its node, or
-# a node inside it, makes.
+# a node inside it, makes; one on a file, that file's rows.
 # Its kind param names the kind of panel its app shows it in, as a docking's kinds do,
 # which is its tab's first word and which a line the desk shown has no graph for names;
 # unset, graph.

@@ -52,10 +52,11 @@ struct Commands {
                      "shows the image a node of the view shown makes, by node.port, "
                      "behind the rows of the box showing the node, its own or the "
                      "box of the node holding it, in place of what that box showed; "
-                     "or a file of a node, by its path, as tone/Tone.comp, or "
-                     "./Glow.frag beside the manifest, its rows a value names, as "
-                     "3-8, else from its first, in the editor's colors; given the "
-                     "one shown and no rows, hides it again");
+                     "or a file, by its path, as tone/Tone.comp, or ./Glow.frag "
+                     "beside the manifest, in its own box, as in a folder, else in "
+                     "its node's, its rows a value names, as 3-8, else from its "
+                     "first, in the editor's colors; given the one shown and no "
+                     "rows, hides it again");
     arrange = node.command("arrange",
                            "lays out the boxes the graph shows as it does alone, letting "
                            "go of where they were put and the sizes they were given "
