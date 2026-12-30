@@ -440,25 +440,50 @@ PREVIEWING = (("graph-0", 1200, None), ("graph-0", MENU_MS, TONE),
               ("graph-5", MENU_MS, MENU[0]), ("graph-6", MENU_MS, MENU[1]),
               ("graph-7", 700, MENU[2]), ("graph-8", 900, MENU[2]))
 TILES = {**PREVIEW, **CODE, **TERMINAL}
-# How a wire is made, a run of its own, moving: triangle-compute, the smallest project
-# whose wire carries an image, held still, its manifest in the editor beside its graph
-# over its picture, the terminal under them. It starts with the wire taken away and the
-# manifest saved so: the screen's box marked, as it samples no image, and its picture
-# black. Then connect is typed, and the wire and the picture show; then view save, and the
-# manifest in the editor gains the connection, as the editor reads a file again that was
-# written under it, which is held. Then disconnect and view save are typed, which take the
-# wire, the picture and the manifest's connection away as they came: the loop's end is its
-# start but for the terminal, which clears. The hold shows in the manifest too, as view
-# save writes the graph.
-TC = "ide.desks.triangle-compute"
+# How a wire is moved, a run of its own, moving: wallpapers, whose scenes each fill an image
+# and whose screen shows the one wired to it, every loop held, its graph over its manifest,
+# the picture beside them, the terminal under all. The graph shows the nodes alone, with no
+# box for the manifest, its boxes placed by hand, as a box's ports show only while a wire
+# may take them, and boxes left to the graph would move as they grow. The wire is taken off
+# aurora, and the picture goes black; connect gives it to city, and its picture shows, the
+# manifest in the editor naming it; view save keeps it, which is held. Then the same lines
+# give the wire back to aurora: the loop's end is its start but for the terminal, which
+# clears. The first lines take the wire off and put it back once, so the editor has read
+# the manifest again and its caret stands where every later save leaves it.
+WP = "ide.desks.wallpapers"
+WP_GRAPH = f"{WP}.graph.graph"
+SCENES = ("aurora", "city", "torii", "falls")
+SCENES_AT_REST = [f"param set {scene} frames_per_loop 0" for scene in SCENES]
+
+
+def dragged(x: int, y: int, down: int) -> list[str]:
+    """The box whose title is at a place in the graph, and all selected with it, dragged
+    down by as many pixels, up below 0."""
+    return [f"input pointer {x} {y}", "input button down left",
+            f"input pointer {x} {y + down // 2}", f"input pointer {x} {y + down}",
+            "input button up left"]
+
+
+def rewired(scene: str) -> list[str]:
+    """The lines that give the screen's wire to a scene, and keep it."""
+    return ["disconnect canvas", f"connect {scene}.canvas screen.picture", "view save"]
+
+
 WIRE, WIRE_DELAYS = typing(
-    "wire", [*CLEAR, "view load triangle-compute", "param set raster frames_per_turn 0",
-             "open", *panels("hide", "tree", desk=TC), *ratio("top", 0.44, TC),
-             *ratio("side", 0.33, TC), *ratio("dock", 0.68, TC), *zoom(4),
-             f"ide: focus {TC}.terminal.command-line", *typed("disconnect canvas"),
-             *typed("view save"), *[SHORT_WAIT] * 4],
-    ["connect raster.canvas screen.picture", "view save", "disconnect canvas", "view save"],
-    settle=4, held=1)
+    "wire", [*CLEAR, "view load wallpapers", *SCENES_AT_REST, "open",
+             *panels("hide", "tree", desk=WP),
+             f"ide: panel move {WP}.graph-panel {WP}.editor-panel top 0.62",
+             *ratio("top", 0.36, WP), *ratio("dock", 0.74, WP), *zoom(4),
+             f"ide: param set {WP_GRAPH} extras no", f"ide: param set {WP_GRAPH} relations flow",
+             f"ide: param set {WP_GRAPH} isolate {','.join(SCENES)},screen",
+             *arrange(WP_GRAPH), *home(WP), "ide: find from = aurora.canvas",
+             f"ide: focus {WP_GRAPH}", "input key down control", "input key down a",
+             "input key up a", "input key up control", *dragged(150, 171, -35),
+             "input key down escape", "input key up escape", *dragged(317, 242, 35),
+             "input key down escape", "input key up escape",
+             f"ide: focus {WP}.terminal.command-line",
+             *itertools.chain(*map(typed, rewired("aurora"))), *[SHORT_WAIT] * 4],
+    [*rewired("city"), *rewired("aurora")], settle=4, held=2)
 # The command line, typed, in the sections' run: the terminal alone in the window, as
 # ./run.sh --cli gives it alone at a terminal.
 CLI, CLI_DELAYS = typing(
@@ -574,6 +599,15 @@ GRAPHS = {f"triangles-{name}": [*(["view close"] if at else []), f"view load {na
                                 *panels("maximize", "graph", desk=f"ide.desks.{name}"),
                                 *pause(3), *REST, "ide: focus"]
           for at, name in enumerate(TRIANGLES)}
+# The strip of the wallpapers: the lake and the four scenes, each held where its loop
+# starts, in perform mode in a window a fifth of the strip, which shows each scene's middle.
+WALLPAPERS = {
+    "scene-lake": ["view load lake", "param set paint frames_per_loop 0",
+                   "ide: mode perform", "ide: focus"],
+    "scene-aurora": ["ide: mode edit", "view close force", "view load wallpapers",
+                     *SCENES_AT_REST, "ide: mode perform", "ide: focus"],
+    **{f"scene-{scene}": ["disconnect canvas", f"connect {scene}.canvas screen.picture",
+                          "ide: focus"] for scene in SCENES[1:]}}
 # The closing band: life as it starts, in perform mode, held after a set count of
 # generations, the upper half of its window, so the sphere rises from the band's foot.
 # Its eye nearer than life's 3, so the sphere's top half nearly fills the band's height.
@@ -589,7 +623,7 @@ THE_TRIANGLE = {"upright": ["view load triangle", "param set triangle frames_per
                             "ide: mode perform", "ide: focus"]}
 README = Pictures(IMAGES, (Run(HERO, size=WIDE), Run(TILES, size="1200x1200"), Run(WIRE),
                            Run(DETAILS), Run(IDE_AT_WORK), Run(DIVE, size=WIDE),
-                           Run(GRAPHS, size="340x300"),
+                           Run(GRAPHS, size="340x300"), Run(WALLPAPERS, size="480x432"),
                            Run(CLOSING, size="{}x{}".format(*CLOSING_SIZE)),
                            Run(LIFE_WHOLE), Run(THE_TRIANGLE, size="2400x864")),
                   {"tile-graph": Animation(*zip(*PREVIEWING)),
@@ -599,6 +633,7 @@ README = Pictures(IMAGES, (Run(HERO, size=WIDE), Run(TILES, size="1200x1200"), R
                    "cli": Animation(tuple(CLI), CLI_DELAYS),
                    "dive": Animation(tuple(DIVE), 2200)},
                   {"strip-triangles": Row(tuple(GRAPHS), top=32, bottom=28),
+                   "strip-wallpapers": Row(tuple(WALLPAPERS)),
                    "strip-closing": Row(("closing",), bottom=CLOSING_SIZE[1] // 2),
                    "triangle": Row(("upright",), top=120, bottom=120)})
 # Taken by hand only, as their bytes differ from run to run.
