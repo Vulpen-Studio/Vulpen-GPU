@@ -16,9 +16,10 @@ namespace VP_VIEW {
 // cold to hot, for what costs least to what costs most, as the graph's heat fills a box
 // between the two roles its cost falls between; what a box in the graph is, a node, a
 // view, a folder or a kind of file, which its border and its bar show; a ground set in
-// below the background, as a block of what a command printed sits on; and the ground of
+// below the background, as a block of what a command printed sits on; the ground of
 // what is selected, a row or a run of text, and of a row a conversation added, on both of
-// which each kind of word still reads.
+// which each kind of word still reads; and runs, for how often a shader runs, as the
+// graph's broken lines and counts show it.
 // contracts/Palette.glsl counts as many.
 inline constexpr auto role_names = std::to_array<std::string_view>(
     {"background", "panel",   "border",   "text",   "accent",   "error",   "warning",
@@ -27,7 +28,7 @@ inline constexpr auto role_names = std::to_array<std::string_view>(
      "view",       "folder",  "file",     "hidden", "markdown", "python",  "cpp",
      "header",     "cmake",   "glsl",     "vert",   "frag",     "comp",    "tesc",
      "tese",       "geom",    "manifest", "shell",  "ini",      "inset",   "selection",
-     "added"});
+     "added",      "runs"});
 
 // A role as a Rect or a Label names it, its color's place in the palette, so a name that
 // is no role does not compile.

@@ -157,9 +157,53 @@ constexpr auto section_kinds = std::to_array<SectionKind>(
 
 constexpr std::size_t row_indent = 2; // columns a row is set in under the one it is of
 constexpr std::size_t value_gap = 2;  // columns between the longest word and the values
+// The words of a node's section that count how often its shader runs, each with what it
+// counts, what gets a number of its own for it, the built-in a shader reads that number
+// from, and what a change of it alters, as the tip of its curve says them.
+struct CountWord {
+  std::string_view word;
+  std::string_view counts;
+  std::string_view each;
+  std::string_view builtin;
+  std::string_view alters;
+};
+constexpr auto count_words = std::to_array<CountWord>(
+    {{.word = "invocations",
+      .counts = "the runs a frame",
+      .each = "run",
+      .builtin = "gl_GlobalInvocationID.x",
+      .alters = "how often main runs, and how long the buffers its node writes are"},
+     {.word = "vertex_count",
+      .counts = "the runs an instance",
+      .each = "run",
+      .builtin = "gl_VertexIndex",
+      .alters = "how many vertices an instance is drawn from"},
+     {.word = "instance_count",
+      .counts = "the instances a frame",
+      .each = "instance",
+      .builtin = "gl_InstanceIndex",
+      .alters = "how many instances are drawn"}});
+
+// A count as a relation of the runs layer says it, its word and its value, as invocations
+// 1024: which of count_words, none for what is no count, and the value.
+std::pair<const CountWord *, std::string_view> count_said(std::string_view said) {
+  const std::size_t blank = std::min(said.find(' '), said.size());
+  const auto word =
+      std::ranges::find(count_words, said.substr(0, blank), &CountWord::word);
+  return {word == count_words.end() ? nullptr : &*word, VP::trim(said.substr(blank))};
+}
+
+// The numbers the runs of a count get, each its own, the last one less than the count; of
+// a count that is the length of the buffer at a port, to the last of that buffer.
+std::string run_numbers(std::string_view count) {
+  const std::optional<std::uint32_t> number = VP::number_in<std::uint32_t>(count);
+  return number && *number != 0 ? std::format("0 to {}", *number - 1)
+                                : std::format("0 to the last of {}", count);
+}
 
 // A word of a section as its box shows it: a param by its own name, in the role of the
-// curve that hands it on, and any other word muted, as a node's box shows its recipe.
+// curve that hands it on, a word counting how often the node's shader runs in the role
+// of the curve that says so, and any other word muted, as a node's box shows its recipe.
 struct SectionWord {
   std::string key;
   std::string_view value;
@@ -214,7 +258,13 @@ SectionWord word_of(std::string_view text, std::size_t line) {
             .line = line};
   if (word == "image")
     return {.key = std::format("{} {}", word, name), .value = given, .line = line};
-  return {.key = std::string(word), .value = value, .line = line};
+  return {.key = std::string(word),
+          .value = value,
+          .role =
+              std::ranges::find(count_words, word, &CountWord::word) == count_words.end()
+                  ? VP_VIEW::role("muted")
+                  : layer_roles[static_cast<std::size_t>(VP_VIEW::Layer::runs)],
+          .line = line};
 }
 
 // A manifest's sections, each kind's together, in the order the file has them; the

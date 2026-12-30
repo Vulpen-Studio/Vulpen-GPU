@@ -703,6 +703,8 @@ private:
     const auto curves = uploaded<VP_VIEW::Curve>(graph, "curves");
     for (const VP_VIEW::Curve &curve : curves) {
       all += std::format("c{} ", curve.role);
+      if (curve.broken != 0) // so a frame of whole curves hashes as it did
+        all += std::format("b{} ", curve.broken);
       for (const glm::vec2 end : {curve.from, curve.to, curve.leave, curve.arrive}) {
         number(end.x);
         number(end.y);

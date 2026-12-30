@@ -454,7 +454,8 @@ void bind_names(std::string_view text,
                    .line = number,
                    .sends = binding.sends,
                    .pass = binding.pass,
-                   .param = binding.param});
+                   .param = binding.param,
+                   .said = std::string(line.substr(at + 1, close - at)).append(")")});
           }
       },
       before);
@@ -481,9 +482,27 @@ std::vector<Declared> declared_names(std::string_view text) {
     const std::size_t word = line.find_last_of(" \t*");
     names.push_back(
         {.name = std::string(line.substr(word == std::string_view::npos ? 0 : word + 1)),
-         .line = before + number});
+         .line = before + number,
+         .said = std::string(line)});
   });
   return names;
+}
+
+// The runs a workgroup a .comp declares, as local_size_x = 64, with its line, past its
+// comments: what its node's invocations are a multiple of. None for a shader with none.
+std::optional<Declared> workgroup_of(std::string_view text) {
+  std::optional<Declared> size;
+  each_line(text, [&](std::string_view line, std::uint32_t number) {
+    line = line.substr(0, line.find("//"));
+    const std::size_t at = line.find(workgroup);
+    if (size || at == std::string_view::npos)
+      return;
+    const std::size_t end = std::min(line.find_first_of(",)", at), line.size());
+    size = Declared{.name = std::string(workgroup),
+                    .line = number,
+                    .said = std::string(VP::trim(line.substr(at, end - at)))};
+  });
+  return size;
 }
 
 // A section's head, which adds the connection it opens, named in quotes. Whether it did,
@@ -540,11 +559,22 @@ std::filesystem::path node_folder(const std::filesystem::path &manifest,
   return node.empty() || node == VP::top_node ? top : top / VP::path_of(node);
 }
 
+// The words of a node's section that count how often its shader runs, and the ending of
+// the shader each has run: a dispatch's its .comp, once an invocation, and a draw's its
+// .vert, once a vertex of each instance. A .frag runs once a pixel covered, which no word
+// counts.
+struct Counting {
+  std::string_view word;
+  std::string_view ending;
+};
+constexpr auto counting = std::to_array<Counting>(
+    {{"invocations", ".comp"}, {"vertex_count", ".vert"}, {"instance_count", ".vert"}});
+
 // What a manifest is made of, past the recipes line_relations finds: each node whose
 // folder is there, as one using a recipe of the library has none, and each view it hosts,
 // from inner/view.vlp where its file is left out, both after the manifest; and before it
 // each file a param names from its node's folder. And what it gives its nodes, a param or
-// an image's format each.
+// an image's format each, and how often it has each one's shader run.
 void sections_of(Listed &listed,
                  std::string_view text,
                  const std::filesystem::path &manifest,
@@ -600,12 +630,22 @@ void sections_of(Listed &listed,
     } else if (!folder.empty() && (key == "param" || key == "image")) {
       const std::size_t set = std::min(value.find('='), value.size());
       const std::string name(VP::trim(value.substr(0, set)));
-      given.push_back(
-          {.manifest = manifest, .folder = folder, .name = name, .line = number});
+      given.push_back({.manifest = manifest,
+                       .folder = folder,
+                       .name = name,
+                       .line = number,
+                       .param = key == "param"});
       const std::string_view to =
           set < value.size() ? VP::trim(value.substr(set + 1)) : std::string_view();
       if (key == "param" && to.find_first_of("./") != to.npos)
         add(resolved(listed, folder, to, false), number, std::string(value), false);
+    } else if (const auto counts = std::ranges::find(counting, key, &Counting::word);
+               !folder.empty() && !value.empty() && counts != counting.end()) {
+      given.push_back({.manifest = manifest,
+                       .folder = folder,
+                       .name = std::format("{} {}", key, value),
+                       .line = number,
+                       .runs = counts->ending});
     }
   });
 }
@@ -861,7 +901,10 @@ bool Relations::read_slice(VP::FilePort &files, Listed &listed) {
   if (_sliced < _text.size())
     return false;
   if (shader(file)) {
-    _declared.emplace(file, declared_names(_text));
+    std::vector<Declared> names = declared_names(_text);
+    if (std::optional<Declared> size = workgroup_of(_text))
+      names.push_back(std::move(*size));
+    _declared.emplace(file, std::move(names));
     if (draw_stage(file)) {
       std::vector<Varying> passed = varyings_of(_text);
       std::ranges::move(builtins_of(_text), std::back_inserter(passed));
@@ -1066,25 +1109,42 @@ void Relations::relate_wires() {
 
 // What a manifest gives a node, the engine hands to the files of its folder taking it by
 // its name: a param to the C++ asking for it and to each shader whose pass block declares
-// it, as an image's format too.
+// it, as an image's format too. A count it hands to no name: it has the one shader of
+// the folder with the count's ending run so often, in a layer of its own. A param and a
+// count go with what the file reached declares of them: the member or the call taking
+// the param, and of its invocations the .comp's runs a workgroup.
 void Relations::relate_given() {
   for (const Given &given : _given) {
     const auto in = _in_folder.find(given.folder);
     if (in == _in_folder.end())
       continue;
-    const auto hand = [&](const std::filesystem::path &file) {
+    const bool counts = !given.runs.empty();
+    const bool told = counts || given.param;
+    const auto hand = [&](const std::filesystem::path &file,
+                          std::string_view taken,
+                          std::uint32_t at) {
       _found.push_back({.from = given.manifest.generic_string(),
                         .to = file.generic_string(),
-                        .layer = VP_VIEW::Layer::engine,
+                        .layer = counts ? VP_VIEW::Layer::runs : VP_VIEW::Layer::engine,
                         .line = given.line,
-                        .said = given.name});
+                        .said = given.name,
+                        .onward = counts,
+                        .taken = std::string(told ? taken : std::string_view()),
+                        .taken_line = told ? at : 0});
     };
     for (const Bound *bind : in->second.bound)
-      if (bind->param && bind->name == given.name)
-        hand(bind->file);
-    for (const auto &[file, names] : in->second.declared)
-      if (std::ranges::find(*names, given.name, &Declared::name) != names->end())
-        hand(*file);
+      if (!counts && bind->param && bind->name == given.name)
+        hand(bind->file, bind->said, bind->line);
+    for (const auto &[file, names] : in->second.declared) {
+      if (counts && file->extension().string() != given.runs)
+        continue;
+      const auto declared =
+          std::ranges::find(*names, counts ? workgroup : given.name, &Declared::name);
+      if (declared != names->end())
+        hand(*file, declared->said, declared->line);
+      else if (counts)
+        hand(*file, {}, 0);
+    }
   }
 }
 

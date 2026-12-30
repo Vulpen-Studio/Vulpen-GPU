@@ -24,26 +24,37 @@ namespace VP_VIEW {
 // linking a file, or a file citing an id a document defines; engine, data the engine
 // carries from one file to another, which no line of either shows whole, as a node's C++
 // to the shader whose pass block takes what it binds, or a manifest's param to the file
-// taking it.
-enum class Layer : std::uint8_t { flow, structure, code, build, docs, engine };
+// taking it; runs, how often a manifest has a shader run, its node's invocations to the
+// .comp and its vertex_count and instance_count to the .vert, which the shader names
+// nowhere: a param says what value, and these how many times.
+enum class Layer : std::uint8_t { flow, structure, code, build, docs, engine, runs };
 inline constexpr auto layer_names = std::to_array<std::string_view>(
-    {"flow", "structure", "code", "build", "docs", "engine"});
+    {"flow", "structure", "code", "build", "docs", "engine", "runs"});
 
 // From the file that says it to the file or folder it names, by absolute path, so a
 // relation reaching past the folder shown keeps both ends; and where the file says it,
 // its line, counted from 1, and what there names the other, as an include's name, a
 // cited id or a link's target, which the graph shows a developer. In the engine layer,
 // from the file the data leaves, at the line that sends it, to the file it reaches, as
-// the graph draws a relation from what is used to what uses it.
+// the graph draws a relation from what is used to what uses it; in the runs layer, from
+// the manifest, at the line that counts, to the shader run so often, said as the
+// manifest's word and its count, as invocations 1024.
 struct Relation {
   std::string from;
   std::string to;
   Layer layer = Layer::code;
   std::uint32_t line = 0;
   std::string said;
-  // Drawn from the file that says it, in the structure layer too, as a manifest comes
-  // before its nodes, which run as its sections say.
+  // Drawn from the file that says it, in the structure layer and the runs layer too, as
+  // a manifest comes before its nodes, which run as its sections say.
   bool onward = false;
+  // What the file reached declares of what a manifest gives it or counts, and its line
+  // there, so the graph shows both sides: the member of its pass block taking a param,
+  // as float amplitude, the C++ asking for one, or the runs a workgroup a .comp gives
+  // its node's invocations, as local_size_x = 64. Empty, at line 0, where it declares
+  // nothing, as a .vert of its vertex_count, and of every other relation.
+  std::string taken;
+  std::uint32_t taken_line = 0;
 
   auto operator<=>(const Relation &) const = default;
 };

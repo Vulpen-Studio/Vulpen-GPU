@@ -18,3 +18,6 @@ layout(set = 1, binding = 0) uniform Pass {
 // A curve is a strip of quads along its length, as many as view.vlp's vertex_count holds.
 const int segments = 16;
 const float half_width = 1.0; // in pixels
+// A broken curve's dashes, in pixels along it: each as long, and a gap to the next.
+const float dash_length = 6.0;
+const float dash_step = 10.0;

@@ -343,6 +343,9 @@ void cases(Bench &bench) {
          "ide: param set ide.graph relations flow; ide: param set ide.graph relations "
          "code,docs; ide: param set ide.graph relations none; ide: param unset ide.graph "
          "relations"},
+        {"runs alone, at the top, in a node and with no layer",
+         "ide: param set ide.graph relations runs; to sim; cd draw; to Draw.vert; cd ..; "
+         "ide: param set ide.graph relations none; ide: param unset ide.graph relations"},
         {"curves",
          "ide: param set ide.graph manhattan no; ide: param unset ide.graph "
          "manhattan"},
@@ -522,6 +525,66 @@ void cases(Bench &bench) {
         {"none in a folder", "cd ../lib; to Lib.h; cd ../game; to view.vlp"},
     };
     tell(rows, stories);
+  });
+  // What the tip of a curve says of each side: a count's and a param's in one order, the
+  // manifest's line, the file's, what each run gets and what a change alters.
+  bench.check("Graph.cpp/both sides of a count and a param", [](Rows &rows) {
+    struct Told {
+      std::string_view name;
+      VP_VIEW::Layer layer;
+      std::string_view said;
+      std::string_view to;
+      std::string_view taken;
+    };
+    constexpr VP_VIEW::Layer runs = VP_VIEW::Layer::runs;
+    constexpr VP_VIEW::Layer engine = VP_VIEW::Layer::engine;
+    static constexpr Told told[] = {
+        {"invocations, a workgroup's multiple",
+         runs,
+         "invocations 1024",
+         "Wave.comp",
+         "local_size_x = 64"},
+        {"invocations, one workgroup",
+         runs,
+         "invocations 64",
+         "Wave.comp",
+         "local_size_x = 64"},
+        {"invocations, no multiple",
+         runs,
+         "invocations 1000",
+         "Wave.comp",
+         "local_size_x = 64"},
+        {"invocations, a port's length",
+         runs,
+         "invocations hits",
+         "Wave.comp",
+         "local_size_x = 64"},
+        {"invocations, no size declared", runs, "invocations 8", "Wave.comp", ""},
+        {"vertex_count", runs, "vertex_count 3", "Draw.vert", ""},
+        {"instance_count", runs, "instance_count 100", "Draw.vert", ""},
+        {"instance_count, a port's length",
+         runs,
+         "instance_count glyphs",
+         "Draw.vert",
+         ""},
+        {"a param a shader takes", engine, "amplitude", "Wave.comp", "float amplitude"},
+        {"a param C++ takes", engine, "speed", "Wave.cpp", "param<float>(\"speed\")"},
+    };
+    for (const Told &each : told) {
+      const VP_VIEW::Relation relation{.from = "/game/view.vlp",
+                                       .to = std::format("/game/wave/{}", each.to),
+                                       .layer = each.layer,
+                                       .line = 9,
+                                       .said = std::string(each.said),
+                                       .onward = each.layer == runs,
+                                       .taken = std::string(each.taken),
+                                       .taken_line = each.taken.empty() ? 0u : 14u};
+      VP_VIEW::Items tip;
+      tell_sides(tip, relation, "/game");
+      tell_outcome(tip, relation);
+      for (const VP_VIEW::Item &row : tip)
+        rows.row(std::format("{} -> {}", each.name, row.label));
+    }
   });
   // Each row by the line it stands for: what shows, and the column each role starts at.
   bench.check("Graph.cpp/the manifest's rows", [](Rows &rows) {

@@ -170,7 +170,7 @@ Type `ai` and your words at either terminal, and Claude Code answers there, on y
 *Perform mode, <kbd>F1</kbd>: the project in the whole window, as it would run on its own.*
 
 ![The repository's top in the graph, its folders and the relations between them](docs/images/graph-repository.png)
-*`open ./` shows any folder in the graph, with what links its files, a layer each: flow, structure, code, build, docs and engine.*
+*`open ./` shows any folder in the graph, with what links its files, a layer each: flow, structure, code, build, docs, engine and runs.*
 
 ![The ide's own graph: its recipes and the wires between them](docs/images/graph-ide.png)
 *The ide is a view too, made of the library's recipes, so Vulpen is edited with Vulpen.*

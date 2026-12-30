@@ -32,14 +32,22 @@ constexpr std::string_view no_layer = "none";
 // The role each layer's curves are drawn in, by VP_VIEW::Layer, and its button's label: a
 // connection in the accent color, and each kind of relation in a hue the editor shows
 // code in, so the theme keeps every color; what the engine carries in the types' teal,
-// the shaders'.
+// the shaders'; and how often a shader runs in a yellow of its own.
 constexpr std::array<std::uint32_t, VP_VIEW::layer_names.size()> layer_roles{
     VP_VIEW::role("accent"),
     VP_VIEW::role("directive"),
     VP_VIEW::role("keyword"),
     VP_VIEW::role("number"),
     VP_VIEW::role("string"),
-    VP_VIEW::role("type")};
+    VP_VIEW::role("type"),
+    VP_VIEW::role("runs")};
+
+// Whether a layer's curves are drawn broken: those that say how often, as a thing done
+// again and again, where every other is whole, as a value or a file that arrives once; so
+// a count's line is told from a param's by its form, not by its hue alone.
+constexpr bool broken(VP_VIEW::Layer layer) {
+  return layer == VP_VIEW::Layer::runs;
+}
 
 constexpr Shown bit_of(VP_VIEW::Layer layer) {
   return Shown{1} << static_cast<std::size_t>(layer);
@@ -60,8 +68,8 @@ Shown layers_of(std::string_view text) {
     if (layer == VP_VIEW::layer_names.size())
       throw std::runtime_error(
           std::format("param relations = {}: {} is no layer; the layers are flow, "
-                      "structure, code, build, docs and engine, joined by commas, or "
-                      "none",
+                      "structure, code, build, docs, engine and runs, joined by commas, "
+                      "or none",
                       text,
                       word));
     shown |= Shown{1} << layer;

@@ -358,27 +358,37 @@ private:
                   _over,
                   written);
       };
-      // While the boxes show their steps, its own at the right end of the band of its
-      // name, left of the interact toggle there, and the name ends a cell before it.
+      // At the right end of the band of its name, left of the interact toggle there, a
+      // cell apart, and the name ends a cell before them: while the boxes show their
+      // steps, its own; and while the runs layer shows, how often its shader runs, in
+      // that layer's role, or as plain text over the heat's fill.
       const std::vector<Weight> &weights = scene.heating.weights;
+      const bool heated =
+          at < weights.size() &&
+          fill_of(weights[at], scene.heating.heat, scene.heating.most).role !=
+              Fill{}.role;
       float title_end = end;
-      if (scene.heating.heat.on == Heat::On::steps && at < weights.size() &&
-          weights[at].step != 0) {
-        _step = steps_text(weights[at]);
+      const auto beside = [&](std::string_view said, std::uint32_t role) {
         const float toggle = scene.sight.toggle(at)
                                  ? static_cast<float>(pad) + static_cast<float>(cell.y)
                                  : 0.0f;
-        const float right = end - toggle;
-        const glm::vec2 from(right - static_cast<float>(_step.size()) * wide, text.y);
+        const float right = title_end == end ? end - toggle : title_end;
+        const glm::vec2 from(right - static_cast<float>(said.size()) * wide, text.y);
         title_end = std::max(text.x, from.x - wide);
-        write_row(scene,
-                  scene.sight.on_screen(from),
-                  _step,
-                  VP_VIEW::role("text"),
-                  room(right),
-                  _over,
-                  written);
+        write_row(
+            scene, scene.sight.on_screen(from), said, role, room(right), _over, written);
+      };
+      if (scene.heating.heat.on == Heat::On::steps && at < weights.size() &&
+          weights[at].step != 0) {
+        _step = steps_text(weights[at]);
+        beside(_step, VP_VIEW::role("text"));
       }
+      constexpr VP_VIEW::Layer runs = VP_VIEW::Layer::runs;
+      if (const std::string &count = scene.level.box(at).count;
+          !count.empty() && (scene.layers & bit_of(runs)) != 0)
+        beside(count,
+               heated ? VP_VIEW::role("text")
+                      : layer_roles[static_cast<std::size_t>(runs)]);
       fit(_title,
           scene.level.box(at).title,
           static_cast<std::size_t>(
@@ -401,10 +411,6 @@ private:
               title_end);
       const std::span<const BoxRow> rows = scene.level.rows(at);
       // Over the heat's fill every row is plain text, as its own color would not read.
-      const bool heated =
-          at < weights.size() &&
-          fill_of(weights[at], scene.heating.heat, scene.heating.most).role !=
-              Fill{}.role;
       const auto word_role = [&](const BoxRow &row) {
         return heated ? VP_VIEW::role("text") : row.role;
       };
@@ -595,33 +601,51 @@ private:
   // where a line is too short for it; or, as the manhattan param asks, straight from its
   // first waypoint to its last. A curve goes whole, even with an end out of view: the
   // curves part cuts it at the area's edge, which the ground hands it, so a curve to a
-  // box dragged out runs to the edge.
+  // box dragged out runs to the edge. A layer drawn broken hands each piece of a line
+  // the pixels of the line before it, as long as the curves' shader counts a piece, so
+  // its dashes go on round a corner.
   void write_curves(VP::Cook &frame, const Scene &scene) {
     const std::span<VP_VIEW::Curve> curves = frame.write(_curves);
     std::uint32_t written = 0;
     std::uint32_t role = 0;
+    std::optional<float> before; // of a broken line, its pixels so far; none for a whole
     const auto add =
         [&](glm::vec2 from, glm::vec2 to, glm::vec2 leave, glm::vec2 arrive) {
           if (written < curves.size())
             curves[written++] = {
-                .from = from, .to = to, .leave = leave, .arrive = arrive, .role = role};
+                .from = from,
+                .to = to,
+                .leave = leave,
+                .arrive = arrive,
+                .role = role,
+                .broken =
+                    before ? static_cast<std::uint32_t>(std::lround(*before)) + 1 : 0};
+          if (before)
+            *before += (glm::distance(from, to) + glm::length(leave) +
+                        glm::distance(from + leave, to - arrive) + glm::length(arrive)) *
+                       0.5f;
         };
     const std::span<const glm::vec2> waypoints = scene.level.layout().waypoints();
     const std::span<const Route> routes = scene.level.layout().routes();
-    // The curves under the pointer last, so they show over the others, in the text's
-    // color, the nearest last of all.
-    const std::size_t count = routes.size() + scene.near.size();
+    // The whole curves first, then the broken ones, whose dashes so show on a stretch
+    // they share with a whole one, as where a count and a param reach one box; and the
+    // curves under the pointer last, so they show over the others, in the text's color,
+    // the nearest last of all.
+    const std::size_t count = 2 * routes.size() + scene.near.size();
     for (std::size_t drawn = 0; drawn < count; ++drawn) {
-      const bool over = drawn >= routes.size();
-      const std::size_t end = over ? scene.near[count - 1 - drawn].second : drawn;
+      const bool over = drawn >= 2 * routes.size();
+      const std::size_t end =
+          over ? scene.near[count - 1 - drawn].second : drawn % routes.size();
       if (end >= routes.size() || !scene.level.shows(end, scene.layers) ||
           (!over &&
            std::ranges::find(scene.near, end, &Near::second) != scene.near.end()))
         continue;
       const Route &route = routes[end];
-      role = over ? VP_VIEW::role("text")
-                  : layer_roles[static_cast<std::size_t>(
-                        scene.level.boxes().ends[end].layer)];
+      const VP_VIEW::Layer layer = scene.level.boxes().ends[end].layer;
+      if (!over && broken(layer) != (drawn >= routes.size()))
+        continue;
+      role = over ? VP_VIEW::role("text") : layer_roles[static_cast<std::size_t>(layer)];
+      before = broken(layer) ? std::optional(0.0f) : std::nullopt;
       const std::span<const glm::vec2> way = waypoints.subspan(route.first, route.count);
       if (!scene.manhattan && way.size() > 1) {
         const glm::vec2 from = scene.sight.on_screen(way.front());

@@ -18,8 +18,10 @@
 #include <filesystem>
 #include <format>
 #include <limits>
+#include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -104,10 +106,81 @@ std::string joins(const Boxes &boxes, std::size_t end) {
                      title(told.to, told.to_row));
 }
 
+// Whether a relation is of what a manifest gives a node or counts for it, of which each
+// of its two files declares a side: a count, or a param with what the file reached
+// declares.
+bool two_sided(const VP_VIEW::Relation &relation) {
+  return relation.layer == VP_VIEW::Layer::runs || !relation.taken.empty();
+}
+
+// A row of a tip, once: one it holds already is not said again, as two files taking one
+// param share what the manifest declares.
+void say_once(VP_VIEW::Items &tip, std::string row) {
+  if (std::ranges::find(tip, row, &VP_VIEW::Item::label) == tip.end())
+    tip.push_back({.label = std::move(row)});
+}
+
+// What each side declares of what a manifest gives a node or counts for it, a row a side:
+// the manifest, at its line, the value, or how many times; and the file reached, at its
+// line, the name taking the value, or the runs a workgroup and the workgroups that
+// makes, or that the count is no multiple of them, which the engine refuses, or nothing,
+// as a .vert of its vertices. A param and a count are told in the same order, so the two
+// read apart.
+void tell_sides(VP_VIEW::Items &tip,
+                const VP_VIEW::Relation &relation,
+                const std::filesystem::path &base) {
+  const auto named = [&](const std::string &file) {
+    return std::filesystem::path(file).lexically_proximate(base).generic_string();
+  };
+  const auto [word, count] = count_said(relation.said);
+  const bool counts = relation.layer == VP_VIEW::Layer::runs && word;
+  say_once(tip,
+           std::format("{}:{} declares {}: {}",
+                       named(relation.from),
+                       relation.line,
+                       relation.said,
+                       counts ? word->counts : std::string_view("the value")));
+  if (relation.taken.empty())
+    return say_once(tip, std::format("{} declares nothing for it", named(relation.to)));
+  std::string taking =
+      std::format("{}:{} declares {}: {}",
+                  named(relation.to),
+                  relation.taken_line,
+                  relation.taken,
+                  counts ? "the runs a workgroup" : "the same name takes it");
+  const std::string_view taken = relation.taken;
+  const std::optional<std::uint32_t> runs = VP::number_in<std::uint32_t>(count);
+  const std::optional<std::uint32_t> size = VP::number_in<std::uint32_t>(
+      VP::trim(taken.substr(std::min(taken.find('=') + 1, taken.size()))));
+  if (counts && runs && size && *size != 0)
+    taking +=
+        *runs % *size == 0
+            ? std::format(", so {} workgroup{}", *runs / *size, *runs == *size ? "" : "s")
+            : std::format(", which {} is no multiple of", *runs);
+  say_once(tip, std::move(taking));
+}
+
+// What comes of the two sides, a row each: what each run gets, and what a change alters.
+void tell_outcome(VP_VIEW::Items &tip, const VP_VIEW::Relation &relation) {
+  const auto [word, count] = count_said(relation.said);
+  if (relation.layer != VP_VIEW::Layer::runs || !word) {
+    say_once(tip, "each run reads the same value");
+    say_once(tip, "a change alters what each run works out, not how often it runs");
+    return;
+  }
+  say_once(tip,
+           std::format("each {} gets its own number, {}, {}",
+                       word->each,
+                       word->builtin,
+                       run_numbers(count)));
+  say_once(tip, std::format("a change alters {}", word->alters));
+}
+
 // What the curve of an end stands for, a row an Item: a connection's name, its writer
 // and its readers, as the manifest names them; or what it joins, then each relation it
 // draws, the file that says it, named from base, the line that says it, and what there
-// names the other.
+// names the other; or, of what a manifest gives a node or counts for it, what each side
+// declares, and after every relation's sides, what comes of them.
 void tell(VP_VIEW::Items &tip,
           const Boxes &boxes,
           std::size_t end,
@@ -126,13 +199,18 @@ void tell(VP_VIEW::Items &tip,
   }
   tip.push_back({.label = joins(boxes, end)});
   for (const std::size_t at : boxes.told[end])
-    if (at < relations.size())
+    if (at < relations.size() && two_sided(relations[at]))
+      tell_sides(tip, relations[at], base);
+    else if (at < relations.size())
       tip.push_back({.label = std::format("{}:{} {}",
                                           std::filesystem::path(relations[at].from)
                                               .lexically_proximate(base)
                                               .generic_string(),
                                           relations[at].line,
                                           relations[at].said)});
+  for (const std::size_t at : boxes.told[end])
+    if (at < relations.size() && two_sided(relations[at]))
+      tell_outcome(tip, relations[at]);
 }
 
 // A box's name or one of its rows, whole, where the box cuts it short at its end, a cell

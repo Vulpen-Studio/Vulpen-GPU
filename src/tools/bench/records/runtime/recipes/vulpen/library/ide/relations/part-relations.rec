@@ -16,7 +16,8 @@ view.vlp:12 file=notes.txt -> notes.txt, structure, drawn from the file
 view.vlp:13 view inner -> inner/view.vlp, structure, drawn from the manifest
 view.vlp:15 view other -> elsewhere/view.vlp, structure, drawn from the manifest
 view.vlp:3 node sim -> sim, structure, drawn from the manifest
-view.vlp:5 speed -> sim/Sim.comp, engine, drawn from the manifest
-view.vlp:5 speed -> sim/Sim.cpp, engine, drawn from the manifest
+view.vlp:4 invocations 64 -> sim/Sim.comp, runs, drawn from the manifest, which declares local_size_x = 64 at 5
+view.vlp:5 speed -> sim/Sim.comp, engine, drawn from the manifest, which declares float speed at 2
+view.vlp:5 speed -> sim/Sim.cpp, engine, drawn from the manifest, which declares param<float>("speed") at 1
 view.vlp:7 canvas -> sim/Sim.comp, engine, drawn from the manifest
 view.vlp:8 node draw.shade -> draw/shade, structure, drawn from the manifest

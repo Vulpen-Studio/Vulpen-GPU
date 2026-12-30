@@ -28,7 +28,8 @@ namespace {
 // A name a node's C++ binds, as upload<glm::vec2>("corners"), by the file and the line
 // that bind it: in its shaders' pass block, which the shader declaring it takes, or a
 // port of a C++ connection, input or output; and whether the data leaves the C++ there,
-// as an upload's, or reaches it, as a readback's; or a param, which the manifest gives.
+// as an upload's, or reaches it, as a readback's; or a param, which the manifest gives;
+// and the call as the line says it, as param<float>("speed").
 struct Bound {
   std::filesystem::path file;
   std::string name;
@@ -36,13 +37,18 @@ struct Bound {
   bool sends = false;
   bool pass = false;
   bool param = false;
+  std::string said;
 };
 
-// A member a shader's pass block declares, by its name and its line.
+// A member a shader's pass block declares, by its name and its line, and as the line
+// says it, as float speed; and of a .comp the runs a workgroup, by the name workgroup
+// below, which no member has, as local_size_x = 64.
 struct Declared {
   std::string name;
   std::uint32_t line = 0;
+  std::string said;
 };
+constexpr std::string_view workgroup = "local_size_x";
 
 // A connection a manifest makes, by its name: its writer's port and its readers', as the
 // manifest writes them, and the line naming the writer.
@@ -55,12 +61,15 @@ struct Wired {
 };
 
 // A param or an image's format a manifest gives a node, by its name and its line, and the
-// folder whose files take it.
+// folder whose files take it; or how often it has the node's shader run, named as its
+// word and its count, as invocations 1024, with the ending of the shader run so often.
 struct Given {
   std::filesystem::path manifest;
   std::filesystem::path folder;
   std::string name;
   std::uint32_t line = 0;
+  std::string_view runs; // a count's: the ending of the shader it runs; empty for none
+  bool param = false;    // a param, whose value the files taking it read
 };
 
 // What a stage of a draw writes out to the next stage, or reads in from the one before,
@@ -98,7 +107,8 @@ struct Known {
 // carries between files: a node's C++ binding a name its shader's pass block declares, a
 // stage of a draw reading what the stage before it writes, C++ loading a shader by its
 // SPIR-V's name, a manifest's param to the files taking it, and in a folder shown, a
-// manifest's connection between the files of its nodes. No compiler is asked: it reads
+// manifest's connection between the files of its nodes. Or how often a manifest has a
+// shader run, its node's count to that shader. No compiler is asked: it reads
 // the lines that say so, as they are on disk, a little a frame, again as what is shown
 // changes and as Poll says, a large folder only once a name in it changed. A folder read
 // lately shows what was found then at once, while it is read again.

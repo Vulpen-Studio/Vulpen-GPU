@@ -101,7 +101,8 @@ void cases(Bench &bench) {
 
   // What a manifest is made of, and what it gives its nodes: each node whose folder is
   // there, a view hosted where its file is left out and where it is given, a param's
-  // file, and each param and image's format to the files taking it by its name.
+  // file, each param and image's format to the files taking it by its name, and its
+  // invocations to the .comp they run.
   bench.check("Relations.cpp/what a manifest names", [](Rows &rows) {
     const std::filesystem::path folder = planted(
         rows,
@@ -113,7 +114,7 @@ void cases(Bench &bench) {
          "notes.txt=\n",
          "sim/Sim.cpp=_speed = node.param<float>(\"speed\");\n",
          "sim/Sim.comp=layout(set = 1, binding = 0) uniform Pass {\n  float speed;\n"
-         "  Image canvas;\n} pass;\n",
+         "  Image canvas;\n} pass;\nlayout(local_size_x = 64) in; // a workgroup\n",
          "draw/shade/Shade.comp=\n",
          "inner/view.vlp=\n",
          "elsewhere/view.vlp=\n"});
@@ -122,13 +123,16 @@ void cases(Bench &bench) {
     for (const VP_VIEW::Relation &link :
          frame.node.port<VP_VIEW::Relations>("relations").relations)
       rows.row(std::format(
-          "{}:{} {} -> {}, {}, drawn from the {}",
+          "{}:{} {} -> {}, {}, drawn from the {}{}",
           std::filesystem::path(link.from).lexically_relative(folder).generic_string(),
           link.line,
           link.said,
           std::filesystem::path(link.to).lexically_relative(folder).generic_string(),
           VP_VIEW::layer_names[static_cast<std::size_t>(link.layer)],
-          link.onward || link.layer == VP_VIEW::Layer::engine ? "manifest" : "file"));
+          link.onward || link.layer == VP_VIEW::Layer::engine ? "manifest" : "file",
+          link.taken.empty()
+              ? std::string()
+              : std::format(", which declares {} at {}", link.taken, link.taken_line)));
   });
 }
 

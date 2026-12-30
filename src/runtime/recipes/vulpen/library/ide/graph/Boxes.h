@@ -15,6 +15,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <format>
+#include <limits>
 #include <map>
 #include <optional>
 #include <set>
@@ -106,6 +107,11 @@ struct Box {
   // The view's manifest's, whose rows are its sections and their words, line_room of
   // them, which control with the wheel scrolls.
   bool lines = false;
+  // How often its shader runs, as the manifest counts it, which the band of its name
+  // shows at its right end: a node's, and inside the node that of the one file run so
+  // often, its .comp or its .vert, as x 1024, or x 6 x glyphs for a draw's vertices and
+  // its instances; empty for a box that counts nothing, as a group's or a .frag's.
+  std::string count;
 };
 
 // A curve: from the row of a writer's port to the row of a reader's, a reader each, or a
@@ -188,6 +194,17 @@ outside_row(Ports &ports, bool left, std::string_view name, std::string_view pat
   return row;
 }
 
+// A row a file's own box lists of the file: a line of it declaring what a manifest gives
+// it or counts, as a relation says, which that relation's curve ends at; or what comes of
+// a count, the numbers its runs get, which no curve ends at, under what the file
+// declares of that count.
+struct Taken {
+  std::uint32_t line = 0;
+  std::string said;
+  VP_VIEW::Layer layer = VP_VIEW::Layer::engine;
+  bool outcome = false;
+};
+
 // What the graph knows of the view's nodes while it builds the boxes: whether they are a
 // folder's, each node's parent, the box showing it, the nodes by their folders, the boxes
 // of the files of the folder shown, and of a header and its source, the row of each file
@@ -202,6 +219,7 @@ struct Building {
   std::map<std::string, std::size_t, std::less<>> file_boxes;       // by path
   std::map<std::string, std::size_t, std::less<>> file_rows;        // by path
   std::map<std::size_t, std::vector<std::filesystem::path>> paired; // by box
+  std::map<std::string, std::vector<Taken>, std::less<>> taken;     // by path
   std::array<std::size_t, 2> outside{no_box, no_box};
   std::vector<Ports> ports;
   std::filesystem::path base;
@@ -424,6 +442,60 @@ std::size_t row_showing(const Building &building, std::string_view path) {
   return file == building.file_rows.end() ? title_row : file->second;
 }
 
+// What each file's own box lists of the file, in the file's order: a row each line of it
+// that a relation says declares what a manifest gives it or counts; and under a count's,
+// or last where the file declares nothing of it, as a .vert, the numbers its runs get.
+// A header and its source's box keeps its files' rows, and a manifest's its own.
+void take(Building &building, std::span<const VP_VIEW::Relation> relations) {
+  constexpr std::uint32_t last = std::numeric_limits<std::uint32_t>::max();
+  for (const VP_VIEW::Relation &relation : relations) {
+    const CountWord *const word = relation.layer == VP_VIEW::Layer::runs
+                                      ? count_said(relation.said).first
+                                      : nullptr;
+    if ((relation.taken.empty() && !word) || relation.to == building.manifest ||
+        !building.file_boxes.contains(relation.to) ||
+        building.file_rows.contains(relation.to))
+      continue;
+    std::vector<Taken> &rows = building.taken[relation.to];
+    const std::uint32_t line = relation.taken.empty() ? last : relation.taken_line;
+    const auto add = [&](std::string said, bool outcome) {
+      if (std::ranges::none_of(rows, [&](const Taken &row) {
+            return row.line == line && row.outcome == outcome && row.said == said;
+          }))
+        rows.push_back({.line = line,
+                        .said = std::move(said),
+                        .layer = relation.layer,
+                        .outcome = outcome});
+    };
+    if (!relation.taken.empty())
+      add(relation.taken, false);
+    if (word)
+      add(std::format(
+              "{}  {}", word->builtin, run_numbers(count_said(relation.said).second)),
+          true);
+  }
+  for (auto &[file, rows] : building.taken)
+    std::ranges::stable_sort(rows, [](const Taken &a, const Taken &b) {
+      return std::pair(a.line, a.outcome) < std::pair(b.line, b.outcome);
+    });
+}
+
+// The row of a file's own box a relation's curve ends at: that of the line of the file
+// declaring what the manifest gives it or counts; as row_showing where its box lists no
+// such line, as a node's box and a file declaring nothing.
+std::size_t row_taking(const Building &building, const VP_VIEW::Relation &relation) {
+  const auto file = building.taken.find(relation.to);
+  if (file != building.taken.end() && !relation.taken.empty())
+    if (const auto row = std::ranges::find_if(file->second,
+                                              [&](const Taken &taken) {
+                                                return !taken.outcome &&
+                                                       taken.line == relation.taken_line;
+                                              });
+        row != file->second.end())
+      return static_cast<std::size_t>(row - file->second.begin());
+  return row_showing(building, relation.to);
+}
+
 // The row of the file that says a relation: that of the line of the view's manifest
 // saying it, as a param's, so its curve leaves from there; as row_showing for any other
 // file.
@@ -470,7 +542,7 @@ void relate(Boxes &boxes,
     };
     const std::size_t said = row_saying(boxes, building, relation);
     std::size_t from_row = carried ? said : row_showing(building, used);
-    std::size_t to_row = carried ? row_showing(building, user) : said;
+    std::size_t to_row = carried ? row_taking(building, relation) : said;
     if (froms.empty()) {
       froms.push_back(outside_of(boxes, building, true));
       if (froms.back() == no_box)
@@ -520,8 +592,9 @@ void relate(Boxes &boxes,
 // rest, which the layout counts; the manifest's box its sections and their words. A
 // view's box lists the nodes at its top, then the file it is hosted from; a header and
 // its source's box, which has no ports, its files, from its first row, as their
-// relations end there; and what lies outside, whose rows are all ports, lists them, so
-// many count as the rest do.
+// relations end there; a file's own box the lines of it declaring what a manifest gives
+// it or counts, each in the role of the curve ending there; and what lies outside, whose
+// rows are all ports, lists them, so many count as the rest do.
 void list_rows(Boxes &boxes,
                std::size_t box,
                const Building &building,
@@ -565,6 +638,12 @@ void list_rows(Boxes &boxes,
   if (const auto paired = building.paired.find(box); paired != building.paired.end())
     for (const std::filesystem::path &file : paired->second)
       boxes.rows.push_back({.text = file.filename().generic_string(), .opens = file});
+  if (const auto taken = building.taken.find(listed.opens.generic_string());
+      !listed.lines && taken != building.taken.end())
+    for (const Taken &row : taken->second)
+      boxes.rows.push_back({.text = row.said,
+                            .role = layer_roles[static_cast<std::size_t>(row.layer)],
+                            .opens = listed.opens});
   for (std::size_t top = 0; hosted && top < hosted->nodes.size(); ++top)
     if (const std::string &name = hosted->nodes[top].name;
         name.find('.') == std::string::npos)
@@ -608,6 +687,27 @@ std::vector<std::size_t> parents_of(const VP::View &flat, char joins) {
       }
   }
   return parents;
+}
+
+// How often a node's shader runs, as the band of a box's name shows it: its invocations,
+// a number or the port whose buffer's length counts them, or a draw's vertices an
+// instance and then its instances; empty for a node that counts nothing.
+std::string count_of(const VP::Node &node) {
+  if (node.invocations != 0)
+    return std::format("x {}", node.invocations);
+  if (!node.invocations_port.empty())
+    return std::format("x {}", node.invocations_port);
+  if (node.vertex_count == 0)
+    return {};
+  return node.instance_count.empty()
+             ? std::format("x {}", node.vertex_count)
+             : std::format("x {} x {}", node.vertex_count, node.instance_count);
+}
+
+// Whether a file is the one its node's count runs: a dispatch's .comp, or a draw's .vert,
+// as its .frag runs once a pixel covered and its C++ once a frame.
+bool counted_file(const VP::Node &node, std::string_view file) {
+  return file.ends_with(node.counts_invocations() ? ".comp" : ".vert");
 }
 
 // The header a C or C++ source is the other half of, of its stem among the names of its
@@ -663,7 +763,8 @@ std::filesystem::path manifest_in(const VP::View &tree) {
 // header and its sources, which include one another, one box named by their stem, a row
 // a file, the header first. A box's name is its node's and its file's joined by /, the
 // header's for its sources too, which no node's name holds. The manifest of a folder
-// shown lists what it says, as a view's does at the view's top.
+// shown lists what it says, as a view's does at the view's top. The shader the node's
+// count runs shows that count, as the node's own box does a level up.
 void file_boxes(Boxes &boxes, Building &building, const VP::Node &folder) {
   const std::set<std::string, std::less<>> names(folder.files.begin(),
                                                  folder.files.end());
@@ -703,7 +804,8 @@ void file_boxes(Boxes &boxes, Building &building, const VP::Node &folder) {
          .title = paired.size() > 1 ? paired.front().stem().string() : file,
          .role = file_role(file),
          .opens = paired.front(),
-         .lines = manifest});
+         .lines = manifest,
+         .count = counted_file(folder, file) ? count_of(folder) : std::string()});
     mark_git(boxes.boxes.back(), git);
     if (paired.size() > 1)
       building.paired.emplace(box, std::move(paired));
@@ -731,7 +833,8 @@ void node_boxes(Boxes &boxes,
                                        ? VP_VIEW::role("hidden")
                                        : VP_VIEW::role("folder"),
                            .has_inside = true,
-                           .folder = building.folders});
+                           .folder = building.folders,
+                           .count = count_of(node)});
     if (building.folders)
       mark_git(boxes.boxes.back(), git_of(building, node.folder));
   }
@@ -896,6 +999,7 @@ Boxes boxes_of(const VP::View &edited,
   building.ports.resize(boxes.boxes.size());
   connect(boxes, building, flat);
   loose_ports(boxes, building, flat, ports);
+  take(building, relations);
   relate(boxes, building, relations, flat.connections.size());
   list_every_row(boxes, building, flat, edited, hosted);
   layer_rows(boxes);

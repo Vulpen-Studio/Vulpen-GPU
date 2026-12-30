@@ -269,8 +269,11 @@ Placed size(const Boxes &boxes,
   placed.after = shown.rows - shown.list_from - shown.listed;
   // Each row as wide as the mark at what a preview shows, which may be any of them.
   const std::size_t marked = wants.any() ? shown_mark : 0;
-  std::size_t widest =
-      std::max(shown.title.size() + marked, std::min(wants.columns, line_columns));
+  // Its name and, two cells after it, how often it runs, whether the layer saying so
+  // shows or not, so turning that layer on and off moves no box.
+  const std::size_t counted = shown.count.empty() ? 0 : shown.count.size() + 2;
+  std::size_t widest = std::max(shown.title.size() + counted + marked,
+                                std::min(wants.columns, line_columns));
   for (std::size_t slot = 0; slot < shown_rows(placed); ++slot) {
     const std::size_t row = row_at(placed, slot);
     widest = std::max(

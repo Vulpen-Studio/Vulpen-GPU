@@ -1,8 +1,9 @@
 // A wire from one point to another, in pixels from the window's top left, and the palette
 // role it is drawn in, along a cubic whose handles its writer gives, so it leaves and
 // arrives as the writer needs: a connection leaves its writer heading right and reaches
-// its reader from the left, and turns in a lane as tight as the lane is wide.
-// Connections and relations are both curves, so one part draws every line the graph
+// its reader from the left, and turns in a lane as tight as the lane is wide. Drawn
+// whole, or broken into dashes, which keep their step from one piece of a line to the
+// next. Connections and relations are both curves, so one part draws every line the graph
 // shows. One file for both languages (baseclasses/Both.h): C++ writes this struct and the
 // curves' shaders read it, 40 bytes a Curve, which the loader holds them to (RA03).
 //
@@ -22,7 +23,8 @@ struct Curve {
   vec2 leave;  // its first handle, from from: the way it leaves, and how far it holds it
   vec2 arrive; // its second handle, back from to: the way it arrives
   uint role;   // as contracts/Palette.h names the roles
-  uint spare;  // nothing: a shader steps a list of them by 40 bytes, which this fills
+  uint broken; // 0 for a curve drawn whole; else one more than the pixels of its line
+               // that came before it, so the dashes of the line go on over it
 };
 
 VP_READS(Curves, Curve);
