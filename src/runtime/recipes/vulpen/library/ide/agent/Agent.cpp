@@ -84,7 +84,8 @@ constexpr std::string_view fork_setting = "fork";
 // most bytes a name is, an own one or the first of the words that began it, so a row of
 // tabs stays short.
 constexpr std::string_view name_usage = "type name";
-// What shows the lines a conversation changed so far at the right of its terminal's tabs.
+// What shows the lines a conversation changed that no commit took yet, at the right of
+// its terminal's tabs.
 constexpr std::string_view changed_usage = "type changed";
 // The lines this part alone sends a terminal, which claude may not (F-391).
 constexpr std::array tab_usages{begin_usage,
@@ -94,9 +95,11 @@ constexpr std::array tab_usages{begin_usage,
                                 status_usage,
                                 name_usage,
                                 changed_usage};
-// The word that asks ai /diff for every file; the menus' command and their section that
-// lists the files in a window, and how many it lists, as a menu scrolls none.
+// The word that asks ai /diff for every file, and the one that has them counted anew; the
+// menus' command and their section that lists the files in a window, and how many it
+// lists, as a menu scrolls none.
 constexpr std::string_view all_word = "all";
+constexpr std::string_view count_word = "count";
 constexpr std::string_view menu_usage = "menu";
 constexpr std::string_view changed_section = "changed";
 constexpr std::size_t changed_most = 24;
@@ -352,9 +355,10 @@ class Agent final : public VP::Operator {
     if (rest.empty() && word == "end")
       return end(call, only);
     if (word == "diff" && (rest.empty() || own))
-      return rest.empty()                              ? show_changes(call, only)
-             : rest.size() == 1 && rest[0] == all_word ? list_changes(call, only)
-                                                       : show_changed(call, rest, only);
+      return rest.empty()                                ? show_changes(call, only)
+             : rest.size() == 1 && rest[0] == all_word   ? list_changes(call, only)
+             : rest.size() == 1 && rest[0] == count_word ? count_anew(call)
+                                                         : show_changed(call, rest, only);
     if (rest.empty() && word == "revert")
       return take_back(call, only);
     if (rest.empty() && word == "copy")
@@ -905,6 +909,14 @@ class Agent final : public VP::Operator {
       }
       if (!_status.empty() && takes(frame.commands(), status_usage))
         frame.commands().send(std::format("{} {}", status_usage, _status));
+      // Once for each commit that came since, so a count that fails is not asked again.
+      if (!_other && takes(frame.commands(), changed_usage) && has_bridge())
+        if (std::string since = _held.commits_since(frame.files());
+            !since.empty() && since != _commits_seen) {
+          _commits_seen = std::move(since);
+          frame.commands().send(
+              std::format("{} {}diff {}", ai_word, own_mark, count_word));
+        }
       for (const Chat *const chat : _chats.all()) {
         show_settings(frame.files(), frame.commands(), chat->number);
         show_name(frame.files(), frame.commands(), chat->number);
@@ -1239,12 +1251,31 @@ class Agent final : public VP::Operator {
     return {number, std::move(files)};
   }
 
-  // ai /diff all: every file the conversation's turns changed so far, the lines added to
-  // and removed from each before it, most first; as a menu where a window has one, whose
-  // press shows the file, those changed least left to the file that lists them all, as a
-  // menu scrolls none; else a row each.
+  // ai /diff count: the bridge counts the lines of every conversation anew, apart, and
+  // hands the part word once it did; as the part sends it itself once a commit came.
+  void count_anew(VP::Call &call) {
+    refuse_missing_bridge();
+    try {
+      call.processes().start(
+          _program, std::vector<std::string>{_bridge, "count", _mailbox.string()});
+    } catch (const std::runtime_error &failure) {
+      throw std::runtime_error(
+          std::format("{}; `{} program <name>` names another", failure.what(), _set));
+    }
+    call.reply("counting the lines each conversation changed that are not committed yet");
+  }
+
+  // ai /diff all: every file the conversation's turns changed that is not committed yet,
+  // the lines added to and removed from each before it, most first; as a menu where a
+  // window has one, whose press shows the file, those changed least left to the file that
+  // lists them all, as a menu scrolls none; else a row each.
   void list_changes(VP::Call &call, std::size_t only) {
-    const auto [number, files] = changed_by(call, only);
+    auto [number, files] = changed_by(call, only);
+    std::erase_if(files, &Changed::committed);
+    if (files.empty()) {
+      call.reply(std::format("every line #{} changed is committed", number));
+      return;
+    }
     const bool menu = takes(call.commands(), menu_usage);
     const std::span<const Changed> listed = std::span(files).first(
         menu ? std::min(files.size(), changed_most) : files.size());
@@ -1268,7 +1299,7 @@ class Agent final : public VP::Operator {
       rows.append(row).append("\n");
     }
     const Changed whole = whole_of(files);
-    const std::string said = std::format("#{} changed {} file{}, +{} -{}",
+    const std::string said = std::format("#{} changed {} file{}, +{} -{} not committed",
                                          number,
                                          files.size(),
                                          files.size() == 1 ? "" : "s",
@@ -1318,8 +1349,14 @@ class Agent final : public VP::Operator {
       throw std::runtime_error(
           std::format("{}; `{} program <name>` names another", failure.what(), _set));
     }
-    call.reply(std::format(
-        "opened {}, +{} -{} in #{}", path, found->added, found->removed, number));
+    call.reply(
+        found->committed
+            ? std::format("opened {}, committed since #{} changed it", path, number)
+            : std::format("opened {}, +{} -{} in #{}",
+                          path,
+                          found->added,
+                          found->removed,
+                          number));
   }
 
   // ai /revert: the bridge takes back the changes of the conversation's newest turn not
@@ -1676,9 +1713,10 @@ class Agent final : public VP::Operator {
                               name));
   }
 
-  // The lines a conversation changed so far, beside the tabs of a terminal showing it, as
-  // the bridge counted them; sent again each beat, as its name is, so a turn that ended
-  // or was taken back shows within one, with no claude there to ask.
+  // The lines a conversation changed that no commit took yet, beside the tabs of a
+  // terminal showing it, as the bridge counted them; sent again each beat, as its name
+  // is, so a turn that ended or was taken back shows within one, with no claude there to
+  // ask.
   void
   show_count(VP::FilePort &files, VP::CommandPort &commands, std::size_t number) const {
     if (!takes(commands, changed_usage))
@@ -2094,6 +2132,10 @@ class Agent final : public VP::Operator {
       _status = after_first(text);
       if (takes(frame.commands(), status_usage))
         frame.commands().send(std::format("{} {}", status_usage, _status));
+    } else if (kind == ".counted") {
+      // Each held, as a tab a desk brought back shows one nobody asked in since.
+      for (const Conversation &each : _held.held(frame.files()))
+        show_count(frame.files(), frame.commands(), each.number);
     } else if (kind == ".used" && chat) {
       chat->used = first_line(after_first(text));
       waits(frame.commands());
@@ -2553,6 +2595,7 @@ class Agent final : public VP::Operator {
   bool _asked_here = false;
   std::optional<std::chrono::steady_clock::time_point> _usage_asked;
   std::string _status;
+  std::string _commits_seen; // git's logs of commits as the lines were last asked for
   std::optional<std::string> _copy; // what ai /copy took, which the next frame copies
   bool _named = false;              // whether each conversation held named its tab once
 };

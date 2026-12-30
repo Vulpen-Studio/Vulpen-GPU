@@ -1054,8 +1054,8 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
                      "the tab that line to read again");
     _changed =
         node.command("type changed <value>...",
-                     "shows how many lines a conversation changed so far, its mark "
-                     "first, then those added and those removed, as #3 120 4, at the "
+                     "shows how many lines a conversation changed since the last commit, "
+                     "its mark first, then those added and removed, as #3 120 4, at the "
                      "right of the tabs of a terminal showing it, in green and red; a "
                      "press on them lists the files; 0 0 takes them away");
     _new = node.command("cli new",

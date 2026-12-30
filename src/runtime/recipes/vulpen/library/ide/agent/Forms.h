@@ -114,11 +114,13 @@ constexpr Form any_own{"ai /<command>", "runs any other of claude code's own com
 // usage of its own, as a variant of a command is (V06), so a person picks from what
 // claude code takes; ai /model <value> still takes any model's full name, and ai /name
 // <value> any name.
-constexpr std::array<Form, 18> choices{
+constexpr std::array<Form, 19> choices{
     {{"ai /diff all",
-      "lists every file the conversation's turns changed so far, with the lines added "
-      "and "
-      "removed, most first; a press on one opens it"},
+      "lists every file the conversation's turns changed that is not committed yet, with "
+      "the lines added and removed, most first; a press on one opens it"},
+     {"ai /diff count",
+      "counts the lines each conversation changed that are not committed yet, as ai does "
+      "by itself once a commit came"},
      {"ai /model default", "takes this node's model param, as a new conversation does"},
      {"ai /model haiku", "picks haiku, the fastest, for questions and small changes"},
      {"ai /model sonnet", "picks sonnet, quick and able, for most work"},

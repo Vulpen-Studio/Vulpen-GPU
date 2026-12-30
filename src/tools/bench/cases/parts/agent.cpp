@@ -295,6 +295,19 @@ void cases(Bench &bench) {
     asked("counted", {"/diff", "/gone/a b.txt"});
     asked("counted", {"/diff", "/never"});
     asked("without the mark", {"diff", "all"});
+    Files::save(talk.held("1.changes"),
+                std::format("committed\t2\t/gone/a b.txt\ncommitted\t1\t{}\n"
+                            "3\t1\t{}\n",
+                            file,
+                            file));
+    asked("some committed", {"/diff", "all"});
+    asked("some committed", {"/diff", file});
+    Files::save(talk.held("1.changes"), std::format("committed\t2\t{}\n", file));
+    asked("all committed", {"/diff", "all"});
+    asked("all committed", {"/diff", file});
+    asked("counted anew", {"/diff", "count"});
+    Files::save(talk.held("1.changes"),
+                std::format("1\t0\t/gone/a b.txt\n12\t300\t{}\n0\t0\t/bytes\n", file));
     talk.commands.listed->push_back("menu [<value>...]");
     asked("in a window", {"/diff", "all"});
     std::string many;
@@ -304,6 +317,25 @@ void cases(Bench &bench) {
     asked("in a window, more than it holds", {"/diff", "all"});
     Files::save(talk.held("1.changes"), "");
     asked("every turn taken back", {"/diff", "all"});
+  });
+
+  // Git's log of commits grown since the bridge counted has the part ask for a count, a
+  // log as it was does not; the bridge's word that it counted shows each conversation's.
+  bench.check("Agent.cpp/Agent::look, a commit since the count", [](Rows &rows) {
+    for (const std::string_view logged : {"as it was", "one commit more"}) {
+      Talk talk(rows);
+      talk.typed({"/new"}, rows);
+      const std::filesystem::path log = talk.place / "HEAD";
+      Files::save(log, logged);
+      Files::save(
+          talk.held("commits"),
+          std::format("{}\t{}\n", std::string_view("as it was").size(), log.string()));
+      Files::save(talk.held("1.changes"), "3\t1\t/a\ncommitted\t1\t/b\n");
+      talk.commands.listed->push_back("type changed <value>...");
+      rows.row(std::format("{} -> {}", logged, talk.heard(rows)));
+      talk.hand("1.counted", "");
+      rows.row("  counted -> " + talk.heard(rows));
+    }
   });
 
   // What a job was to ask is asked as its conversation's next turn; in one that goes on

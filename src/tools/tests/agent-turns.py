@@ -347,16 +347,69 @@ def lines_counted(scratch: Scratch) -> None:
     gone = "0" * 40
     with open(scratch.chats / "1.turns", "a", encoding="utf-8") as turns:
         turns.write(f"{gone}\t{gone[:-1]}1\t\t{scratch.top}\n")
-    (scratch.chats / "2.turns").write_text("")
-    (scratch.chats / "2.changes").write_text("7\t8\tas counted\n")
-    agent.count_missing(scratch.chats)
+    agent.count_missing(scratch.box)
     expect("one never counted", count("1"), two)
-    expect("one counted stays", count("2"), ["7 8 as counted"])
+    (scratch.chats / "1.changes").write_text("7\t8\tas counted\n")
+    agent.count_missing(scratch.box)
+    expect("one counted stays", count("1"), ["7 8 as counted"])
     rows = (scratch.chats / "1.turns").read_text().splitlines()
     (scratch.chats / "1.turns").write_text("".join(f"{row}\n" for row in rows[:-1]))
     agent.taken_back(scratch.box, "1")
     agent.taken_back(scratch.box, "1")
     expect("all taken back", count("1"), [])
+
+
+def committed_lines_leave(scratch: Scratch) -> None:
+    """A commit takes the lines it holds out of the count, of one file or a part of one,
+    and what was taken stays so, whatever is written over it; a later turn's count alone.
+    The commits file's size of git's log differs once a commit came, and not after."""
+    who = ("-c", "user.name=test", "-c", "user.email=test@test.invalid")
+
+    def count() -> list[str]:
+        agent.count_all(scratch.box)
+        return [row.replace(f"{scratch.top}{os.sep}", "").replace("\t", " ") for row in
+                (scratch.chats / "1.changes").read_text(encoding="utf-8").splitlines()]
+
+    def moved() -> bool:
+        rows = (scratch.chats / agent.COMMITS).read_text(encoding="utf-8").splitlines()
+        return any(int(size) != os.path.getsize(log)
+                   for size, log in (row.split("\t") for row in rows))
+
+    def commit(*files: str) -> None:
+        git(scratch.top, "add", "-A", "--", *files)
+        git(scratch.top, *who, "commit", "-qm", "taken", "--", *files)
+
+    def first():
+        scratch.write("a.txt", numbered("a.txt", {2: "x", 9: "y"}))
+        scratch.write("b.txt", numbered("b.txt", {5: "b"}))
+    scratch.kept_turn("1", first)
+    expect("before a commit", count(), ["2 2 a.txt", "1 1 b.txt"])
+    expect("no commit came", moved(), False)
+    commit("a.txt")
+    expect("a commit came", moved(), True)
+    expect("one file committed", count(), ["committed 1 a.txt", "1 1 b.txt"])
+    expect("counted since", moved(), False)
+    scratch.write("a.txt", numbered("a.txt", {2: "a person's", 9: "y"}))
+    expect("a person writes over it", count(), ["committed 1 a.txt", "1 1 b.txt"])
+    scratch.kept_turn("1", lambda: scratch.write(
+        "a.txt", numbered("a.txt", {2: "a person's", 6: "z", 9: "y"})))
+    expect("the next turn alone", count(), ["committed 1 a.txt", "1 1 a.txt", "1 1 b.txt"])
+    both = numbered("b.txt", {5: "b", 11: "a person's"})
+    scratch.write("b.txt", both)
+    part = agent.git(str(scratch.top), "hash-object", "-w", "--stdin",
+                     given=numbered("b.txt", {5: "b"})).strip()
+    git(scratch.top, "update-index", "--cacheinfo", f"100644,{part},b.txt")
+    git(scratch.top, *who, "commit", "-qm", "part")
+    expect("a part of a file committed", count(),
+           ["committed 1 a.txt", "1 1 a.txt", "committed 1 b.txt"])
+    expect("the person's line stays", scratch.read("b.txt"), both)
+    scratch.kept_turn("1", lambda: Path(scratch.top, "c.txt").write_text("new\n"))
+    scratch.kept_turn("1", lambda: Path(scratch.top, "b.txt").unlink())
+    expect("a file made and one deleted", count()[2:],
+           ["committed 1 b.txt", f"0 {LINES} b.txt", "1 0 c.txt"])
+    commit(".")
+    expect("all committed", count(),
+           ["committed 2 a.txt", "committed 4 b.txt", "committed 3 c.txt"])
 
 
 def rows_standing(scratch: Scratch) -> None:
@@ -1270,7 +1323,7 @@ CASES = [works_in_the_repository, fence_refuses, lines_judged_as_sent,
          same_lines_wait_then_refused, crlf_lines_wait, bash_puts_back,
          stale_whole_file, person_not_checked, ownership_ends, revert_held_by_running,
          revert_merges, revert_refused_on_conflict, revert_added_and_deleted, history_chain,
-         lines_counted, rows_standing, old_rows_read, pruned_snapshot_said, reused_number_pruned, save_while_asked,
+         lines_counted, committed_lines_leave, rows_standing, old_rows_read, pruned_snapshot_said, reused_number_pruned, save_while_asked,
          refused_line_takes_nothing, remote_from_no_repository,
          failed_line_ends, unclosed_line_takes_nothing, edit_while_line_runs, save_while_line_runs,
          save_before_line_counts, adjacent_lines_kept_apart, adjacent_to_person_kept,

@@ -36,13 +36,16 @@ constexpr auto held_for = std::chrono::days(30);
 // Beside the mailboxes, which are folders: the conversations held, newest first, the one
 // each desk goes on in, and each one's log, as <number>.log; and where the bridge keeps
 // a conversation's turns that changed files, as <number>.turns, with the newest one's
-// changes, as <number>.diff, and the lines all of them changed, as <number>.changes; the
-// settings it took of its own, as <number>.settings, which go with it; where it was last
-// asked in, as <number>.where; and, while it goes on remotely, what brings it back, as
-// <number>.remote, a key and its value a line, and what jobs that ended meanwhile were to
-// ask in it, as <number>.asks.
+// changes, as <number>.diff, and the lines all of them changed that no commit took yet,
+// as <number>.changes; git's logs of the commits that would, after the sizes they had as
+// the bridge counted those lines, in one file for all; the settings it took of its own,
+// as <number>.settings, which go with it; where it was last asked in, as <number>.where;
+// and, while it goes on remotely, what brings it back, as <number>.remote, a key and its
+// value a line, and what jobs that ended meanwhile were to ask in it, as <number>.asks.
 constexpr std::string_view conversations_file = "conversations";
 constexpr std::string_view current_file = "current";
+constexpr std::string_view commits_file = "commits";
+constexpr std::string_view committed_word = "committed";
 constexpr std::string_view log_extension = ".log";
 constexpr std::string_view diff_extension = ".diff";
 constexpr std::string_view settings_extension = ".settings";
@@ -152,26 +155,32 @@ std::vector<Conversation> conversations_in(std::string_view text) {
 }
 
 // A file a conversation's turns changed, by its whole path, and the lines they added to
-// it and removed from it, as the bridge counts them.
+// it and removed from it that no commit took yet, as the bridge counts them; or, of
+// those a commit took, that it did.
 struct Changed {
   std::size_t added = 0;
   std::size_t removed = 0;
+  bool committed = false;
   std::string path;
 };
 
 // The files of a conversation's changes file, a row each, its counts and its path parted
-// by tabs, most lines first; a row that is none of them is passed over.
+// by tabs, or the word committed, the last turn a commit took and its path, most lines
+// first; a row that is none of them is passed over.
 std::vector<Changed> changed_in(std::string_view text) {
   std::vector<Changed> files;
   for (const std::string_view row : VP::rows_in(text)) {
     const std::size_t first = std::min(row.find('\t'), row.size());
     const std::size_t second = std::min(row.find('\t', first + 1), row.size());
-    const auto added = number_of<std::size_t>(row.substr(0, first));
+    const bool committed = row.substr(0, first) == committed_word;
+    const auto added = committed ? std::optional<std::size_t>(0)
+                                 : number_of<std::size_t>(row.substr(0, first));
     const auto removed = number_of<std::size_t>(row.substr(
         std::min(first + 1, row.size()), second - std::min(first + 1, second)));
     if (added && removed && second + 1 < row.size())
       files.push_back({.added = *added,
-                       .removed = *removed,
+                       .removed = committed ? 0 : *removed,
+                       .committed = committed,
                        .path = std::string(row.substr(second + 1))});
   }
   std::ranges::stable_sort(files, std::ranges::greater(), [](const Changed &file) {
@@ -473,8 +482,27 @@ public:
       files.remove(path(name));
   }
 
-  // The files its turns changed so far, most lines first; none for one that changed none
-  // or that the bridge has not counted yet.
+  // The sizes of git's logs of commits as they are now, a row each, where one differs
+  // from what it was as the bridge counted the lines, so a commit came since; empty where
+  // none does, or none is named yet. A log gone since, as a worktree's, is of size 0.
+  std::string commits_since(VP::FilePort &files) const {
+    if (!there(files, commits_file))
+      return {};
+    const std::string text = files.read(path(commits_file));
+    std::string now;
+    for (const std::string_view row : VP::rows_in(text)) {
+      const std::size_t tab = std::min(row.find('\t'), row.size());
+      const std::string_view log = row.substr(std::min(tab + 1, row.size()));
+      std::error_code none;
+      const std::uintmax_t size = std::filesystem::file_size(log, none);
+      if (!log.empty())
+        now.append(std::format("{}\t{}\n", none ? 0 : size, log));
+    }
+    return now == text ? std::string() : now;
+  }
+
+  // The files its turns changed so far, most lines first, those a commit took last; none
+  // for one that changed none or that the bridge has not counted yet.
   std::vector<Changed> changed(VP::FilePort &files, std::size_t number) const {
     const std::string name = std::format("{}{}", number, changes_extension);
     return there(files, name) ? changed_in(files.read(path(name)))

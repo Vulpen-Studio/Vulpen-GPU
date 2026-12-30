@@ -42,7 +42,10 @@
   agent.py usage MAILBOX
       The plan's use alone, as a turn's end fetches it, which the part asks for as it
       starts and every few minutes, so the terminals show it before any turn ends; then
-      the lines each conversation changed so far, where none are counted yet.
+      the lines each conversation changed, where they are not counted yet.
+  agent.py count MAILBOX
+      The lines each conversation changed that no commit holds yet, counted anew, as the
+      part asks once git logged a commit.
   agent.py standing MAILBOX NUMBER FILE
       Which rows of FILE conversation NUMBER wrote that still stand, for the editor to
       show as ai /diff opens the file.
@@ -71,14 +74,16 @@ renames it, so the other never reads half of one; the reader removes what it rea
                job (a job ended: its conversation, the line saying so, and what to ask
                there), model (the model default takes, as Claude Code names it as it
                starts, its claude- left off), back (what answers again: the turn, its
-               conversation and its session)
+               conversation and its session), counted (the lines each conversation
+               changed are counted anew)
 Beside the mailboxes, each conversation's N.turns holds a row for each turn that changed
 files in a git repository: the working tree before and after it as git trees, the after
 holding only the files the turn's own tools wrote, its commit on the conversation's
 history, refs/vulpen/ai/<key>/N in that repository, and the repository's top; N.diff
 holds the newest such turn's changes, for ai /diff, N.changes the lines all its turns
-added and removed, a file a row, and N.remote, while it goes on remotely, what brings it
-back; and standing the rows of the file ai /diff opened last that its conversation wrote.
+added and removed that no commit holds yet, a file a row, and N.remote, while it goes on
+remotely, what brings it back; commits, git's log of the commits of each repository they
+changed, after its size as those lines were counted; and standing the rows of the file ai /diff opened last that its conversation wrote.
 In jobs/ beside them, each job N has N.job (its conversation, since when, its folder, what it asks
 then, and its command), N.beat (its runner beats), N.log, N.end once it ended (its code, when, how long it ran and how it ended), and N.stop
 while ai /jobs stop asks it to.
@@ -107,6 +112,7 @@ import threading
 import time
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import NamedTuple
 
 PLUGIN = Path(__file__).resolve().parent
 # Where the agent part keeps its runs' mailboxes, beside its manifest, from a project's
@@ -216,6 +222,8 @@ SAVED_AT = "%Y-%m-%dT%H:%M:%S.%f"
 SAVED_EARLY_SECONDS = 5
 SAVES_WAIT_SECONDS = 5
 TAKEN = "taken"  # before a turn's row in N.turns once revert took it back
+COMMITTED = "committed"  # before a file's row in N.changes, whose turns a commit took
+COMMITS = "commits"  # git's logs of commits, after the sizes they had as lines were counted
 # Each conversation's turns that changed files, as commits on a ref of its own, which no
 # branch, index or stage of the person's sees: the ref's name holds a key of the folder
 # the conversations are kept in, as worktrees of one repository share their refs. Each
@@ -1318,13 +1326,22 @@ def kept_changes(box: Path, chat: str, before: tuple[str, str] | None,
 
 
 def count_changes(chats: Path, number: str) -> None:
-    """N.changes: the lines the conversation's turns added and removed, but those taken
-    back, a file a row by its whole path, as git counts each turn's change, so a line
-    written twice counts twice; a file of bytes counts none. Whole each time, as a turn
-    taken back leaves the count too, and empty where no turn stands, so what has one is
-    told from what was never counted. A turn whose snapshot git pruned counts none."""
-    counts: dict[str, list[int]] = {}
-    for row in (chats / f"{number}.turns").read_text(encoding="utf-8").splitlines():
+    """N.changes: the lines the conversation's turns added and removed that no commit
+    took yet, but those taken back, a file a row by its whole path, as git counts each
+    turn's change, so a line written twice counts twice; a file of bytes counts none. A
+    file some of whose turns a commit took has a row that says so, with the last of them
+    by its row of N.turns, so what was committed once stays so, whatever is written over
+    it since. Whole each time, as a turn taken back leaves the count too, and empty where
+    no turn stands, so what has one is told from what was never counted. A turn whose
+    snapshot git pruned counts none."""
+    rows = (chats / f"{number}.turns").read_text(encoding="utf-8").splitlines()
+    kept = chats / f"{number}.changes"
+    before_now = kept.read_text(encoding="utf-8") if kept.is_file() else ""
+    taken = {path: int(row) for path, row in
+             (reversed(found) for found in
+              re.findall(rf"^{COMMITTED}\t(\d+)\t(.+)$", before_now, re.M))}
+    touched: dict[tuple[str, str], list[Touch]] = {}
+    for at, row in enumerate(rows, 1):
         if row.startswith(TAKEN):
             continue
         before, after, _, top = turn_row(row)
@@ -1334,22 +1351,121 @@ def count_changes(chats: Path, number: str) -> None:
             continue
         for entry in filter(None, changed.split("\0")):
             added, removed, file = entry.split("\t", 2)
-            count = counts.setdefault(str(Path(top) / file), [0, 0])
-            count[0] += 0 if added == "-" else int(added)
-            count[1] += 0 if removed == "-" else int(removed)
-    part = chats / f"{number}.changes.part"
-    part.write_text("".join(f"{added}\t{removed}\t{path}\n"
-                            for path, (added, removed) in sorted(counts.items())),
-                    encoding="utf-8")
-    os.replace(part, chats / f"{number}.changes")
+            touched.setdefault((top, file), []).append(Touch(
+                at, before, after, *(0 if lines == "-" else int(lines)
+                                     for lines in (added, removed))))
+    watch_commits(chats, {top for top, _ in touched})
+    counted = []
+    open_in = {top: uncommitted(top) for top in {top for top, _ in touched}}
+    for (top, file), turns in sorted(touched.items()):
+        path = str(Path(top) / file)
+        last = taken.get(path, 0)
+        left = [turn for turn in turns if turn.row > last]
+        if file not in open_in[top]:
+            left = []
+        elif left:
+            left = left[taken_by_commit(top, file, left):]
+        if len(left) < len(turns):
+            last = max(last, *(turn.row for turn in turns[:len(turns) - len(left)]))
+            counted.append(f"{COMMITTED}\t{last}\t{path}\n")
+        if left:
+            counted.append(f"{sum(turn.added for turn in left)}\t"
+                           f"{sum(turn.removed for turn in left)}\t{path}\n")
+    written_whole(kept, "".join(counted))
 
 
-def count_missing(chats: Path) -> None:
-    """The changes of each conversation with turns and no count beside them, as one from
-    before turns were counted."""
-    for turns in chats.glob("*.turns"):
-        if not turns.with_suffix(".changes").is_file():
-            count_changes(chats, turns.stem)
+class Touch(NamedTuple):
+    """What a turn changed of a file: the turn's row in N.turns, the trees before and
+    after it, and the lines it added and removed."""
+    row: int
+    before: str
+    after: str
+    added: int
+    removed: int
+
+
+def uncommitted(top: str) -> set[str]:
+    """The files of the repository that differ from its last commit, from its top."""
+    said = git(top, "--no-optional-locks", "status", "--porcelain=v1", "-z", "--no-renames",
+               "--untracked-files=all")
+    return {entry[3:] for entry in said.split("\0") if entry}
+
+
+def taken_by_commit(top: str, file: str, turns: list[Touch]) -> int:
+    """How many of the turns, the first of them first, the last commit took of a file
+    that differs from it: up to the last whose change, with those before it, changes
+    nothing where it is made in the file as committed."""
+    def held(tree: str) -> str | None:
+        found = listed(top, tree, [file])[file]
+        return found and found[1]
+    try:
+        committed = held("HEAD")
+    except subprocess.CalledProcessError:
+        return 0  # a repository with no commit yet
+    base = held(turns[0].before)
+    if committed == base:
+        return 0  # none came since the first of them
+    current = blob_bytes(top, committed)
+    start = blob_bytes(top, base) or b""
+    for count in range(len(turns), 0, -1):
+        after = held(turns[count - 1].after)
+        if after == committed or after and committed and merge_file(
+                top, current, start, blob_bytes(top, after)) == current:
+            return count
+    return 0
+
+
+def written_whole(path: Path, text: str) -> None:
+    """A file beside the mailboxes, through a name of this process's own, so the part
+    reads it whole and two bridges at once leave one or the other."""
+    part = path.with_name(f"{path.name}.{os.getpid()}.part")
+    with open(part, "w", encoding="utf-8", newline="\n") as file:
+        file.write(text)
+    os.replace(part, path)
+
+
+def watch_commits(chats: Path, tops: set[str], anew: bool = False) -> None:
+    """commits: git's own log of where each of the repositories' last commit moved, a row
+    each, after its size as the lines were counted, so the part sees a commit by a size
+    that differs and has them counted again. One there stays as it was, unless anew."""
+    file = chats / COMMITS
+    rows = {} if anew or not file.is_file() else dict(
+        reversed(row.split("\t", 1)) for row in file.read_text(encoding="utf-8").splitlines())
+    known = len(rows)
+    for top in sorted(tops):
+        try:
+            log = Path(top, git(top, "rev-parse", "--git-path", "logs/HEAD").strip())
+        except (OSError, subprocess.SubprocessError):
+            continue  # a worktree gone since holds no commit to come
+        rows.setdefault(str(log), str(log.stat().st_size if log.is_file() else 0))
+    if anew or len(rows) != known:
+        written_whole(file, "".join(f"{size}\t{log}\n" for log, size in rows.items()))
+
+
+def count_all(box: Path) -> None:
+    """Counts each conversation's lines anew, as after a commit, and tells the part."""
+    chats = box.parent
+    held = sorted(turns.stem for turns in chats.glob("*.turns"))
+    tops = {turn_row(row)[3] for number in held
+            for row in (chats / f"{number}.turns").read_text(encoding="utf-8").splitlines()
+            if not row.startswith(TAKEN)}
+    watch_commits(chats, tops, anew=True)  # first, so a commit meanwhile counts again
+    for number in held:
+        try:
+            count_changes(chats, number)
+        except FileNotFoundError:
+            continue  # ai /remove took it meanwhile
+    post(box, "counted")
+
+
+def count_missing(box: Path) -> None:
+    """Counts them where one has no count beside its turns, as one from before turns were
+    counted, or where none say which commits to look for."""
+    chats = box.parent
+    held = list(chats.glob("*.turns"))
+    if held and not all(file.is_file() for file in (
+            chats / COMMITS, *(turns.with_suffix(".changes") for turns in held))):
+        count_all(box)
 
 
 def standing(box: Path, number: str, path: str) -> None:
@@ -3511,7 +3627,9 @@ def main() -> None:
         wrote(Path(sys.argv[2]), sys.argv[3])
     elif len(sys.argv) == 3 and sys.argv[1] == "usage":
         status(Path(sys.argv[2]), "")
-        count_missing(Path(sys.argv[2]).parent)
+        count_missing(Path(sys.argv[2]))
+    elif len(sys.argv) == 3 and sys.argv[1] == "count":
+        count_all(Path(sys.argv[2]))
     elif len(sys.argv) == 5 and sys.argv[1] == "standing":
         standing(Path(sys.argv[2]), sys.argv[3], sys.argv[4])
     elif len(sys.argv) == 2 and sys.argv[1] == "serve":
