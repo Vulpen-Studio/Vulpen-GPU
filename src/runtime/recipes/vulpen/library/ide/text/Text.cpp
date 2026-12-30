@@ -107,6 +107,14 @@ constexpr std::size_t caret_rows_most = 40;
 constexpr std::size_t source_largest = 1 << 19;
 // How long a look for the files gone lasts till the next.
 constexpr double look_seconds = 0.5;
+// How long a file another program writes holds still before its changes come into the
+// text, and how long they wait at most.
+constexpr double still_seconds = 0.2;
+constexpr double latest_seconds = 1.0;
+// Where the diffs of the rows changed both here and on disk go, in the part's folder, and
+// the rows alike they show around each.
+constexpr std::string_view both_folder = ".vulpen/both";
+constexpr std::size_t rows_around = 3;
 // How far on a save of a file of both kinds of break looks for a row the disk holds, as
 // after rows were taken out.
 constexpr std::size_t rows_apart = 1024;
@@ -179,6 +187,33 @@ std::string text_of(const Document &document) {
   return text;
 }
 
+// A file as it opens, holding what the disk does.
+Document document_of(std::string_view path, std::string text, VP::File watched) {
+  Document document{.path = std::string(path),
+                    .crlf = crlf_in(text),
+                    .syntax = syntax_of(path),
+                    .wraps = path.ends_with(prose),
+                    .disk = std::move(text),
+                    .watched = watched};
+  document.lines = lines_of(document.disk);
+  return document;
+}
+
+// The rows typed so far as git counts them: a last row, empty past its last break, is
+// none.
+std::vector<std::string_view> rows_typed(const Document &document) {
+  std::vector<std::string_view> rows(document.lines.begin(), document.lines.end());
+  if (rows.back().empty())
+    rows.pop_back();
+  return rows;
+}
+
+// What was typed and not written: from the disk's rows to those typed.
+std::vector<Hunk> unsaved_of(const Document &document) {
+  return document.changed ? differing(VP::rows_in(document.disk), rows_typed(document))
+                          : std::vector<Hunk>();
+}
+
 // Whether a file is in its folder, as the file port lists it.
 bool there(VP::FilePort &files, const std::filesystem::path &path) {
   const std::vector<std::string> names = files.list(path.parent_path().string());
@@ -198,14 +233,17 @@ std::string from_start(const std::filesystem::path &path) {
 }
 
 // Its folder and name, which tell apart the many view.vlp of a project, or for a file
-// with no name yet its stand-in alone, and a mark while it has changes.
+// with no name yet its stand-in alone; whether it was deleted, or rows of it changed both
+// here and on disk; and a mark while it has changes.
 std::string label_of(const Document &document) {
   const std::filesystem::path path(document.path);
   return std::format("{}{}{}{}",
                      document.unnamed ? std::string()
                                       : path.parent_path().filename().string() + "/",
                      path.filename().string(),
-                     document.gone ? " (deleted)" : "",
+                     document.gone              ? " (deleted)"
+                     : document.clashes.empty() ? ""
+                                                : " (both)",
                      document.changed ? "*" : "");
 }
 
@@ -445,10 +483,11 @@ void Text::bind(VP::Bind &node) {
   if (_head) {
     _write = node.command("write [<file>]",
                           "saves the file the editor in focus shows, where a line "
-                          "moved it, unless it went or changed on disk since it was "
-                          "read; with a file, there, unless a file is there, its tab "
-                          "showing it from then on; one with no name yet begins write "
-                          "in the terminal for its name");
+                          "moved it, with what changed on disk since it was read, unless "
+                          "it went or changed there in the rows typed; with a file, "
+                          "there, unless a file is there, its tab showing it from then "
+                          "on; one with no name yet begins write in the terminal for its "
+                          "name");
     _write_force = node.command("write force [<file>]",
                                 "saves the file the editor in focus shows where it is "
                                 "named, whatever became of it on disk since; with a "
@@ -500,6 +539,12 @@ void Text::bind(VP::Bind &node) {
                           "answers the files the editors saved, each once, at its newest "
                           "save, in UTC, the newest last, as ai leaves what the person "
                           "saved while claude's line ran out of claude's changes");
+    _unwritten = node.command(
+        "unsaved [<file>]",
+        "answers the rows typed in a file an editor holds and not written yet, or with "
+        "none in the one the editor in focus shows, as a diff from the disk's to them, "
+        "as "
+        "ai keeps claude's edits off them");
   }
   _area = &node.input<VP_VIEW::Rect>("area");
   _font = &node.input<VP_VIEW::Metrics>("font");
@@ -568,7 +613,7 @@ void Text::cook(VP::Cook &frame) {
   if (_head && _standing.index != 0)
     take_standing(frame);
   if (!_documents.empty())
-    reread(frame, _documents[_shown]);
+    reread(frame, _shown);
   if (_head && holder_named(_typed->focus))
     _last = _typed->focus;
   const Grid typing = this->grid();
@@ -1017,9 +1062,7 @@ void Text::compare(Document &document) {
   _told_file.clear();
   if (document.disk.size() > compared_most)
     return;
-  std::vector<std::string_view> rows(document.lines.begin(), document.lines.end());
-  if (rows.back().empty())
-    rows.pop_back();
+  const std::vector<std::string_view> rows = rows_typed(document);
   if (!document.standing.empty()) {
     std::vector<std::string_view> was = VP::rows_in(document.standing);
     std::vector<bool> marks;
@@ -1029,9 +1072,13 @@ void Text::compare(Document &document) {
     }
     document.grounds = carried(marks, differing(was, rows), document.lines.size());
   }
-  std::vector<Hunk> unsaved;
-  if (document.changed)
-    unsaved = differing(VP::rows_in(document.disk), rows);
+  const std::vector<Hunk> unsaved = unsaved_of(document);
+  // The person may settle a row both changed by typing the disk's.
+  if (!document.clashes.empty()) {
+    settle(document.clashes, unsaved);
+    if (document.clashes.empty())
+      name_tabs();
+  }
   std::vector<Hunk> uncommitted;
   if (commit)
     uncommitted = differing(VP::rows_in(commit->text), rows);
@@ -1189,6 +1236,30 @@ void Text::tell_saves(VP::Call &call) const {
                                std::chrono::milliseconds(save.at))));
 }
 
+// The rows of a file typed and not written, as a diff from the disk's to them, each under
+// where it is in both, so an agent about to change that file leaves them be; what changed
+// on disk since comes in first, so the rows count from the file as it is.
+void Text::tell_unsaved(VP::Call &call, std::string_view path) {
+  follow(call.files(), call.commands());
+  const auto found = std::ranges::find(_documents, path, &Document::path);
+  if (!found->unnamed && !found->gone && found->changed &&
+      there(call.files(), found->path)) {
+    const std::string disk = call.files().read(found->path);
+    const auto at = static_cast<std::size_t>(found - _documents.begin());
+    if (!disk.empty() && disk != found->disk && take_disk(*found, disk))
+      call.reply(show_both(call.files(), at));
+  }
+  const Document &document = *std::ranges::find(_documents, path, &Document::path);
+  if (!document.changed)
+    return call.reply(
+        std::format("{} holds nothing typed and not written", from_start(path)));
+  call.reply(std::format("{} holds rows typed and not written:", from_start(path)));
+  const std::string rows =
+      told(VP::rows_in(document.disk), rows_typed(document), unsaved_of(document), 0);
+  for (const std::string_view row : VP::rows_in(rows))
+    call.reply(std::string(row));
+}
+
 // The editor as the text part it is, as every editor of a chain is one, for what the
 // editors' contract leaves out.
 Text &text_of(VP_VIEW::Editor &editor) {
@@ -1278,6 +1349,15 @@ void Text::command(VP::Call &call) {
       text_of(*shown).tell_caret(call);
   } else if (call.is(_saves)) {
     tell_saves(call);
+  } else if (call.is(_unwritten)) {
+    const std::string path(call.arguments().empty() ? acted_on().shown()
+                                                    : call.arguments().front());
+    if (VP_VIEW::Editor *const editor = holder(path))
+      text_of(*editor).tell_unsaved(call, path);
+    else
+      call.reply(path.empty()
+                     ? "no file is open"
+                     : std::format("{} is not open in an editor", from_start(path)));
   } else if (call.is(_move)) {
     const std::span<const std::string_view> files = call.arguments();
     VP_VIEW::Editor *const editor = holder(files[0]);
@@ -1693,14 +1773,7 @@ void Text::open(VP::FilePort &files, std::string_view path, VP::File watched) {
   const auto found = std::ranges::find(_documents, path, &Document::path);
   const auto shown = static_cast<std::size_t>(found - _documents.begin());
   if (found == _documents.end()) {
-    std::string text = files.read(path);
-    _documents.push_back({.path = std::string(path),
-                          .crlf = crlf_in(text),
-                          .syntax = syntax_of(path),
-                          .wraps = path.ends_with(prose),
-                          .disk = std::move(text),
-                          .watched = watched});
-    _documents.back().lines = lines_of(_documents.back().disk);
+    _documents.push_back(document_of(path, files.read(path), watched));
   } else if (watched.index != 0) {
     found->watched = watched;
   }
@@ -1735,13 +1808,14 @@ void Text::mark_gone(VP::Cook &frame) {
 }
 
 // A file shown that changed on disk since it was read or written, by a line, as node
-// new's save of a manifest, or by another program, shows as it is there, its caret and
-// rows shown kept as far as it reaches; its edits go, as they were of the text before.
-// One with changes keeps them, which write then refuses to write over. One gone reads as
-// empty, as the file port gives it, and keeps its text, so write force can make it again;
-// one that cannot be read is named once and no longer watched, the editor going on.
-void Text::reread(VP::Cook &frame, Document &document) {
-  if (document.changed || document.watched.index == 0)
+// new's save of a manifest, or by another program, as an agent's edit, has those changes
+// in its text at once, or with rows typed in it, once the file held still. One gone reads
+// as empty, as the file port gives it, and keeps its text, so write force can make it
+// again; one that cannot be read is named once and no longer watched, the editor going
+// on.
+void Text::reread(VP::Cook &frame, std::size_t at) {
+  Document &document = _documents[at];
+  if (document.watched.index == 0)
     return;
   std::string_view text;
   try {
@@ -1752,30 +1826,93 @@ void Text::reread(VP::Cook &frame, Document &document) {
               std::format("{}; the editor shows it as it was read", failure.what()));
     return;
   }
-  if (text.empty() || text == document.disk)
+  const bool same = text.empty() || text == document.disk;
+  const double now = frame.seconds();
+  if (const std::uint64_t version = frame.files().version(document.watched);
+      std::exchange(document.version, version) != version) {
+    document.still_at = now + still_seconds;
+    document.latest_at = std::min(document.latest_at, now + latest_seconds);
+  }
+  if (!same && document.changed && now < std::min(document.still_at, document.latest_at))
     return;
-  document.lines = lines_of(text);
+  document.latest_at = std::numeric_limits<double>::max();
+  if (!same && take_disk(document, text))
+    frame.log(VP::Level::warn, show_both(frame.files(), at));
+}
+
+// The disk's text comes into the one typed so far by rows (shared/Merge.h), as one edit
+// that undo takes out, the rows shown staying where they are. Whether rows changed there
+// that were typed in too, which stay as typed.
+bool Text::take_disk(Document &document, std::string_view text) {
+  const std::size_t before = document.clashes.size();
+  const std::vector<Hunk> taken =
+      take_in(document, lines_of(document.disk), lines_of(text), document.clashes);
+  const bool both = document.clashes.size() > before;
+  if (!document.pieces.empty()) {
+    Piece &top = document.pieces[document.scroll.first()];
+    top.row = row_after(taken, top.row);
+  }
   document.crlf = crlf_in(text);
   document.disk = text;
-  document.restyle = true;
-  document.undone.clear();
-  document.redone.clear();
-  document.saved = 0;
-  document.caret = at(document, document.caret.row, document.caret.column);
-  document.anchor = at(document, document.anchor.row, document.anchor.column);
+  document.compared = false;
+  settle(document.clashes, unsaved_of(document));
+  name_tabs();
+  return both && !document.clashes.empty();
+}
+
+// The rows changed both here and on disk, the disk's after a - and those typed after a +,
+// as a diff in the tab beside the file's, which is not shown, as the person may be
+// typing; kept in the part's own folder, so it opens again with the files. What the log
+// or a refused write says of them.
+std::string Text::show_both(VP::FilePort &files, std::size_t at) {
+  const Document &document = _documents[at];
+  std::vector<Hunk> hunks = unsaved_of(document);
+  std::erase_if(hunks, [&](const Hunk &hunk) {
+    return std::ranges::none_of(document.clashes,
+                                [&](const Hunk &clash) { return meets(clash, hunk); });
+  });
+  const std::filesystem::path path(document.path);
+  const std::string name = from_start(path);
+  const std::string diff = (_library / both_folder /
+                            std::format("{}-{}.diff",
+                                        path.parent_path().filename().string(),
+                                        path.filename().string()))
+                               .lexically_normal()
+                               .string();
+  std::string text = std::format(
+      "--- on disk: {}\n+++ typed, not written: {}\n{}",
+      name,
+      name,
+      told(VP::rows_in(document.disk), rows_typed(document), hunks, rows_around));
+  files.save(diff, text);
+  Document both = document_of(diff, std::move(text), {});
+  std::string said =
+      std::format("{}:{} changed on disk too: the rows typed stay, and the tab {} shows "
+                  "both; write force writes the rows typed, and close force drops them",
+                  name,
+                  hunks.empty() ? 1 : hunks.front().now + 1,
+                  label_of(both));
+  if (!holder(diff)) {
+    _documents.insert(_documents.begin() + static_cast<std::ptrdiff_t>(at) + 1,
+                      std::move(both));
+    _shown += _shown > at ? 1 : 0;
+    name_tabs();
+  }
+  return said;
 }
 
 // A file a line moved is written where it went, as its tab follows it; one deleted, moved
-// by another program, or changed since it was read is not written over unasked: the write
-// would bring a moved node's folder back as a stray, or take back what was saved there
-// (A02).
+// by another program, or changed on disk where it was typed in is not written over
+// unasked: the write would bring a moved node's folder back as a stray, or take back what
+// was saved there (A02). What changed there besides comes into the text first, so the
+// write keeps it.
 void Text::write(VP::Call &call, bool force) {
   follow(call.files(), call.commands());
   if (_documents.empty())
     throw std::runtime_error("no file is open");
+  if (_documents[_shown].unnamed)
+    return begin_name(call, _documents[_shown]);
   Document &document = _documents[_shown];
-  if (document.unnamed)
-    return begin_name(call, document);
   VP::FilePort &files = call.files();
   if (!force) {
     const std::filesystem::path path(document.path);
@@ -1785,17 +1922,25 @@ void Text::write(VP::Call &call, bool force) {
           std::format("{} is gone since it was read, moved or deleted: write force "
                       "makes it again, and close force drops its changes",
                       label_of(document)));
-    if (files.read(document.path) != document.disk)
+    const std::string disk = files.read(document.path);
+    if (disk.empty() && !document.disk.empty()) // or another program is writing it now
       throw std::runtime_error(
-          std::format("{} changed on disk since it was read: write force writes over "
+          std::format("{} is empty on disk since it was read: write force writes over "
                       "that, and close force drops what was typed, so open reads it "
                       "anew",
                       label_of(document)));
+    if (disk != document.disk)
+      take_disk(document, disk);
+    else
+      settle(document.clashes, unsaved_of(document));
+    if (!document.clashes.empty())
+      throw std::runtime_error(show_both(files, _shown));
   }
   std::string text = text_of(document);
   files.save(document.path, text);
   keep_save(document.path);
   document.disk = std::move(text);
+  document.clashes.clear();
   document.changed = false;
   document.gone = false;
   document.saved = document.undone.size();
@@ -1841,6 +1986,7 @@ void Text::write_as(VP::Call &call, std::string_view path, bool force) {
   document.restyle = true;
   document.watched = {}; // of where it was, till the next bind watches it here
   document.disk = std::move(text);
+  document.clashes.clear();
   document.changed = false;
   document.gone = false;
   document.saved = document.undone.size();

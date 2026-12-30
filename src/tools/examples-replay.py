@@ -928,8 +928,9 @@ def examples(scratch: Path) -> list[Example]:
     # editor holding the manifest as new saves it, which it shows as saved. The editor
     # holding a file, typed into, as a line renames its node, renames it, or moves the
     # project, where its tab follows it, so write saves it there; one another program
-    # changes, which it shows as changed, or typed into, keeps for write force, as write
-    # must not write over it; one deleted, whose tab closes, or with changes keeps them for
+    # changes, which it shows as changed, or typed into elsewhere, saves with both, or
+    # typed into at the same place, keeps for write force, a diff of both beside it, as
+    # write must not write over it; one deleted, whose tab closes, or with changes keeps them for
     # write force. A count past the largest is named so, and a script sourcing itself is
     # refused. No line asks for a count the GPU cannot hold: vulpen refuses one before it
     # makes a buffer, but that is tested on lavapipe alone, under a memory cap, as a GPU's
@@ -939,6 +940,9 @@ def examples(scratch: Path) -> list[Example]:
     notes = at(e.copy, "notes.txt")
     # A line typed at a file's start, on a line of its own, so the code after it stays.
     typing = ["input text // typed", "input key down enter", "input key up enter"]
+    # The whole file selected, and right leaves the caret at its end.
+    to_end = [f"input key {step}" for step in ("down control", "down a", "up a",
+                                               "up control", "down right", "up right")]
     loop = scratch / "loop.txt"
     loop.write_text(f"source {loop}\n")
     nest = at(f"{COPY}nest")
@@ -973,8 +977,12 @@ def examples(scratch: Path) -> list[Example]:
         ok("ide: panel focus editor"),
         ok(*typing),
         Step([], elsewhere=at(e.copy, "turn", "Turn.cpp")),
-        no("write", "changed on disk since it was read"),
+        ok("write"),
+        ok(*to_end, *typing),
+        Step([], elsewhere=at(e.copy, "turn", "Turn.cpp")),
+        no("write", "changed on disk too"),
         ok("close force"),
+        ok("close"),  # the diff of both
         ok(f"open {at(e.copy, 'swirl', 'Spin.cpp')}"),
         ok("ide: panel focus editor"),
         ok(*typing),

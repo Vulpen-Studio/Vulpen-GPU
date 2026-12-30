@@ -59,9 +59,11 @@ struct Edited {
 };
 
 constexpr std::size_t indent = 2; // Tab types spaces to a multiple of this column
-// The edits a text keeps to take back, the oldest going past them, so memory stays
-// bounded (A03).
+// The edits a text keeps to take back, and the rows they hold together, the oldest going
+// past either, but never the newest, so memory stays bounded (A03) where a large file is
+// written again and again while it is open too.
 constexpr std::size_t undo_room = 1000;
+constexpr std::size_t undo_rows = 1 << 18;
 
 inline std::pair<Spot, Spot> selection(const Edited &document) {
   return std::minmax(document.caret, document.anchor);
@@ -149,12 +151,23 @@ keep(Edited &document, Change change, std::size_t rows, std::string_view typed) 
     return;
   }
   undone.push_back(std::move(change));
-  if (undone.size() > undo_room) {
-    undone.erase(undone.begin());
-    document.saved = document.saved && *document.saved > 0
-                         ? std::optional<std::size_t>(*document.saved - 1)
-                         : std::nullopt;
-  }
+  const auto rows_of = [](const Change &each) {
+    return each.before.size() + each.after.size();
+  };
+  std::size_t held = 0;
+  for (const Change &each : undone)
+    held += rows_of(each);
+  std::size_t gone = 0;
+  for (;
+       undone.size() - gone > undo_room || (held > undo_rows && gone + 1 < undone.size());
+       ++gone)
+    held -= rows_of(undone[gone]);
+  if (gone == 0)
+    return;
+  undone.erase(undone.begin(), undone.begin() + static_cast<std::ptrdiff_t>(gone));
+  document.saved = document.saved && *document.saved >= gone
+                       ? std::optional<std::size_t>(*document.saved - gone)
+                       : std::nullopt;
 }
 
 // The last edit taken back, or with again the last taken back made again, the caret and

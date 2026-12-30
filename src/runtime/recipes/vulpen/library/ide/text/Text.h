@@ -12,6 +12,7 @@
 #include "shared/Differs.h"
 #include "shared/Edit.h"
 #include "shared/Labels.h"
+#include "shared/Merge.h"
 #include "shared/Paths.h"
 #include "shared/Scroll.h"
 #include "Sources.h"
@@ -21,6 +22,7 @@
 #include <filesystem>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <optional>
 #include <span>
 #include <string>
@@ -75,6 +77,15 @@ struct Document : Edited {
   // The file port's watch of it, from the bind it was opened in or the one after; none
   // before, or once it moved.
   VP::File watched;
+  // The version of it seen last, and when it is taken in: once it held still, as another
+  // program may be half through writing it, or at the latest, as one written all the time
+  // shows too.
+  std::uint64_t version = 0;
+  double still_at = 0.0;
+  double latest_at = std::numeric_limits<double>::max();
+  // The rows of disk that changed there while the person changed them too, as a Hunk's
+  // was, until the text holds the disk's there or is written by force.
+  std::vector<Hunk> clashes;
   // What the margin says of each row, none while nothing differs from the disk nor from
   // the last commit, and where rows went, for the tip that shows them; found anew once
   // compared is false, or the commit's blob or whether it has changes is another than
@@ -160,6 +171,7 @@ class Text final : public VP::Operator, public VP_VIEW::Editor {
   void jump(VP::Call &call, VP_VIEW::Editor &editor);
   void tell_caret(VP::Call &call) const;
   void tell_saves(VP::Call &call) const;
+  void tell_unsaved(VP::Call &call, std::string_view path);
   std::vector<Source> sources(VP::FilePort &files,
                               Listed &listed,
                               const std::string &file,
@@ -212,7 +224,9 @@ class Text final : public VP::Operator, public VP_VIEW::Editor {
                    std::size_t rows);
   void open(VP::FilePort &files, std::string_view path, VP::File watched);
   void mark_gone(VP::Cook &frame);
-  void reread(VP::Cook &frame, Document &document);
+  void reread(VP::Cook &frame, std::size_t at);
+  bool take_disk(Document &document, std::string_view text);
+  std::string show_both(VP::FilePort &files, std::size_t at);
   void follow(VP::FilePort &files, VP::CommandPort &commands);
   void drop(VP::CommandPort &commands, std::size_t at);
   Document take_out(std::size_t at);
@@ -237,6 +251,7 @@ class Text final : public VP::Operator, public VP_VIEW::Editor {
   VP::Command _jump;
   VP::Command _caret;
   VP::Command _saves;
+  VP::Command _unwritten;
   std::string _name; // as the focus names it
   std::string _view; // the one it runs in, where its file param is unset
   std::optional<std::string> _project; // the view its desk is for; none for none
