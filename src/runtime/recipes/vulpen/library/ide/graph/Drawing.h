@@ -171,7 +171,7 @@ private:
         add(between(low + inset, high - inset, VP_VIEW::role("accent")));
       }
     }
-    if (placed.split < static_cast<std::int32_t>(placed.extent.y)) {
+    if (placed.divided) {
       // The divider over its preview, in the accent while the pointer is on it or drags
       // it.
       const float line = scene.sight.divider(at);

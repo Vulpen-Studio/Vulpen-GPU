@@ -73,7 +73,8 @@ Grab corner_grabbed(const Level &level, const Under &under, glm::vec2 from, bool
                            .split = placed[at].split,
                            .split_natural = placed[at].split_natural,
                            .rows_natural = placed[at].rows_natural,
-                           .preview_natural = placed[at].preview_natural});
+                           .preview_natural = placed[at].preview_natural,
+                           .divided = placed[at].divided});
   };
   pulls(under.box);
   for (std::size_t at = 0; was && !under.divider && at < placed.size(); ++at)

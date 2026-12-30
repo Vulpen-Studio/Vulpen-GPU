@@ -266,6 +266,11 @@ void cases(Bench &bench) {
         {"of a box with a preview",
          "graph preview sim.canvas; press sim br; to by 32,80; release; press sim tl; to "
          "by -16,-48; release; graph preview sim.canvas; graph preview sim.canvas"},
+        {"of a box with no rows, its preview right under its name",
+         "cd ../lib; graph preview ../lib/Lib.h; press Lib.h br; to by 48,72; release; "
+         "press Lib.h tl; to by -24,-24; release; press Lib.h 30,20; to by 0,30; "
+         "release; "
+         "graph preview ../lib/Lib.h; graph preview ../lib/Lib.h"},
         {"a corner pressed and let go", "press sim br; release; selected"},
         {"a divider",
          "graph preview sim.canvas; press sim 0,63; to by 0,40; release; press sim 0,62; "

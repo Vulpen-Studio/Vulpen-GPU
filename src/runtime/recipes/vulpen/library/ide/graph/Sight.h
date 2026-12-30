@@ -74,15 +74,16 @@ public:
            static_cast<float>(placed.extent.x) * _eye.zoom() / 2.0f;
   }
 
-  // The part of a box under the divider below its rows, inside its border, on screen,
-  // where its preview shows; none tall for a box showing none.
+  // The part of a box under the divider below its rows, or right under its name for one
+  // with no rows, inside its border, on screen, where its preview shows; none tall for a
+  // box showing none.
   VP_VIEW::Rect pane(std::size_t at) const {
     const Placed &placed = _level.placed(at);
     const float width = static_cast<float>(
         _level.selected(_level.box(at).name) ? selected_width : border_width);
     const glm::vec2 from = on_screen(glm::vec2(placed.at));
     const glm::vec2 to = on_screen(glm::vec2(placed.at + glm::ivec2(placed.extent)));
-    const float top = divider(at) + static_cast<float>(border_width);
+    const float top = divider(at) + static_cast<float>(placed.divided ? border_width : 0);
     return between({from.x + width, std::min(top, to.y - width)},
                    {to.x - width, to.y - width},
                    VP_VIEW::role("panel"));
@@ -199,8 +200,8 @@ public:
           (top || point.y >= high.y - reach))
         return {at, glm::bvec2(left, top)};
       if (const Placed &placed = _level.placed(at);
-          placed.split < static_cast<std::int32_t>(placed.extent.y) && point.x >= low.x &&
-          point.x < high.x && std::abs(point.y - divider(at)) <= divider_reach)
+          placed.divided && point.x >= low.x && point.x < high.x &&
+          std::abs(point.y - divider(at)) <= divider_reach)
         return {.box = at, .corner = std::nullopt, .divider = true};
       if (VP_VIEW::contains(cut(box(at), _area), point))
         return {at, std::nullopt};

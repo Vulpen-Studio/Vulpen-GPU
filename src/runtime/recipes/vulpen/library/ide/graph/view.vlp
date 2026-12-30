@@ -51,8 +51,10 @@
 #              tone/Tone.comp:3-8; none by default. A file's own box shows its rows, as
 #              in a folder, whose path may lead out of the view's, as ../lib/Lib.h. One
 #              of a view inside the desk's own has that view's name before it, as
-#              inner:tone/Tone.comp, and shows while the graph shows that view. A lone .vert or .frag given no range is drawn
-#              alone instead, while stand_ins is set
+#              inner:tone/Tone.comp, and shows while the graph shows that view. A divider
+#              parts the rows from what shows; a box with none shows it right under its
+#              name. A lone .vert or .frag given no range is drawn alone instead, while
+#              stand_ins is set
 #   interact   the node whose box's image takes the pointer's presses and the wheel, as
 #              the output panel's interact gives its picture them, which the toggle at
 #              the right of a box's name sets; none by default

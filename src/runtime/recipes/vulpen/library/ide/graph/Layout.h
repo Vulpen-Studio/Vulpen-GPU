@@ -112,6 +112,9 @@ struct Placed {
   std::int32_t split_natural = 0;
   std::int32_t rows_natural = 0;
   std::int32_t preview_natural = 0;
+  // Whether a divider parts its rows from the preview under them; not of a box with no
+  // rows, whose preview starts right under its name.
+  bool divided = false;
 };
 
 // What a box shows under its rows, as the graph's previews param asks: an image, or so
@@ -220,11 +223,13 @@ public:
   }
   // The middle of a box's row from its top, the row standing for the rest for one it
   // lists past those it shows, or of its last row shown where it is made smaller than
-  // its rows, above its preview, so a curve to a row cut off lands on the box.
+  // its rows, above its preview, so a curve to a row cut off lands on the box; never
+  // above its name's.
   float row_in(std::size_t box, std::size_t row, glm::uvec2 cell) const {
+    const float last = static_cast<float>(_placed[box].split) - static_cast<float>(pad) -
+                       static_cast<float>(cell.y) / 2.0f;
     return std::min(row_y(slot_of(_placed[box], row), cell),
-                    static_cast<float>(_placed[box].split) - static_cast<float>(pad) -
-                        static_cast<float>(cell.y) / 2.0f);
+                    std::max(row_y(title_row, cell), last));
   }
 
   // How tall the rows' part of a box as tall as total may be with a preview under it, as
@@ -355,10 +360,16 @@ private:
     placed.split_natural = static_cast<std::int32_t>(placed.extent.y);
     placed.rows_natural = static_cast<std::int32_t>(placed.natural.y);
     // While it shows a preview, its rows as tall as a drag on its divider or a corner
-    // left them; its size is its own without one.
+    // left them; its size is its own without one. With no rows, only its name's band
+    // stays above the preview.
     const auto kept =
         wants.any() ? arranged.previews.find(shown.name) : arranged.previews.end();
-    if (kept != arranged.previews.end())
+    placed.divided = wants.any() && shown.rows != 0;
+    if (wants.any() && !placed.divided) {
+      placed.split_natural = pad + static_cast<std::int32_t>(cell.y);
+      placed.extent.y = static_cast<std::uint32_t>(placed.split_natural);
+      placed.least.y = placed.extent.y;
+    } else if (kept != arranged.previews.end())
       placed.extent.y = static_cast<std::uint32_t>(
           std::max(kept->second.x, static_cast<std::int32_t>(placed.least.y)));
     if (sized != arranged.sizes.end() || kept != arranged.previews.end())
@@ -405,8 +416,8 @@ private:
     placed.preview_natural = std::max(least, starts);
     const std::int32_t preview = std::max(least, kept.value_or(placed.preview_natural));
     placed.extent.y = static_cast<std::uint32_t>(placed.split + preview);
-    placed.natural.y =
-        static_cast<std::uint32_t>(placed.rows_natural + placed.preview_natural);
+    placed.natural.y = static_cast<std::uint32_t>(
+        (placed.divided ? placed.rows_natural : placed.split) + placed.preview_natural);
     placed.least.y += static_cast<std::uint32_t>(least);
   }
 

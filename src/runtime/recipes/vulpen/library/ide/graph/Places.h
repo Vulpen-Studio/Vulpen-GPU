@@ -60,6 +60,7 @@ struct Pulled {
   std::int32_t split_natural = 0;
   std::int32_t rows_natural = 0;
   std::int32_t preview_natural = 0;
+  bool divided = false;
 };
 
 // The one owner of what a person arranged: a change is remembered before it is made, and
@@ -199,9 +200,10 @@ public:
 
   // A box showing a preview, as a corner pulls it from one rect to another: a top corner
   // moves the top of its rows' part, a bottom one the bottom of its preview, so what lies
-  // at the edge pulled grows. Its width is its own, previewing or not, kept with its
-  // size; the heights of its rows and its preview are kept apart, so the box is as it was
-  // once the preview goes. Each leaves the .ini where it is as the box starts.
+  // at the edge pulled grows, and of a box with no rows its preview alone. Its width is
+  // its own, previewing or not, kept with its size; the heights of its rows and its
+  // preview are kept apart, so the box is as it was once the preview goes. Each leaves
+  // the .ini where it is as the box starts.
   void share(const std::string &box,
              const Pulled &pulled,
              glm::ivec2 from,
@@ -212,9 +214,11 @@ public:
     const std::int32_t rows_least = least_of(cell).y;
     const std::int32_t total = end.y - from.y;
     const std::int32_t below = pulled.extent.y - pulled.split;
-    const std::int32_t split = std::clamp(top ? total - below : pulled.split,
-                                          rows_least,
-                                          std::max(rows_least, total - least));
+    const std::int32_t split = pulled.divided
+                                   ? std::clamp(top ? total - below : pulled.split,
+                                                rows_least,
+                                                std::max(rows_least, total - least))
+                                   : pulled.split;
     const auto sized = _arranged.sizes.find(box);
     size(box,
          {end.x - from.x,
