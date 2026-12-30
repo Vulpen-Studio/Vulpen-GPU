@@ -1212,7 +1212,8 @@ void cases(Bench &bench) {
   // What each pass of a frame took on the GPU, by its place among the frame's passes, as
   // the engine reads it once the frame's fence passed: wave's two dispatches timed, then
   // the first with no time, as a draw given nothing records none, then both again, then
-  // a frame of a GPU with no timestamps, which leaves them as they were.
+  // a frame of a GPU with no timestamps, which leaves them as they were; and a frame it
+  // rests in, whose places other views' passes have, which leaves them so too.
   bench.check("Schedule.cpp/Schedule::time", [](Rows &rows) {
     const std::filesystem::path folder = planted(rows, {});
     copy_built(rows.repo() / "projects/wave", folder / "wave");
@@ -1231,13 +1232,17 @@ void cases(Bench &bench) {
             std::string_view what;
             std::vector<float> took;
             std::vector<std::uint32_t> barriers;
+            bool rests = false;
           };
           const std::vector<Frame> frames{
               {"both timed", {0.5f, 0.25f}, {0, 1}},
               {"the first with no time", {none, 0.5f}, {2, 0}},
               {"both again, the second with no count", {1.0f, 0.5f}, {3}},
-              {"no timestamps", {}, {}}};
-          for (const auto &[what, took, barriers] : frames) {
+              {"no timestamps", {}, {}},
+              {"both again", {1.0f, 0.5f}, {1, 1}},
+              {"at rest, two of another view", {8.0f, 9.0f}, {5, 6}, true}};
+          for (const auto &[what, took, barriers, rests] : frames) {
+            schedule.rest(rests);
             schedule.time(took, barriers);
             text += std::string(what) + ":";
             for (const Cost &cost : schedule.costs())

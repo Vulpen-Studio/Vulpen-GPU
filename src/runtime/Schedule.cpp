@@ -1043,11 +1043,12 @@ const Buffer &Schedule::indirect_for(const Bound &bound) {
 }
 
 // A node keeps what it cost through a rebuild, as an edit changes nothing it does, so
-// its smoothed times go on from where they were; and says why it is left out, as its
-// errors are all made by now, and whether it only waits, as the log says them below, or
-// with none its first warning. Its own log level holds for its box as for the log (V09):
-// a node at log = error shows no warning, as a stage that draws nothing on purpose; an
-// error shows at every level.
+// its smoothed times go on from where they were, and its barriers while the same nodes
+// run in the same order, so a view at rest tells them; and says why it is left out, as
+// its errors are all made by now, and whether it only waits, as the log says them below,
+// or with none its first warning. Its own log level holds for its box as for the log
+// (V09): a node at log = error shows no warning, as a stage that draws nothing on
+// purpose; an error shows at every level.
 void Schedule::cost_from(const Schedule *replaced) {
   _costs.reserve(_bound.size());
   for (const Bound &bound : _bound) {
@@ -1064,6 +1065,8 @@ void Schedule::cost_from(const Schedule *replaced) {
     _costs[at].runs = true;
   if (!replaced)
     return;
+  const bool same =
+      std::ranges::equal(_costs, replaced->_costs, {}, &Cost::node, &Cost::node);
   for (Cost &cost : _costs) {
     const auto old = std::ranges::find(replaced->_costs, cost.node, &Cost::node);
     if (old == replaced->_costs.end())
@@ -1074,6 +1077,7 @@ void Schedule::cost_from(const Schedule *replaced) {
     cost.gpu = old->gpu;
     cost.gpu_last = old->gpu_last;
     cost.timed = old->timed && cost.runs;
+    cost.barriers = same && cost.runs ? old->barriers : 0;
   }
 }
 
@@ -1133,8 +1137,12 @@ std::vector<Copy> Schedule::take_copies() {
   return std::exchange(_copies, {});
 }
 
+// A view at rest gives a frame no pass, so its costs stay as its last frame left them:
+// where its passes stood among a frame's, other views' stand now.
 void Schedule::rest(bool rests) {
   _resting = rests;
+  if (rests)
+    _landed.clear();
 }
 
 bool Schedule::resting() const {
