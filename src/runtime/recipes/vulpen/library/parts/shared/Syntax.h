@@ -18,12 +18,14 @@ namespace {
 
 // How a file's text is told apart: C++ and GLSL, which nodes are written in, by their
 // kinds of words; a manifest or an .ini by its keys; Python, CMake and shell, which the
-// tooling is written in (RC00), by theirs; any other not at all.
-enum class Syntax : std::uint8_t { plain, code, keyed, python, cmake, shell };
+// tooling is written in (RC00), by theirs; a diff by its rows, those added and those
+// removed; any other not at all.
+enum class Syntax : std::uint8_t { plain, code, keyed, python, cmake, shell, diff };
 
 // What a row leaves open at its end, so the next row starts inside it: a block comment,
-// or a string in three quotes, as Python's.
-enum class Open : std::uint8_t { none, comment, double_quotes, single_quotes };
+// or a string in three quotes, as Python's; in a diff, the rows of a hunk, where a row
+// reading --- is one removed and no file's name.
+enum class Open : std::uint8_t { none, comment, double_quotes, single_quotes, hunk };
 
 // The words of each syntax, and the files of each, a blank before and after each, so a
 // word is found whole.
@@ -51,6 +53,8 @@ constexpr std::string_view shell_keywords =
 constexpr std::string_view coded =
     " .cpp .h .hpp .cc .c .glsl .vert .tesc .tese .geom .frag .comp ";
 constexpr std::string_view keyed = " .vlp .ini ";
+constexpr std::string_view diffs = " .diff .patch ";
+constexpr std::string_view hunk_mark = "@@"; // what starts a hunk's head
 constexpr std::string_view cmake_file = "CMakeLists.txt";
 constexpr std::string_view exponents = "eEpP"; // a sign after one goes on a number
 // What a shell names a variable with that is no name: $1, $#, $? and the like.
@@ -84,6 +88,8 @@ Syntax syntax_of(std::string_view path) {
     return Syntax::code;
   if (listed(keyed, extension))
     return Syntax::keyed;
+  if (listed(diffs, extension))
+    return Syntax::diff;
   if (extension == ".py")
     return Syntax::python;
   if (extension == ".cmake" || file.filename() == cmake_file)
@@ -212,9 +218,9 @@ std::size_t closed_at(std::string_view row, std::size_t from, Open &open) {
 }
 
 // What starts a comment that runs to the row's end: // in code, # in the others; none in
-// a file of no syntax.
+// a file of no syntax, nor in a diff.
 std::string_view line_comment(Syntax syntax) {
-  if (syntax == Syntax::plain)
+  if (syntax == Syntax::plain || syntax == Syntax::diff)
     return {};
   return syntax == Syntax::code ? "//" : "#";
 }
@@ -229,12 +235,35 @@ bool comment_at(std::string_view row, std::size_t at, Syntax syntax) {
          (!letter(row[at - 1]) && !digit(row[at - 1]));
 }
 
+// A diff's row, whole in one role, and what it leaves open: in a hunk, a row added green,
+// one removed red and one of both files as text; a hunk's head and what names the files
+// muted, and git's word that a file ends in no break. A hunk ends at the first row that
+// starts as none of its rows does, as the next file's.
+std::pair<std::uint32_t, Open> diff_row(std::string_view row, Open open) {
+  if (row.starts_with(hunk_mark))
+    return {VP_VIEW::role("muted"), Open::hunk};
+  const char first = row.empty() ? ' ' : row.front(); // some tools trim a blank row
+  if (open == Open::hunk && first == '+')
+    return {VP_VIEW::role("string"), open};
+  if (open == Open::hunk && first == '-')
+    return {VP_VIEW::role("error"), open};
+  if (open == Open::hunk && first == ' ')
+    return {VP_VIEW::role("text"), open};
+  return {VP_VIEW::role("muted"), first == '\\' ? open : Open::none};
+}
+
 // Hands each run of the row in one role to each, as from, to and the role, in order and
 // with every byte in one; returns what is open at the row's end. The comments, a
 // directive, a Python decorator or a variable, quotes, numbers, and the words by their
 // kind; in a manifest or an .ini, the first word of a row, its key or its section.
 template <class Each>
 Open scan(std::string_view row, Syntax syntax, Open open, Each each) {
+  if (syntax == Syntax::diff) {
+    const auto [role, left] = diff_row(row, open);
+    if (!row.empty())
+      each(0, row.size(), role);
+    return left;
+  }
   const std::size_t first = row.find_first_not_of(" \t");
   bool key = true; // no word of the row came yet
   std::size_t at = 0;
