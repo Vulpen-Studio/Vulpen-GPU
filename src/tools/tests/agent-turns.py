@@ -702,6 +702,21 @@ def works_in_the_repository(scratch: Scratch) -> None:
         {"folder": str(scratch.box), "start": str(scratch.chats)}), str(scratch.chats))
 
 
+def long_words_are_no_paths(scratch: Scratch) -> None:
+    """A line shown names its files from where Vulpen started, and what no file is named
+    stays as written, a fenced block in a here-document and a span longer than a name may
+    be too: neither ends the turn."""
+    work, start = str(scratch.top), str(scratch.box)
+    (scratch.top / "deep").mkdir()
+    (scratch.top / "deep" / "x.txt").write_text("x", encoding="utf-8")
+    here = "cat > y.md <<'EOF'\n```sh\nrun deep/x.txt.sh\n" + "a word. " * 60 + "end.sh\n```\nEOF"
+    expect("a fenced block", agent.from_start(here, start, work), here)
+    long = "echo `" + "x" * 300 + ".md`"
+    expect("a long span", agent.from_start(long, start, work), long)
+    expect("a file", agent.from_start("cat deep/x.txt", start, work),
+           f"cat {agent.shortened(str(scratch.top / 'deep' / 'x.txt'), start)}")
+
+
 def fork_starts_from_its_parent(scratch: Scratch) -> None:
     """A forked conversation's first turn resumes the session it forks under an id of its
     own; once it has one, its turns resume that, as any conversation's do."""
@@ -1174,6 +1189,7 @@ def remote_waits_for_settings(scratch: Scratch) -> None:
 
 
 CASES = [works_in_the_repository, fence_refuses, lines_judged_as_sent,
+         long_words_are_no_paths,
          fork_starts_from_its_parent,
          remote_and_back, remote_without_link, limit_said_once, left_run_awaited,
          tool_waits_through_restart, turn_outlives_its_run, turn_ends_with_its_process,
