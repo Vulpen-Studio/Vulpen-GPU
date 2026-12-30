@@ -949,7 +949,7 @@ def examples(scratch: Path) -> list[Example]:
         no(f"rename {nest}/ {at(f'{COPY}nested')}/", "view re-nest-inner's folder"),
         ok("view close re-nest-inner", f"remove force {nest}/"),
         no("view remove re-nest", "no project is named re-nest"),
-        no("view remove ../src", "so it is no project, and view remove leaves it"),
+        no(f"view remove {ROOT / 'src'}", "so it is no project, and view remove leaves it"),
         ok(f"view new {e.copy}"),
         ok("open"),
         ok("new spin/Spin.comp spin/Spin.cpp turn/Turn.comp turn/Turn.cpp"),

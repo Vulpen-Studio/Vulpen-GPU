@@ -1692,7 +1692,7 @@ SEEN = [
          ["view add other {tree}/projects/bf-one/view.vlp"], ("ide", "bf-one"),
          refused="bf-one"),
     Seen("a project hosted from a script by ../, beside the script", State("ide"),
-         ["source ../decoy/host.txt"], ("ide", "bf-x")),
+         ['source "{decoy}/host.txt"'], ("ide", "bf-x")),
     Seen("the ide closed, then quit restart", State("ide"),
          ["view close ide", "@restart"], ()),
     Seen("view close of the current view, then view load", PROJECT,
