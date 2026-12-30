@@ -788,36 +788,34 @@ struct Desk {
     return {};
   }
 
+  // The first of a chain's members a test picks; none for none, or with no chain.
+  template <class Members, class Test>
+  static typename Members::value_type picked(const Members *members, Test test) {
+    if (!members)
+      return nullptr;
+    const auto found = std::ranges::find_if(*members, test);
+    return found == members->end() ? nullptr : *found;
+  }
+
   // The editor whose tabs a panel's content hands on; none for none.
   VP_VIEW::Editor *editor_of(const Content &content) const {
-    if (!editors)
-      return nullptr;
-    const auto found = std::ranges::find_if(*editors, [&](const VP_VIEW::Editor *editor) {
+    return picked(editors, [&](const VP_VIEW::Editor *editor) {
       return editor->name() == content.tabs.node;
     });
-    return found == editors->end() ? nullptr : *found;
   }
 
   // The terminal whose tabs a panel's content hands on; none for none.
   VP_VIEW::Terminal *terminal_in(const Content &content) const {
-    if (!terminals)
-      return nullptr;
-    const auto found =
-        std::ranges::find_if(*terminals, [&](const VP_VIEW::Terminal *terminal) {
-          return terminal->name() == content.tabs.node;
-        });
-    return found == terminals->end() ? nullptr : *found;
+    return picked(terminals, [&](const VP_VIEW::Terminal *terminal) {
+      return terminal->name() == content.tabs.node;
+    });
   }
 
   // The terminal a node a panel holds is, or has inside it; none for none.
   VP_VIEW::Terminal *terminal_under(std::string_view node) const {
-    if (!terminals)
-      return nullptr;
-    const auto found =
-        std::ranges::find_if(*terminals, [&](const VP_VIEW::Terminal *terminal) {
-          return VP::within(terminal->name(), node);
-        });
-    return found == terminals->end() ? nullptr : *found;
+    return picked(terminals, [&](const VP_VIEW::Terminal *terminal) {
+      return VP::within(terminal->name(), node);
+    });
   }
 
   // Whether it sits in a node inside the view's top node, as a desk's docking does in
@@ -859,24 +857,19 @@ struct Desk {
 
   // The graph whose tabs a panel's content hands on; none for none.
   const VP_VIEW::Graph *graph_of(const Content &content) const {
-    if (!graphs)
-      return nullptr;
-    const auto found = std::ranges::find_if(*graphs, [&](const VP_VIEW::Graph *graph) {
+    return picked(graphs, [&](const VP_VIEW::Graph *graph) {
       return graph->name() == content.tabs.node;
     });
-    return found == graphs->end() ? nullptr : *found;
   }
 
   // The terminal a graph's place reaches, or the terminal named itself, by its node;
   // empty for none.
   std::string terminal_of(std::string_view graph) const {
-    if (!terminals)
-      return {};
-    const auto found =
-        std::ranges::find_if(*terminals, [&](const VP_VIEW::Terminal *terminal) {
+    const VP_VIEW::Terminal *const found =
+        picked(terminals, [&](const VP_VIEW::Terminal *terminal) {
           return terminal->graph() == graph || terminal->name() == graph;
         });
-    return found == terminals->end() ? std::string() : (*found)->name();
+    return found ? found->name() : std::string();
   }
 };
 
