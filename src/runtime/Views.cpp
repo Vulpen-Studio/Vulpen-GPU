@@ -1143,7 +1143,7 @@ void Views::relist() {
 void Views::reread(Hosted &hosted) {
   if (!app(hosted)) {
     const CommandLog::Mark mark{hosted.name, hosted.marked};
-    return read_again(hosted, _port.session().after(std::span(&mark, 1), {}));
+    return read_again(hosted, _port.session().after(std::span(&mark, 1), {}), true);
   }
   std::string carried;
   try {
@@ -1159,14 +1159,14 @@ void Views::reread(Hosted &hosted) {
                                   hosted.current().file.string(),
                                   failure.what()));
   }
-  read_again(hosted, carried);
+  read_again(hosted, carried, true);
 }
 
 void Views::as_file(std::string_view name) {
   Hosted *const found = hosted(name);
   if (!found || !app(*found))
     return;
-  read_again(*found, {});
+  read_again(*found, {}, false);
   _wiring.log.write(Level::warn,
                     Tag::run,
                     std::format("restart: {} comes back as {} holds it, as a line of it "
@@ -1178,21 +1178,40 @@ void Views::as_file(std::string_view name) {
 // The manifest as it is now, and over it the lines given. Hosting follows once they all
 // ran, so no view goes and comes back anew between two of them. Throws, the view left as
 // it runs, for a manifest that does not load, or that names a view which cannot be
-// hosted.
-void Views::read_again(Hosted &hosted, std::string_view unsaved) {
+// hosted; and, where the view keeps what runs, for one that would close a view a command
+// hosted in it, as the ide the arguments name, by refusing the line that hosts it, as
+// once a node takes its name, or, of an app, the window, so an edit never takes away
+// what a person works in. Whoever means it closes the view, or starts anew.
+void Views::read_again(Hosted &hosted, std::string_view unsaved, bool keeps) {
   auto view = std::make_unique<View>(read(_wiring.log, hosted.current().file));
   auto flat = flat_of(*view, _recipes, _wiring.views, nullptr);
   auto as_read = std::make_unique<View>(*view);
   const View before = hosted.current();
+  const bool shown = keeps && app(hosted) && shows();
   std::unique_ptr<View> was = std::exchange(hosted.edited, std::move(view));
   std::unique_ptr<View> was_flat = std::exchange(hosted.edited_flat, std::move(flat));
   try {
-    for (const std::string &refused : _port.replay(unsaved))
+    const std::vector<std::string> refused = _port.replay(unsaved);
+    const auto holds = [](const View &of, const Child &child) {
+      return std::ranges::find(of.children, child.name, &Child::name) !=
+             of.children.end();
+    };
+    if (keeps && !refused.empty())
+      for (const Child &child : before.children)
+        if (!holds(hosted.current(), child) && !holds(*hosted.as_read, child))
+          fail("{} read again would close {}, as its line is refused: {}",
+               hosted.current().file.string(),
+               child.name,
+               joined(refused, "; "));
+    if (shown && !shows())
+      fail("{} read again would close the window, as no node would draw into it",
+           hosted.current().file.string());
+    for (const std::string &line : refused)
       _wiring.log.write(Level::warn,
                         Tag::mod,
                         std::format("{} read again: {}, so it is not replayed",
                                     hosted.current().file.string(),
-                                    refused));
+                                    line));
     follow(hosted.name, hosted.current());
   } catch (...) {
     hosted.edited = std::move(was);

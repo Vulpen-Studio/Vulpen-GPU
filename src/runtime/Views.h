@@ -247,7 +247,7 @@ private:
   void write(Hosted &hosted);
   void reload(Hosted &hosted);
   void reread(Hosted &hosted);
-  void read_again(Hosted &hosted, std::string_view unsaved);
+  void read_again(Hosted &hosted, std::string_view unsaved, bool keeps);
 
   const Wiring &_wiring;
   Commands &_port; // which says the view a command addresses, and the current view

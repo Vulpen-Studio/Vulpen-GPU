@@ -1101,6 +1101,25 @@ void cases(Bench &bench) {
            Level::warn,
            {"join"});
   });
+  // An app's manifest changed so that a node takes the name of the view a command hosted
+  // in it, as the ide in the cli: refused, both running on, till it reads well again.
+  bench.check("Views.cpp/frames, an edit that would close a hosted view", [](Rows &rows) {
+    const std::string head =
+        "#write recipes/vulpen/app/view.vlp [manifest]\nversion = 1\n"
+        "\n[node \"a\"]\nrecipe = join\n\n[node \"";
+    framed(rows,
+           {"recipes/vulpen/app/view.vlp=[manifest]\nversion = 1\n",
+            "recipes/vulpen/panel/view.vlp=[manifest]\nversion = 1\n\n[node \"b\"]\n"
+            "recipe = join\n"},
+           {"view add app ../recipes/vulpen/app/view.vlp",
+            "app: view add panel ../recipes/vulpen/panel/view.vlp",
+            head + "panel\"]\nrecipe = join\n",
+            "#reload library",
+            head + "c\"]\nrecipe = join\n",
+            "#reload library"},
+           Level::error,
+           {"join"});
+  });
   // A picture of a person's shows while a view runs that is none of vulpen's own apps:
   // not in the app started alone, nor beside a project resting as the panel that takes
   // its window reads nothing; the project shown again, or a part run as a view, is one.
@@ -1230,6 +1249,7 @@ void cases(Bench &bench) {
                                "Views.cpp/frames, undo brings back what is written there",
                                "Views.cpp/frames, undo of a close its file refuses",
                                "Views.cpp/frames, an app's manifest read again",
+                               "Views.cpp/frames, an edit that would close a hosted view",
                                "Views.cpp/frames, apps alone and pictures of a person's",
                                "Views.cpp/frames, images shown and cleared",
                                "Views.cpp/frames, another view's image asked",
