@@ -144,8 +144,8 @@ void move_divider(Grab &grab, const Ground &ground, glm::vec2 to) {
   const Pulled &pulled = grab.pulled.front();
   const float wanted =
       static_cast<float>(pulled.split) + (to.y - grab.from.y) / ground.eye.zoom();
-  const std::int32_t split = Layout::split_near(
-      pulled.rows_natural, pulled.extent.y, wanted, ground.level.cell());
+  const std::int32_t split =
+      split_near(pulled.rows_natural, pulled.extent.y, wanted, ground.level.cell());
   const glm::ivec2 from = pulled.at;
   Pulled shared = pulled;
   shared.split = split;

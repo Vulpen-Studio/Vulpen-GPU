@@ -237,6 +237,7 @@ void cases(Bench &bench) {
          "press sim; to by 1,1; to by 40,30; to by 37,-9; release; press draw; to by "
          "-90,64; release; arrange"},
         {"a wobble is a press", "press sim; to by 2,0; release; selected"},
+        {"a box across two columns", "press lone; to by 72,0; release"},
         {"along one way",
          "hold shift; press lone; to by 60,20; to by 0,90; free shift; to by 1,1; "
          "release"},

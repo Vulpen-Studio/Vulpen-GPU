@@ -408,8 +408,8 @@ private:
       const auto word_role = [&](const BoxRow &row) {
         return heated ? VP_VIEW::role("text") : row.role;
       };
-      for (std::size_t slot = 0; slot < Layout::shown_rows(placed); ++slot) {
-        const std::size_t row = Layout::row_at(placed, slot);
+      for (std::size_t slot = 0; slot < shown_rows(placed); ++slot) {
+        const std::size_t row = row_at(placed, slot);
         const glm::vec2 left =
             text + glm::vec2(0.0f, static_cast<float>((slot + 1) * cell.y));
         if (row == more_row) {

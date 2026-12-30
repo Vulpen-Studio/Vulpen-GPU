@@ -164,7 +164,7 @@ public:
     const std::size_t listed_end = placed.list_from + placed.listed;
     const bool cut =
         found->first >= listed_end && found->first < listed_end + placed.more;
-    if (cut || Layout::slot_of(placed, found->first) >= Layout::shown_rows(placed))
+    if (cut || slot_of(placed, found->first) >= shown_rows(placed))
       return std::pair{title_row, false};
     return found;
   }
@@ -248,8 +248,7 @@ public:
     if (slot < 0.0f)
       return title_row;
     const auto shown = static_cast<std::size_t>(slot);
-    return shown < Layout::shown_rows(placed) ? Layout::row_at(placed, shown)
-                                              : _level.box(at).rows;
+    return shown < shown_rows(placed) ? row_at(placed, shown) : _level.box(at).rows;
   }
 
   // Whether a point is on a row's text: from the box's left edge to its last letter
