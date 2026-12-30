@@ -156,9 +156,10 @@ public:
     };
     _costs["game"] = {
         {.node = "sim", .cpu = 0.25f, .gpu = 1.5f, .cooks = true, .runs = true},
-        {.node = "draw", .gpu = 0.5f, .runs = true, .timed = true},
+        {.node = "draw", .gpu = 0.5f, .runs = true, .timed = true, .barriers = 1},
         {.node = "draw.shade",
          .runs = true,
+         .barriers = 1,
          .problem = "Shade.comp:2: a word it does not know"}};
     _names.emplace_back(graph_node);
     if (two)

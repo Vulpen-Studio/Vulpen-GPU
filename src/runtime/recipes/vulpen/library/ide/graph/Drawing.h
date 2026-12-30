@@ -358,10 +358,31 @@ private:
                   _over,
                   written);
       };
+      // While the boxes show their steps, its own at the right end of the band of its
+      // name, left of the interact toggle there, and the name ends a cell before it.
+      const std::vector<Weight> &weights = scene.heating.weights;
+      float title_end = end;
+      if (scene.heating.heat.on == Heat::On::steps && at < weights.size() &&
+          weights[at].step != 0) {
+        _step = steps_text(weights[at]);
+        const float toggle = scene.sight.toggle(at)
+                                 ? static_cast<float>(pad) + static_cast<float>(cell.y)
+                                 : 0.0f;
+        const float right = end - toggle;
+        const glm::vec2 from(right - static_cast<float>(_step.size()) * wide, text.y);
+        title_end = std::max(text.x, from.x - wide);
+        write_row(scene,
+                  scene.sight.on_screen(from),
+                  _step,
+                  VP_VIEW::role("text"),
+                  room(right),
+                  _over,
+                  written);
+      }
       fit(_title,
           scene.level.box(at).title,
           static_cast<std::size_t>(
-              std::max(end - text.x -
+              std::max(title_end - text.x -
                            static_cast<float>(
                                mark && mark->first == title_row ? shown_mark : 0) *
                                wide,
@@ -371,15 +392,15 @@ private:
                 scene.sight.on_screen(text),
                 _title,
                 VP_VIEW::role("text"),
-                room(end),
+                room(title_end),
                 _over,
                 written);
       if (mark && mark->first == title_row)
-        arrow(
-            text + glm::vec2(static_cast<float>(_title.size()) * wide, 0.0f), " <", end);
+        arrow(text + glm::vec2(static_cast<float>(_title.size()) * wide, 0.0f),
+              " <",
+              title_end);
       const std::span<const BoxRow> rows = scene.level.rows(at);
       // Over the heat's fill every row is plain text, as its own color would not read.
-      const std::vector<Weight> &weights = scene.heating.weights;
       const bool heated =
           at < weights.size() &&
           fill_of(weights[at], scene.heating.heat, scene.heating.most).role !=
@@ -652,6 +673,7 @@ private:
   std::vector<VP_VIEW::Rect> _covers;
   std::vector<VP_VIEW::Rect> _over;
   std::string _title;
+  std::string _step; // as its name's band shows it
   std::string _more;
 };
 

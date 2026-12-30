@@ -6,6 +6,7 @@
 #include "shared/Costs.h"
 #include "shared/Paths.h"
 #include "Boxes.h"
+#include "Steps.h"
 
 #include <algorithm>
 #include <array>
@@ -31,18 +32,19 @@ namespace {
 // "For our God is a consuming fire." Hebrews 12:29
 
 // What the boxes show the cost of, as the heat param names it: the GPU's or the CPU's,
-// against the costliest box beside it, or against a budget in milliseconds; or a column
-// of the table the table param names, a number a file, as its lines or those no test
-// runs, against the most of the boxes or a budget alike.
+// against the costliest box beside it, or against a budget in milliseconds; or which step
+// of the frame they run in, from the first to the last; or a column of the table the
+// table param names, a number a file, as its lines or those no test runs, against the
+// most of the boxes or a budget alike.
 struct Heat {
-  enum class On : std::uint8_t { none, gpu, cpu, table };
+  enum class On : std::uint8_t { none, gpu, cpu, steps, table };
   On on = On::none;
   float budget = 0.0f; // none: the costliest box beside it
 
   bool operator==(const Heat &) const = default;
 };
 // By Heat::On past none, as the param and the buttons name them.
-constexpr auto heat_names = std::to_array<std::string_view>({"gpu", "cpu"});
+constexpr auto heat_names = std::to_array<std::string_view>({"gpu", "cpu", "steps"});
 // The theme's ramp, from what costs least to what costs most.
 constexpr std::array ramp{VP_VIEW::role("cold"),
                           VP_VIEW::role("cool"),
@@ -50,8 +52,8 @@ constexpr std::array ramp{VP_VIEW::role("cold"),
                           VP_VIEW::role("warm"),
                           VP_VIEW::role("hot")};
 
-// gpu or cpu, or with a table any other word, a column of it; each alone or with a
-// budget after a colon, as gpu:2.5; anything else is a mistake, named (A02).
+// gpu, cpu or steps, or with a table any other word, a column of it; each but steps alone
+// or with a budget after a colon, as gpu:2.5; anything else is a mistake, named (A02).
 Heat heat_of(std::string_view text, bool tabled) {
   const std::size_t colon = text.find(':');
   const std::string_view word = text.substr(0, colon);
@@ -64,14 +66,14 @@ Heat heat_of(std::string_view text, bool tabled) {
   bool fits = heat.on != Heat::On::none;
   if (colon != std::string_view::npos) {
     heat.budget = VP::number_in<float>(text.substr(colon + 1)).value_or(0.0f);
-    fits = fits && heat.budget > 0.0f;
+    fits = fits && heat.budget > 0.0f && heat.on != Heat::On::steps;
   }
   if (!fits)
     throw std::runtime_error(
         std::format("param heat = {}: the heat is gpu or cpu, against the costliest box "
                     "beside each, or either with a budget in milliseconds after a colon, "
-                    "as gpu:2.5; with a table param, a column of the table too, by its "
-                    "name or its number",
+                    "as gpu:2.5; or steps, which step of the frame each runs in; with a "
+                    "table param, a column of the table too, by its name or its number",
                     text));
   return heat;
 }
@@ -82,10 +84,20 @@ Heat heat_of(std::string_view text, bool tabled) {
 // are measured. A table's numbers are of files, so there a file's box weighs its own
 // rows, a node's those of the files it lists, and a folder's those of every file in it.
 
+// Of the steps the first's is 0, so the ramp runs from the first to the last.
 float shown(const Weight &weight, Heat heat) {
-  return heat.on == Heat::On::gpu   ? weight.gpu
-         : heat.on == Heat::On::cpu ? weight.cpu
-                                    : weight.listed;
+  return heat.on == Heat::On::gpu     ? weight.gpu
+         : heat.on == Heat::On::cpu   ? weight.cpu
+         : heat.on != Heat::On::steps ? weight.listed
+                                      : static_cast<float>(std::max(weight.step, 1u) - 1);
+}
+
+// The steps a box's passes run in, as its name's band shows them: one alone, or of a box
+// holding several, the first and the last.
+std::string steps_text(const Weight &weight) {
+  return weight.step == weight.last_step
+             ? std::format("{}", weight.step)
+             : std::format("{}-{}", weight.step, weight.last_step);
 }
 
 // A row's cell, tabs between them, the path's 0; empty past the last.
@@ -161,10 +173,20 @@ public:
         count_view(boxes, view);
       else
         count_folders(frame, boxes, top);
+      follow_steps(frame, top.empty() ? view_walked(view) : no_box);
       _stale = false;
     }
-    for (const Counted &counted : _counted)
-      add(weights[counted.box], _walked[counted.view].costs[counted.cost]);
+    if (_stepped != no_box)
+      steps.count(_walked[_stepped].costs);
+    for (const Counted &counted : _counted) {
+      Weight &weight = weights[counted.box];
+      add(weight, _walked[counted.view].costs[counted.cost]);
+      const std::uint32_t step = counted.view == _stepped ? steps.of(counted.cost) : 0;
+      if (step == 0)
+        continue;
+      weight.step = weight.step == 0 ? step : std::min(weight.step, step);
+      weight.last_step = std::max(weight.last_step, step);
+    }
     for (const Weight &weight : weights)
       most = std::max(most, shown(weight, heat));
   }
@@ -210,6 +232,7 @@ public:
   std::string root;   // as table_root names it
   std::vector<Weight> weights; // by box
   float most = 0.0f;
+  Steps steps; // of the view shown, whose boxes tell theirs; a folder's boxes tell none
 
 private:
   // A view vulpen runs, by the name lines address it with, empty for the one it started
@@ -367,6 +390,28 @@ private:
     }
   }
 
+  // Where the view shown is among those walked; no_box for none.
+  std::size_t view_walked(std::string_view view) const {
+    const auto found = std::ranges::find(_walked, view, &Walked::name);
+    return found == _walked.end() ? no_box
+                                  : static_cast<std::size_t>(found - _walked.begin());
+  }
+
+  // The steps follow the view shown, and start anew only as its passes may have changed,
+  // so the graph going into a node keeps them while the view rests.
+  void follow_steps(VP::Cook &frame, std::size_t walked) {
+    const VP::View *const flat =
+        walked == no_box ? nullptr : frame.unfolded(_walked[walked].name);
+    const std::span<const VP::Cost> costs =
+        flat ? _walked[walked].costs : std::span<const VP::Cost>();
+    _stepped = flat ? walked : no_box;
+    if (costs.data() == _stepped_from.data() && costs.size() == _stepped_from.size())
+      return;
+    _stepped_from = costs;
+    if (flat)
+      steps.follow(*flat, costs, _walked[walked].name.empty());
+  }
+
   // Of the view shown, a cost counts in the box of its node, or of the node holding it;
   // of a view it hosts, or one hosted by way of those, in that view's box, so a view's
   // box holds all it runs.
@@ -416,6 +461,8 @@ private:
   std::vector<Walked> _walked;                  // this frame's
   std::vector<std::span<const VP::Cost>> _from; // the costs counted were found in
   std::vector<Counted> _counted;
+  std::size_t _stepped = no_box; // the view whose steps count, among those walked
+  std::span<const VP::Cost> _stepped_from; // the costs its steps follow
   std::vector<Listed> _listed;        // by box, of the table's rows
   std::optional<VP::File> _file;      // the table's, once its path is known
   std::optional<std::uint64_t> _read; // its version counted
@@ -436,9 +483,10 @@ struct Fill {
 
 Fill fill_of(const Weight &weight, Heat heat, float most) {
   const bool gpu = heat.on == Heat::On::gpu;
-  const bool weighs = gpu                        ? weight.runs
-                      : heat.on == Heat::On::cpu ? weight.cooks
-                                                 : weight.rows != 0;
+  const bool weighs = gpu                          ? weight.runs
+                      : heat.on == Heat::On::cpu   ? weight.cooks
+                      : heat.on == Heat::On::steps ? weight.step != 0
+                                                   : weight.rows != 0;
   if (heat.on == Heat::On::none || !weighs)
     return {};
   if (gpu && weight.untimed && weight.gpu == 0.0f)
@@ -522,6 +570,43 @@ void tell_cost(VP_VIEW::Items &tip,
                                         weight.gpu_last)});
 }
 
+// Under a box's costs, which step of the frame its passes run in, of how many, a row
+// each: what the barrier before it makes sure of, that the steps before are done, their
+// order, and what they wrote is seen, their coherency; how many barriers it takes where
+// its own runs wait for one another too; and the boxes beside it in the same step, which
+// the GPU may run at the same time, as nothing parts them.
+void tell_steps(VP_VIEW::Items &tip,
+                const Heating &heating,
+                const Boxes &boxes,
+                std::size_t box,
+                std::size_t width) {
+  const Weight &weight = heating.weights[box];
+  if (weight.step == 0)
+    return;
+  const auto tell = [&](std::string_view row) {
+    tell_wrapped(tip, row, width, std::nullopt);
+  };
+  const bool several = weight.step != weight.last_step;
+  tell(std::format(
+      "step{} {} of {}", several ? "s" : "", steps_text(weight), heating.steps.last()));
+  if (weight.step == 2)
+    tell("after a barrier: step 1 is done, its writes seen");
+  else if (weight.step > 2)
+    tell(std::format("after a barrier: steps 1-{} are done, their writes seen",
+                     weight.step - 1));
+  if (!several && weight.barriers > 1)
+    tell(std::format("{} barriers, those between its own runs too", weight.barriers));
+  std::string beside;
+  for (std::size_t other = 0; other < heating.weights.size(); ++other) {
+    const Weight &by = heating.weights[other];
+    if (other != box && by.step != 0 && by.step <= weight.last_step &&
+        weight.step <= by.last_step)
+      beside.append(beside.empty() ? "" : ", ").append(boxes.boxes[other].title);
+  }
+  if (!beside.empty())
+    tell(std::format("may run at the same time: {}", beside));
+}
+
 // Under a box's name, what the table holds of the files it shows, so a tip says what
 // the fill is of: the table's name and, of more than one, how many files; then a row a
 // column, by its name, its sum and, of a few files, each file's own in brackets, the
@@ -561,11 +646,12 @@ void tell_table(VP_VIEW::Items &tip,
   }
 }
 
-// After a divider, a button a kind of cost, the two a switch, as edit and run, lit while
-// the boxes show it, whose press shows it, or while it shows, none, as the param a save
-// keeps and a replay restores (V08); and with a table one more of the switch, by the
-// table's name, whose press shows its first column, then by the column's name too the
-// next, and after the last none, so it tells what the boxes show and stays to show it.
+// After a divider, a button a kind of cost and one for the steps, together a switch, as
+// edit and run, lit while the boxes show it, whose press shows it, or while it shows,
+// none, as the param a save keeps and a replay restores (V08); and with a table one more
+// of the switch, by the table's name, whose press shows its first column, then by the
+// column's name too the next, and after the last none, so it tells what the boxes show
+// and stays to show it.
 void heat_buttons(VP_VIEW::Items &items,
                   const Heating &heating,
                   std::string_view view,

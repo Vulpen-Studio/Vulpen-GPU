@@ -324,6 +324,9 @@ void cases(Bench &bench) {
          "ide: param set ide.graph heat gpu; ide: param set ide.graph heat cpu; ide: "
          "param "
          "set ide.graph heat gpu:2; ide: param unset ide.graph heat"},
+        {"steps, the window's draw after the node inside it",
+         "ide: param set ide.graph heat steps; bar; to sim; to draw; to inner; cd draw; "
+         "to shade; to Draw.frag; ide: param unset ide.graph heat; bar"},
         {"layers",
          "ide: param set ide.graph relations flow; ide: param set ide.graph relations "
          "code,docs; ide: param set ide.graph relations none; ide: param unset ide.graph "

@@ -83,6 +83,7 @@ VP_VIEW::Rect write_tip(VP_VIEW::Items &tip,
     if (at < scene.heating.weights.size() && pointing.cell.x > 0 &&
         (told(scene.heating.weights[at]) || scene.heating.asks(at))) {
       tell_cost(tip, level.box(at).title, scene.heating.weights[at], width());
+      tell_steps(tip, scene.heating, level.boxes(), at, width());
       tell_table(tip, scene.heating, at, level.box(at).title, width());
     }
     if (rested != no_box && level.box(at).role)

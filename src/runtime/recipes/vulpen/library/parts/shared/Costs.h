@@ -29,6 +29,10 @@ struct Weight {
   // What a table's rows of the files it shows sum to, in the column shown, and how many.
   float listed = 0.0f;
   std::uint32_t rows = 0;
+  // The first and the last step of the frame their passes run in, as the graph counts
+  // them; 0 for none known.
+  std::uint32_t step = 0;
+  std::uint32_t last_step = 0;
 };
 
 // How much a problem says, so a box holding several nodes tells the most: an error, then

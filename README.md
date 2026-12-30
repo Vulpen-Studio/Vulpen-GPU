@@ -224,7 +224,7 @@ The projects in [`projects/triangles/`](projects/triangles) draw the same turnin
 ![Animated: in the triangle-compute example, connect typed in the terminal joins raster's canvas to screen's picture, and the wire shows in the graph and the triangle in the output panel; then view save, and the manifest in the editor gains the connection; then disconnect and view save take them away again](docs/images/wire.png)
 *A project is a view: one manifest, `view.vlp`, and a folder for each node. A connection, a wire in the graph, carries a GPU buffer, an image or a C++ object from one node's port to another's: `connect` makes one while the project runs, and `view save` writes it into the manifest.*
 
-- **Barriers come from the graph.** Each node declares what it reads and writes, and Vulpen places the Vulkan barriers between passes.
+- **Barriers come from the graph.** Each node declares what it reads and writes, and Vulpen places the Vulkan barriers between passes. The graph's `steps` button numbers each node by them: what waits for what, and what may run at the same time.
 - **Data stays on the GPU** from node to node, until C++ reads it back.
 - **Compute and graphics.** Compute passes and draws in one graph, with depth, multisampling, indirect draws and mip levels.
 - **A library of recipes.** A camera, OBJ models, pictures, sound, text and snapshots, each dropped in with `recipe drop` as the project's own copy. `recipe make` turns any node you build into a recipe you can drop into any project.

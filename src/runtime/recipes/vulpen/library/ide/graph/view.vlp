@@ -16,17 +16,21 @@
 # and a second press on one opens the file at its line. The tip over a node's box tells
 # the node's own words of it and its connections.
 #   inside     the node whose inside shows, which a second press or zooming in sets
-#   heat       gpu or cpu: fills each box by what it holds costs a frame; or a column
-#              of its table, by its name or by its number, the first after the path 1:
-#              fills each box by what the rows of its files sum to there; any of them
-#              with a budget after a colon, as gpu:2.5
+#   heat       gpu or cpu: fills each box by what it holds costs a frame; steps: by the
+#              step of its view's frame it runs in, from the first to the last, which
+#              the band of its name numbers; or a column of its table, by its name or by
+#              its number, the first after the path 1: by what the rows of its files sum
+#              to there; any but steps with a budget after a colon, as gpu:2.5. A barrier
+#              parts a step from the next: all before it is done, and what it wrote is
+#              seen, while the GPU may run the boxes of one step at the same time. A
+#              box's tip says so whatever the heat; a folder's boxes have no steps
 #   table      a file of rows, a path and its numbers with tabs between, rows from a #
 #              left out, by its path from the top of the repository shown, a folder's
 #              or the one the view shown is in, and outside a repository from the
 #              view's folder, which heat names a column of. Its first row
 #              names the columns where it holds no numbers, else the last row from a #
 #              before it that holds tabs. While it is set a button by its name stays
-#              beside gpu and cpu: a press shows its first column, the next press the
+#              beside gpu, cpu and steps: a press shows its first column, the next the
 #              next, and after the last none. A box's tip then tells every column of
 #              its files by name, and of a few files each file's own, or that the table
 #              holds no row of it
