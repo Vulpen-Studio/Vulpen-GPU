@@ -313,6 +313,38 @@ the device goes -> done
 what it includes gone: node probe: cooks false, runs true
 what it includes gone: node wave: cooks false, runs true
 
+## Schedule.cpp/a param that sizes an image
+mistakes 1 param set paint color abc -> ""
+mistakes 1 param set paint color abc: said {!!!} param color = abc: a draw's image's size is its width and height in pixels, as 256,256
+mistakes 2 param set paint color 100000,16 -> ""
+mistakes 2 param set paint color 100000,16: said {!!!} param color = 100000,16: past the 16384 by 16384 pixels this GPU makes an image of
+mistakes 3 param set paint color 32,16 -> "set paint's color to 32,16\n"
+mistakes 3 param set paint color 32,16: said {mem} paint: paint.color: 32 by 16 pixels of R8G8B8A8_UNORM, which it draws
+the device goes -> done
+triangle-compute 1 param set raster canvas abc -> ""
+triangle-compute 1 param set raster canvas abc: said {!!!} param canvas = abc: an Image's size is its width and height in pixels, as 256,256
+triangle-compute 2 param set raster canvas 100000,16 -> ""
+triangle-compute 2 param set raster canvas 100000,16: said {!!!} param canvas = 100000,16: past the 16384 by 16384 pixels this GPU makes an image of
+triangle-compute 3 param set raster canvas 16,100000 -> ""
+triangle-compute 3 param set raster canvas 16,100000: said {!!!} param canvas = 16,100000: past the 16384 by 16384 pixels this GPU makes an image of
+triangle-compute 4 param set raster canvas 16384,16 -> "set raster's canvas to 16384,16\n"
+triangle-compute 4 param set raster canvas 16384,16: said {mem} raster: raster.canvas: 16384 by 16 pixels of R8G8B8A8_UNORM, which it stores into
+triangle-compute 5 param set raster canvas 16,16384 -> "set raster's canvas to 16,16384\n"
+triangle-compute 5 param set raster canvas 16,16384: said {mem} raster: raster.canvas: 16 by 16384 pixels of R8G8B8A8_UNORM, which it stores into
+triangle-compute 6 param set raster canvas 32,16 -> "set raster's canvas to 32,16\n"
+triangle-compute 6 param set raster canvas 32,16: said {mem} raster: raster.canvas: 32 by 16 pixels of R8G8B8A8_UNORM, which it stores into
+triangle-compute, canvas=100000,16 in its manifest -> built
+triangle-compute, canvas=100000,16 in its manifest: node raster: left out, "param canvas = 100000,16: past the 16384 by 16384 pixels this GPU makes an image of"
+triangle-compute, canvas=100000,16 in its manifest: said {!!!} triangle-compute/view.vlp:11 node raster: param canvas = 100000,16: past the 16384 by 16384 pixels this GPU makes an image of
+triangle-compute, canvas=32,16 in its manifest -> built
+triangle-compute, canvas=32,16 in its manifest: node raster: cooks false, runs true
+triangle-compute, canvas=32,16 in its manifest: said {mem} raster: raster.canvas: 32 by 16 pixels of R8G8B8A8_UNORM, which it stores into
+triangle-compute, canvas=abc in its manifest -> built
+triangle-compute, canvas=abc in its manifest: node raster: left out, "param canvas = abc: an Image's size is its width and height in pixels, as 256,256"
+triangle-compute, canvas=abc in its manifest: said {!!!} triangle-compute/view.vlp:11 node raster: param canvas = abc: an Image's size is its width and height in pixels, as 256,256
+wave 1 param set probe values 3 -> ""
+wave 1 param set probe values 3: said {!!!} param values: node probe reads no param of that name; the params it reads are step, every
+
 ## Schedule.cpp/a rebuild keeps what it can
 mistakes 1 started, a frame at 64 by 64: {mem} both: both.pairs of 64 bytes written by the CPU
 mistakes 1 started, a frame at 64 by 64: {mem} both: both.pairs of 64 bytes written by the CPU

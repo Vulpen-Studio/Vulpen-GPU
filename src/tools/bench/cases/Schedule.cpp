@@ -928,6 +928,117 @@ void cases(Bench &bench) {
       });
     });
   });
+  // A param that sizes an image, a dispatch's Image or the one a draw renders into: text
+  // that names no size, and a side past what the GPU makes, are refused as the line is
+  // typed, and are the node's own mistake where the manifest holds them; a size that fits
+  // makes the image anew, one of lavapipe's most on a side too, 16384, which the refusals
+  // beside it name (A02, RVK02). A param by the name of a buffer a connection joins sizes
+  // nothing. A row a line: its answer, and each error and each image the log then
+  // said; for a manifest, its node's row too.
+  bench.check("Schedule.cpp/a param that sizes an image", [](Rows &rows) {
+    const std::filesystem::path folder = planted(rows, {});
+    for (const char *const project : {"projects/wave",
+                                      "projects/triangles/triangle-compute",
+                                      "src/tools/tests/mistakes"})
+      copy_built(rows.repo() / project,
+                 folder / std::filesystem::path(project).filename());
+    on_window(rows, [&](Gpu &, const Window &window) {
+      auto stage =
+          rows.quiet([&] { return std::make_unique<Stage>(window, Level::info); });
+      // A frame at 64 by 64, and what the log said of it that a size makes: an error that
+      // names a param, as the fail-loud view's operators say their own each frame, or an
+      // image's pixels.
+      const auto framed =
+          [&](Session &session, std::vector<std::string> &shown, std::string_view of) {
+            stage->engine.wait();
+            session.views->rebuild();
+            for (Schedule *const schedule : session.views->schedules()) {
+              schedule->cook(shown.size(), 0, {64, 64});
+              schedule->take_clears();
+              schedule->take_copies();
+            }
+            session.commands.frame();
+            if (!of.empty())
+              for (const Logged &each : session.commands.log())
+                if ((each.level <= Level::error &&
+                     each.text.find("param ") != std::string::npos) ||
+                    each.text.find(" pixels of ") != std::string::npos)
+                  shown.push_back(std::format("{}: said {}", of, each.text));
+          };
+      for (const auto &[project, lines] :
+           std::vector<std::pair<std::string, std::vector<std::string>>>{
+               {"triangle-compute",
+                {"param set raster canvas abc",
+                 "param set raster canvas 100000,16",
+                 "param set raster canvas 16,100000",
+                 "param set raster canvas 16384,16",
+                 "param set raster canvas 16,16384",
+                 "param set raster canvas 32,16"}},
+               {"mistakes",
+                {"param set paint color abc",
+                 "param set paint color 100000,16",
+                 "param set paint color 32,16"}},
+               {"wave", {"param set probe values 3"}}}) {
+        const std::vector<std::string> said = rows.quiet([&] {
+          std::vector<std::string> shown;
+          Session session(*stage, debug_mirror(rows));
+          session.start(*stage, folder / project / "view.vlp");
+          framed(session, shown, {});
+          std::size_t number = 0;
+          for (const std::string &line : lines) {
+            const std::string of = std::format("{} {} {}", project, ++number, line);
+            std::string answer;
+            try {
+              answer = session.commands.send_typed(line, (folder / project).string());
+            } catch (...) {
+              answer = "thrown: " + thrown();
+            }
+            shown.push_back(std::format("{} -> {}", of, escaped(answer)));
+            framed(session, shown, of);
+          }
+          stage->engine.wait();
+          return shown;
+        });
+        for (const std::string &each : said)
+          rows.row(here(each, folder));
+      }
+      for (const std::string_view value : {"abc", "100000,16", "32,16"}) {
+        const std::vector<std::string> said = rows.quiet([&] {
+          std::vector<std::string> shown;
+          const std::string of =
+              std::format("triangle-compute, canvas={} in its manifest", value);
+          const std::filesystem::path manifest = folder / "triangle-compute" / "view.vlp";
+          std::string text =
+              Files::text(rows.repo() / "projects/triangles/triangle-compute/view.vlp");
+          const std::string_view node = "[node \"raster\"]\n";
+          if (const std::size_t at = text.find(node); at != std::string::npos)
+            text.insert(at + node.size(), std::format("param = canvas={}\n", value));
+          Files::save(manifest, text);
+          Session session(*stage, debug_mirror(rows));
+          try {
+            session.start(*stage, manifest);
+          } catch (...) {
+            shown.push_back(of + " -> not built: " + thrown());
+            return shown;
+          }
+          shown.push_back(of + " -> built");
+          framed(session, shown, of);
+          for (const Schedule *const schedule : session.views->schedules())
+            for (const Cost &cost : schedule->costs())
+              if (cost.node == "raster")
+                shown.push_back(std::format("{}: node {}", of, shown_cost(cost)));
+          stage->engine.wait();
+          return shown;
+        });
+        for (const std::string &each : said)
+          rows.row(here(each, folder));
+      }
+      rows.quiet([&] {
+        stage.reset();
+        return 0;
+      });
+    });
+  });
   // A mistake is said once until its node changes (A02): the fail-loud view says its own
   // as it starts, nothing more while it is rebuilt as it was, as a build's swap and new
   // window samples rebuild it, nor as a line changes another node, as each press in the
