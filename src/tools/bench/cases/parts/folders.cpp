@@ -69,6 +69,9 @@ public:
   bool changed() const override {
     return false;
   }
+  const VP_VIEW::Items &tabs() const override {
+    return _tabs;
+  }
   std::string_view unsaved() const override {
     return {};
   }
@@ -99,6 +102,7 @@ public:
 private:
   std::string _name;
   std::string _file;
+  VP_VIEW::Items _tabs;
   std::optional<std::string> _project; // of no desk
 };
 

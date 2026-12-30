@@ -1176,6 +1176,10 @@ bool Text::changed() const {
   return !_documents.empty() && _documents[_shown].changed;
 }
 
+const VP_VIEW::Items &Text::tabs() const {
+  return *_tabs;
+}
+
 std::string_view Text::unsaved() const {
   return _unsaved;
 }

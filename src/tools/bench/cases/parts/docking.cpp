@@ -807,6 +807,18 @@ void cases(Bench &bench) {
          "panel move ~.graph-panel ~.graph-panel right; panel focus graph; panel focus "
          "graph; panel focus graph; panel list graph; panel list graph; panel list tree; "
          "panel list none"},
+        {"the tabs of the panel with the keys, round both ends",
+         "panel tab next; files ~.editor.text a.txt b.txt c.txt; panel focus editor; "
+         "panel tab next; panel tab previous; panel focus tree; panel tab next; param "
+         "set ~.terminal.command-line chats 1,2; panel focus terminal; panel tab next; "
+         "panel tab next; panel tab next; panel tab previous; panel move ~.graph-panel "
+         "~.graph-panel middle; panel focus graph; panel tab next; panel tab next"},
+        {"the tabs of an output panel: views, a picture and pins",
+         "host wave; host spin; param set ~.projects holds wave,spin; focus ~.projects; "
+         "panel tab next; param set ~.preview-file file a.png; param set ~.output shown "
+         "second; panel tab next; param set ~.pins holds a.one,b.two; param set ~.pins "
+         "shown b.two; panel tab next; panel tab previous; param set ~.output shown "
+         "first; panel tab previous"},
         {"lines of a panel with none beside, and of what is none",
          "panel lines ~.tree-panel; panel lines ~.tree.folders; panel lines ~.dock; "
          "panel lines ~.none"},

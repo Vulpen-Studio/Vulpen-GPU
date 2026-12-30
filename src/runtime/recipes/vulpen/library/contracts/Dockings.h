@@ -39,6 +39,8 @@ public:
   virtual void show(VP::Call &call, const std::string &panel) = 0;
   virtual void maximize(VP::Call &call, const std::string &panel) = 0;
   virtual void focus(VP::Call &call, std::string_view word) = 0;
+  // panel tab next, or previous, of the panel of it holding the keys.
+  virtual void show_beside(VP::Call &call, bool previous) = 0;
   // Whether the node with the keys is one of its own, though the panel holding it hides.
   virtual bool holds_keys() const = 0;
   // panel close, on this docking.

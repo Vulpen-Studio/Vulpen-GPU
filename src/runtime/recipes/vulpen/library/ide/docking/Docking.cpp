@@ -238,6 +238,13 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
                      "terminal shows its own tab, and again its next tab, a "
                      "conversation's, before the next terminal; a kind its desk came "
                      "without comes back");
+    _tab_next = node.command("panel tab next",
+                             "shows the tab after the one shown in the panel with the "
+                             "keys, whatever its kind, as a press on that tab does, and "
+                             "after the last the first");
+    _tab_previous = node.command("panel tab previous",
+                                 "shows the tab before the one shown in the panel with "
+                                 "the keys, and before the first the last");
     _list_command =
         node.command("panel list <value>",
                      "lists the panels of a kind the desk shown holds several of, as "
@@ -670,6 +677,8 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       docking.name_added(call);
     } else if (call.is(_focus)) {
       docking.focus(call, panel);
+    } else if (call.is(_tab_next) || call.is(_tab_previous)) {
+      docking.show_beside(call, call.is(_tab_previous));
     } else if (call.is(_list_command)) {
       call.no_step();
       list_kind(call, docking, panel);
@@ -765,6 +774,10 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   void focus(VP::Call &call, std::string_view word) override {
     Edit edit = edit_of(call);
     ::focus(edit, word);
+  }
+  void show_beside(VP::Call &call, bool previous) override {
+    Edit edit = edit_of(call);
+    ::show_beside(edit, previous);
   }
   void close(VP::Call &call, const std::string &panel, bool force) override {
     Edit edit = edit_of(call);
@@ -876,6 +889,8 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   VP::Command _hide;
   VP::Command _show;
   VP::Command _focus;
+  VP::Command _tab_next;
+  VP::Command _tab_previous;
   VP::Command _maximize;
   VP::Command _close;
   VP::Command _close_force;

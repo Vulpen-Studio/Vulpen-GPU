@@ -38,6 +38,9 @@ namespace {
 // The recipe of a bar, which between a docking's area and what it seats leaves a side of
 // that room free, as the seams the desks are framed by.
 constexpr std::string_view bar_recipe = "bar";
+// The recipe of a picture file open in an output panel, whose switch param names the
+// switch it shows behind and whose file param the file, empty for none.
+constexpr std::string_view image_recipe = "image-file";
 // The keys part's, whose focus names the node the panel framed holds.
 constexpr std::string_view typed_port = "typed";
 // Where a panel's strip, and a dock's split, take the font's metrics.
@@ -383,6 +386,120 @@ struct Desk {
         ++shown;
     }
     return shown == sequence.end() ? std::string() : tabs[*shown].command;
+  }
+
+  // The line showing the tab after the one a panel shows, or before it, in its strip's
+  // order and round its ends, as a press on that tab sends it; none for a strip of one.
+  std::string tab_beside(const VP::View &view,
+                         const VP::View &top,
+                         std::string_view panel,
+                         bool previous) const {
+    VP_VIEW::Items tabs;
+    if (const std::optional<Content> held = content_of(view, panel))
+      tabs_in(view, top, *held, true, tabs);
+    std::vector<std::size_t> sequence;
+    in_order(tabs,
+             split_names(held_param(
+                 view, std::string(panel) + std::string(tabs_node), order_param)),
+             sequence);
+    if (sequence.size() < 2)
+      return {};
+    const auto shown =
+        std::ranges::find_if(sequence, [&](std::size_t at) { return tabs[at].current; });
+    const std::size_t count = sequence.size();
+    // With none shown, the first after it and the last before it.
+    const std::size_t from = shown == sequence.end()
+                                 ? (previous ? 0 : count - 1)
+                                 : static_cast<std::size_t>(shown - sequence.begin());
+    return tabs[sequence[(from + (previous ? count - 1 : 1)) % count]].command;
+  }
+
+  // The tabs of what a content holds, of any kind, in the order its strip lists them, a
+  // stack's halves one after the other; those in front current.
+  void tabs_in(const VP::View &view,
+               const VP::View &top,
+               const Content &content,
+               bool front,
+               VP_VIEW::Items &tabs) const {
+    if (const std::string stack = stack_of(view, content); !stack.empty()) {
+      for (std::size_t half = 0; half < half_ports.size(); ++half)
+        if (const std::optional<Content> each = half_of(view, stack, half))
+          tabs_in(view, top, *each, front && half == shown_in(view, stack), tabs);
+    } else if (terminal_in(content)) {
+      terminal_tabs(view, content, front, tabs);
+    } else if (const VP_VIEW::Editor *const editor = editor_of(content)) {
+      for (VP_VIEW::Item tab : editor->tabs()) {
+        tab.current = tab.current && front;
+        tabs.push_back(std::move(tab));
+      }
+    } else if (const VP_VIEW::Graph *const graph = graph_of(content)) {
+      tabs.push_back({.command = std::format("{} {}", focus_line, graph->name()),
+                      .current = front,
+                      .key = std::string(tab_key(graph->name()))});
+    } else {
+      output_tabs(view, top, content, front, tabs);
+    }
+  }
+
+  // The tabs of an output panel's content: the views its deck holds, then, in the other
+  // half of the switch between them, the picture file open and the pins, each by the line
+  // the deck, the pins and the switch's tabs give it.
+  void output_tabs(const VP::View &view,
+                   const VP::View &top,
+                   const Content &content,
+                   bool front,
+                   VP_VIEW::Items &tabs) const {
+    std::vector<std::string> room;
+    for (const VP::Endpoint &to : content.area)
+      room.push_back(to.node);
+    const auto held_of = [&](std::string_view recipe) {
+      const auto found = std::ranges::find_if(view.nodes, [&](const VP::Node &node) {
+        return node.recipe == recipe && owns(node.name) && reaches(view, room, node.name);
+      });
+      return found == view.nodes.end() ? nullptr : &*found;
+    };
+    const VP::Node *const deck = held_of(deck_recipe);
+    const VP::Node *const pins = held_of(pins_recipe);
+    const std::string switcher(pins ? param_value(*pins, "switch") : std::string_view());
+    const VP::Node *const both = deck && pins ? view.node(switcher) : nullptr;
+    const bool second = both ? param_value(*both, shown_param) == half_ports[1] : !deck;
+    const auto shows = [&](std::size_t half) {
+      return std::format("param set {} {} {}", switcher, shown_param, half_ports[half]);
+    };
+    if (deck) {
+      const std::vector<std::string> views = held(view, top, deck->name);
+      const std::string shown =
+          deck_shows(*deck, shown_by(view), [&](std::string_view name) {
+            return std::ranges::find(views, name) != views.end();
+          });
+      for (const std::string &each : views)
+        tabs.push_back({.command = second && each == shown
+                                       ? shows(0)
+                                       : std::format("view switch {}", each),
+                        .current = front && !second && each == shown,
+                        .key = each});
+    }
+    if (!pins)
+      return;
+    const std::vector<std::string> images = split_names(param_value(*pins, holds_param));
+    const std::string pinned(param_value(*pins, shown_param));
+    const bool pin = std::ranges::find(images, pinned) != images.end();
+    for (const VP::Node &node : view.nodes)
+      if (node.recipe == image_recipe && !switcher.empty() &&
+          param_value(node, "switch") == switcher && !param_value(node, "file").empty())
+        tabs.push_back(
+            {.command = pin ? std::format("param unset {} {}", pins->name, shown_param)
+                            : shows(1),
+             .current = front && second && !pin,
+             .key = std::string(tab_key(node.name))});
+    for (const std::string &image : images)
+      tabs.push_back(
+          {.command =
+               !second && image == pinned
+                   ? shows(1)
+                   : std::format("param set {} {} {}", pins->name, shown_param, image),
+           .current = front && second && image == pinned,
+           .key = image});
   }
 
   // The tabs of the terminals a content holds, as each names them in its strip: its own

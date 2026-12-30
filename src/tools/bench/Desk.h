@@ -72,6 +72,13 @@ public:
   bool changed() const override {
     return edited;
   }
+  const VP_VIEW::Items &tabs() const override {
+    _tabs.clear();
+    for (const std::string &file : files)
+      _tabs.push_back(
+          {.command = std::format("open {}", file), .current = file == front});
+    return _tabs;
+  }
   std::string_view unsaved() const override {
     return edited ? std::string_view(front) : std::string_view();
   }
@@ -122,6 +129,9 @@ public:
     if (front == file)
       front = files.empty() ? std::string() : files.back();
   }
+
+private:
+  mutable VP_VIEW::Items _tabs; // as last asked
 };
 
 class PlayedGraph final : public VP_VIEW::Graph {
@@ -312,6 +322,7 @@ public:
     _focus = _commands.add("focus <node>", "gives a node the keys", *this);
     _close = _commands.add("close <file>", "closes a file", *this);
     _tab = _commands.add("tab new <node>", "opens a file with no name", *this);
+    _open = _commands.add("open <file>", "shows a file an editor holds", *this);
     _ai = _commands.add("ai <value>...", "the conversations' lines", *this);
     _type = _commands.add("type begin", "shows a terminal's own tab", *this);
     swap();
@@ -445,6 +456,10 @@ private:
           editor.let_go(word);
           break;
         }
+    } else if (call.is(_open)) {
+      for (auto &[node, editor] : _editors)
+        if (editor.holds(word))
+          editor.front = word;
     } else if (call.is(_tab)) {
       if (const auto editor = _editors.find(word); editor != _editors.end())
         editor->second.open(std::format("/untitled-{}", ++_untitled));
@@ -775,7 +790,7 @@ private:
   Commands _commands;
   std::optional<Edits> _edits;
   FakeInput _input;
-  Command _focus, _close, _tab, _ai, _type;
+  Command _focus, _close, _open, _tab, _ai, _type;
   std::vector<Command> _registered;
   std::map<std::string, PlayedEditor> _editors;
   std::map<std::string, PlayedGraph> _graphs;

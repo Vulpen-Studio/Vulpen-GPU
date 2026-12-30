@@ -737,6 +737,8 @@ VALID = {
     "panel close <node>": "panel close {desk}.tree-panel",
     "panel close force <node>": "panel close force {desk}.tree-panel",
     "panel focus <value>": "panel focus graph",
+    "panel tab next": "panel tab next",
+    "panel tab previous": "panel tab previous",
     "panel hide <node>": "panel hide {desk}.editor-panel ;; panel show {desk}.editor-panel",
     "panel maximize <node>": "panel maximize {desk}.graph-panel ;; "
                              "panel maximize {desk}.graph-panel",

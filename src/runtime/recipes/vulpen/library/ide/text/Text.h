@@ -116,6 +116,7 @@ class Text final : public VP::Operator, public VP_VIEW::Editor {
   std::size_t count() const override;
   std::string_view shown() const override;
   bool changed() const override;
+  const VP_VIEW::Items &tabs() const override;
   std::string_view unsaved() const override;
   void show(VP::FilePort &files, std::string_view path, VP::File watched) override;
   void write(VP::Call &call, bool force) override;

@@ -104,6 +104,35 @@ void show(Edit &edit, const std::string &panel) {
   keep_current(edit);
 }
 
+// The line a tab's press sends, as one of a panel's: to the view current, whose desk the
+// panel framed is in; one naming what the docking's own view holds, as a terminal's own
+// tab, a graph's or a pin's, by that view.
+void show_tab(Edit &edit, const std::string &line, const Seated &seated) {
+  const bool own = line.starts_with(focus_line) || line.starts_with("param ");
+  edit.call.commands().send(
+      std::format("{}: {}",
+                  own ? std::string_view(edit.desk.view_name)
+                      : std::string_view(edit.call.commands().current()),
+                  line));
+  edit.call.reply(std::format("showed {}, in {}", line, seated.panel));
+}
+
+// The tab beside the one shown, of the panel holding the keys, whatever its kind, so one
+// key goes round any panel's; a strip of one stays, saying so, as its key was pressed.
+void show_beside(Edit &edit, bool previous) {
+  edit.call.no_step(); // where a person looks, as a switch
+  if (!edit.desk.framed)
+    throw std::runtime_error("no panel has the keys: a press into one gives it them, and "
+                             "so does panel focus");
+  const Seated &seated = edit.desk.laid_out[*edit.desk.framed];
+  const std::string line =
+      edit.desk.tab_beside(edit.view(), *edit.call.view(""), seated.panel, previous);
+  if (line.empty())
+    return edit.call.reply(
+        std::format("{} has no tab beside the one shown", seated.panel));
+  show_tab(edit, line, seated);
+}
+
 // The next panel of the kind after the one in focus, else its first, which shows if it
 // hid, and the node in it that reads the keys takes them: the one whose tabs its strip
 // shows, else the first of the keys part's readers it holds, as a find bar's comes
@@ -121,7 +150,7 @@ void focus(Edit &edit, std::string_view word) {
                             return seated.panel == word || seated.kind == word;
                           })
           ? std::nullopt
-          : holder_of(view, word);
+          : holder_named(edit.call, view, word);
   if (holder)
     word = holder->panel;
   std::vector<std::size_t> kind;
@@ -157,21 +186,11 @@ void focus(Edit &edit, std::string_view word) {
   const auto terminals_in = [&](const Seated &seated) {
     return by_kind && kind_of(seated.panel) == kind_of_chain(edit.desk.terminals);
   };
-  // To the view current, whose desk the panel framed is in; a terminal's own tab by this
-  // view's own line.
-  const auto show_tab = [&](const std::string &line, const Seated &seated) {
-    edit.call.commands().send(std::format("{}: {}",
-                                          line.starts_with(focus_line)
-                                              ? std::string_view(edit.desk.view_name)
-                                              : edit.call.commands().current(),
-                                          line));
-    edit.call.reply(std::format("showed {}, in {}", line, seated.panel));
-  };
   if (now && std::ranges::find(kind, *now) != kind.end() &&
       terminals_in(edit.desk.laid_out[*now]))
     if (const std::string line = edit.desk.tab_line(view, edit.desk.laid_out[*now].panel);
         !line.empty())
-      return show_tab(line, edit.desk.laid_out[*now]);
+      return show_tab(edit, line, edit.desk.laid_out[*now]);
   auto next = now ? std::ranges::find(kind, *now) : kind.end();
   next = next == kind.end() || ++next == kind.end() ? kind.begin() : next;
   const Seated &panel = edit.desk.laid_out[*next];
@@ -181,7 +200,7 @@ void focus(Edit &edit, std::string_view word) {
     if (const std::string line = edit.desk.tab_line(view, panel.panel, true);
         !line.empty() &&
         line != std::format("{} {}", focus_line, edit.desk.reader_of(view, panel.panel)))
-      return show_tab(line, panel);
+      return show_tab(edit, line, panel);
   // A node in a stack behind another comes to the front, as a press on its tab brings it.
   if (holder)
     for (const std::string &line : fronts(view, *holder))

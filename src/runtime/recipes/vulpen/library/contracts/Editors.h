@@ -1,5 +1,6 @@
 #pragma once
 
+#include "contracts/Item.h"
 #include "runtime/Operator.h"
 
 #include <cstddef>
@@ -43,6 +44,8 @@ public:
   virtual std::size_t count() const = 0;
   virtual std::string_view shown() const = 0;
   virtual bool changed() const = 0;
+  // Its tabs, as its strip shows them, each with the line a press on it sends.
+  virtual const Items &tabs() const = 0;
   // The files it holds with changes, named with the lines that save or drop them, as
   // quit hears them; empty for none.
   virtual std::string_view unsaved() const = 0;
