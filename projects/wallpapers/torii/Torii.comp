@@ -1,0 +1,189 @@
+#include "baseclasses/GpuLayout.glsl"
+
+layout(set = 1, binding = 0) uniform Pass {
+  vec3 core;
+  vec3 amber;
+  vec3 ember;
+  vec3 violet;
+  vec3 night;
+  vec3 ink;
+  uint colors;
+  vec3 gate;       // the torii's red
+  vec3 gate_shade; // and where the light does not reach it
+  uint seed;
+  uint frames_per_loop;
+  uint hold;
+  Image canvas;
+} pass;
+
+#include "shared/Look.glsl"
+
+// Mount Fuji at dawn over a still lake, a torii standing in the water, and a cherry
+// branch letting its petals go.
+const float shore = 104.0;
+const vec2 summit = vec2(-34.0, 70.0);
+const vec2 sun = vec2(38.0, 44.0);
+const float sun_radius = 23.0;
+const vec2 torii = vec2(62.0, 146.0); // the middle of its feet
+const float gate_lit = -1.0;          // tones below 0: the gate's two colors
+const float gate_dark = -2.0;
+const float none = 9.0; // no tone: nothing stands here
+
+const float foot_wide = 150.0; // Mount Fuji's, from its middle
+const float steepens = 2.6;    // toward its summit
+const float snow_from = 38.0;  // up its side, in rows
+const float snow_tone = 0.03;
+const float snow_shade = 0.24;
+
+// The sky's tone at the shore and what height adds, the sun's glow and how far it
+// reaches, and how thick a cloud or the mist is before it shows.
+const float sky_low = 0.12;
+const float sky_by_height = 0.52;
+const float glow = 0.10;
+const float glow_reach = 14.0;
+const float cloudless = 0.57;
+const vec2 cloud_size = vec2(64.0, 6.0);
+const vec2 mist_size = vec2(70.0, 9.0);
+const float mist_high = 30.0;
+
+// The gate, in rows: half the width of its top beam, the beam under it and the tie, the
+// heights each starts at and how thick they are, and its posts.
+const float top_half = 34.0;
+const float under_half = 31.0;
+const float tie_half = 27.0;
+const float top_at = 50.0;
+const float under_at = 46.0;
+const float tie_at = 35.0;
+const float beam_thick = 4.0;
+const float beam_bend = 0.0042; // the top beams rise toward their ends
+const float posts_apart = 19.0;
+const float posts_lean = 0.05;
+const float post_half = 2.6;
+const float black = 0.92; // the tone of its cap and of its posts' feet
+
+const float branch_ends = 150.0; // from the left edge
+const float twig_from = 28.0;
+const float twig_ends = 104.0;
+
+float fuji(float x) {
+  const float side = abs(x - summit.x);
+  const float slope = pow(max(1.0 - side / foot_wide, 0.0), steepens);
+  return min(summit.y * 1.13 * slope,
+             summit.y - 1.5 * noise(vec2(x / 3.0, 0.0), salted(1u))) +
+         1.5 * noise(vec2(x / 5.0, 3.0), salted(1u));
+}
+
+float land(vec2 p, float phase) {
+  const float up = shore - p.y;
+  const float share = clamp(up / shore, 0.0, 1.0);
+  const vec2 from_sun = vec2(p.x - sun.x, up - sun.y);
+  const float away = length(from_sun);
+  float tone = sky_low + sky_by_height * pow(share, 1.2) + 0.0009 * away;
+  tone -= glow * exp(-max(away - sun_radius, 0.0) / glow_reach);
+  if (away < sun_radius)
+    tone = 0.0;
+  const float cloud = drifting(p, cloud_size, 12.0, phase, salted(2u));
+  if (cloud > cloudless && up > mist_high)
+    tone += drifting(p + vec2(0.0, 2.0), cloud_size, 12.0, phase, salted(2u)) > cloudless
+                ? 0.07
+                : -0.09;
+
+  const float high = fuji(p.x);
+  if (up < high) {
+    const float x = p.x - summit.x;
+    const float ragged = 13.0 * noise(vec2(x / 4.5, up / 20.0), salted(3u)) +
+                         5.0 * noise(vec2(x / 1.7, up / 9.0), salted(3u) + 1u);
+    const bool snow = up > snow_from + ragged - 0.05 * abs(x);
+    const bool shaded =
+        x + 5.0 * (noise(vec2(up / 7.0, 1.0), salted(4u)) - 0.5) +
+            0.25 * (summit.y - up) * (noise(vec2(up / 15.0, 4.0), salted(4u)) - 0.3) <
+        -2.0;
+    const float body = mix(0.36, 0.62, smoothstep(4.0, 46.0, up));
+    tone = snow ? (shaded ? snow_shade : snow_tone) : body + (shaded ? 0.07 : 0.0);
+  }
+  // Mist round its foot, then the far shore's woods.
+  const float mist = drifting(p, mist_size, 16.0, phase, salted(5u));
+  if (up < mist_high && mist > 0.40 + 0.016 * abs(up - 13.0))
+    tone = min(tone, 0.17 + 0.006 * up);
+  const float wood = 3.0 + 8.0 * rough(vec2(p.x / 34.0, 0.5), salted(6u)) *
+                               (0.5 + abs(p.x) / half_width);
+  if (up < wood || pine(p.x, up - wood, 4.0, 5.0, salted(7u)))
+    tone = mix(0.56, 0.70, clamp(up / wood, 0.0, 1.0));
+  return tone;
+}
+
+// The gate, d from the middle of its feet and up.
+float gate(vec2 d) {
+  const float side = abs(d.x);
+  const float bend = beam_bend * d.x * d.x;
+  if (side < top_half && d.y >= top_at + bend && d.y < top_at + beam_thick + bend)
+    return black;
+  if (side < under_half && d.y >= under_at + bend && d.y < under_at + beam_thick + bend)
+    return gate_lit;
+  if (side < tie_half && d.y >= tie_at && d.y < tie_at + beam_thick)
+    return d.y < tie_at + 1.0 ? gate_dark : gate_lit;
+  if (side < 2.0 && d.y >= tie_at + beam_thick && d.y < under_at + 1.0)
+    return gate_dark;
+  const float post = side - posts_apart - posts_lean * (under_at - d.y);
+  if (abs(post) < post_half && d.y >= 0.0 && d.y < under_at + 1.0)
+    return d.y < 5.0 ? black : (d.x > 0.0 ? post : -post) < -0.6 ? gate_lit : gate_dark;
+  return none;
+}
+
+// The cherry branch from the top left, and its flowers in clumps round it.
+float branch(vec2 p, float phase) {
+  const float x = p.x + half_width;
+  const float nod = 1.2 * sin(turn * phase + x / 60.0) * x / 130.0;
+  const vec2 q = vec2(x, p.y - nod);
+  const float main_y = 15.0 + 0.10 * x + 7.0 * sin(x / 27.0);
+  const float twig_y = 26.0 + 0.42 * (x - twig_from) -
+                       0.0016 * (x - twig_from) * (x - twig_from) + 3.0 * sin(x / 9.0);
+  const float on_main = x < branch_ends ? abs(q.y - main_y) : 99.0;
+  const float on_twig = x > twig_from && x < twig_ends ? abs(q.y - twig_y) : 99.0;
+  const float reach = min(on_main + 0.035 * x + 0.45 * max(x - branch_ends + 26.0, 0.0),
+                          on_twig + 0.015 * x + 0.45 * max(x - twig_ends + 20.0, 0.0));
+  const float clump =
+      noise(q / 11.0, salted(8u)) + 0.35 * noise(q / 3.5, salted(8u) + 1u);
+  if (clump > 0.50 + 0.046 * reach) {
+    const float petal =
+        noise(q / 2.2, salted(9u)) + 0.30 * (clump - 0.62) - 0.02 * (q.y - main_y);
+    return petal > 0.62 ? 0.02 : petal > 0.40 ? 0.17 : petal > 0.22 ? 0.33 : 0.46;
+  }
+  if (on_main < 2.6 - 0.013 * x || on_twig < 1.3 - 0.006 * x)
+    return 0.97;
+  return none;
+}
+
+vec3 picture(vec2 p, ivec2 at, float phase) {
+  float tone;
+  const vec2 d = vec2(p.x - torii.x, torii.y - p.y);
+  if (p.y < shore) {
+    tone = land(p, phase);
+  } else {
+    const vec4 w = water(p, shore, 0.8, phase, salted(10u));
+    tone = land(w.xy, phase) + 0.06 + 0.07 * w.w + (w.z < 0.0 ? -0.07 : 0.05 * w.z);
+    const float below = gate(vec2(w.x - torii.x, -d.y));
+    if (d.y < 0.0 && below != none)
+      tone = below < 0.0 ? (w.z > 0.0 ? 0.62 : gate_dark) : 0.80;
+    if (p.y - shore < 1.0)
+      tone = 0.12;
+  }
+  const float standing = gate(d);
+  if (d.y >= 0.0 && standing != none)
+    tone = standing;
+  const float flowers = branch(p, phase);
+  if (flowers != none)
+    tone = flowers;
+  // Petals: each two dots, turning as it falls.
+  const vec2 blown = vec2(p.x - 0.35 * p.y, p.y);
+  const vec3 far = fallen(blown, vec2(29.0, 23.0), 9, 4.0, 0.42, phase, salted(11u));
+  const vec3 near = fallen(blown, vec2(47.0, 41.0), 9, 7.0, 0.5, phase, salted(12u));
+  if (far.z >= 0.0 && far.xy == vec2(0.0))
+    tone = 0.20;
+  if (near.z >= 0.0 && near.y >= 0.0 && near.y < 2.0 && near.x >= 0.0 && near.x < 3.0 &&
+      near.x + near.y < 3.5)
+    tone = near.y > 0.0 ? 0.32 : 0.05;
+  return tone == gate_lit    ? pass.gate
+         : tone == gate_dark ? pass.gate_shade
+                             : ramp(tone, at);
+}

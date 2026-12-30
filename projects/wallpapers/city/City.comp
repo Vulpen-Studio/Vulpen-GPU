@@ -1,0 +1,230 @@
+#include "baseclasses/GpuLayout.glsl"
+
+layout(set = 1, binding = 0) uniform Pass {
+  vec3 core;
+  vec3 amber;
+  vec3 ember;
+  vec3 violet;
+  vec3 night;
+  vec3 ink;
+  uint colors;
+  vec3 neon; // the signs that are not the ramp's own pink
+  uint seed;
+  uint frames_per_loop;
+  uint hold;
+  Image canvas;
+} pass;
+
+#include "shared/Look.glsl"
+
+// A city at night in the rain, its signs broken on the wet street, a train that crosses
+// it once a loop, and someone under an umbrella.
+const float street = 114.0;
+const float lit = -1.0; // a tone below 0: the neon's color
+const float none = 9.0; // no tone: nothing stands here
+const vec2 walker = vec2(46.0, 171.0);
+const float walker_size = 1.45;
+
+// The sky's tone over the street and what height adds, and how strongly its clouds show.
+const float sky_low = 0.20;
+const float sky_by_height = 0.62;
+const float cloud_tone = 0.34;
+const float haze = 0.30; // the streets' light between the rows, and how high it reaches
+const float haze_high = 46.0;
+const float open_at = -14.0; // where the town lies low, from the middle
+
+// A sign: dots across, dots a glyph takes down, and the share of walls that carry one.
+const float sign_wide = 7.0;
+const float glyph_high = 5.0;
+const float sign_chance = 0.8;
+const float sign_pink = 0.15;
+const float sign_dark = 0.97;
+
+// The raised line: its beam's foot and top, its pillars, and the train, whose head runs
+// from start to end in a loop, out of sight at both.
+const float beam_foot = 17.0;
+const float beam_top = 21.0;
+const float pillars_apart = 58.0;
+const float train_top = 32.0;
+const float train_long = 126.0;
+const float car_long = 42.0;
+const float car_window = 7.0;
+const float train_start = -175.0;
+const float train_end = 300.0;
+const float iron = 0.98;
+
+const float mirror_deep = 1.45; // rows of town a row of the wet street mirrors
+const int smears = 4;           // places above it that pull its light down
+const vec2 ring_cell = vec2(26.0, 9.0);
+const float ring_wide = 9.0;
+const float ring_tone = 0.24;
+const float rain_lean = 0.16;
+const float rain_far = 0.10; // what a drop's streak takes off the tone, and its length
+const float rain_near = 0.24;
+const float rain_far_long = 5.0;
+const float rain_near_long = 11.0;
+
+struct Block {
+  float wide;
+  float low;
+  float span;
+  float tone;
+  float window_tone;
+  float lights; // the share of its windows lit
+};
+const Block blocks[3] = Block[](Block(17.0, 46.0, 62.0, 0.50, 0.24, 0.36),
+                                Block(26.0, 22.0, 66.0, 0.70, 0.10, 0.42),
+                                Block(37.0, 0.0, 66.0, 0.90, 0.02, 0.36));
+
+float tower(vec2 p, int layer, float phase) {
+  const Block b = blocks[layer];
+  const uint salt = salted(uint(layer) + 1u);
+  const float x = p.x + 11.0 * float(layer);
+  const int id = int(floor(x / b.wide));
+  const float dx = floor(x - float(id) * b.wide);
+  // The middle stays low, so the sky and its glow show there.
+  const float open = smoothstep(10.0, 110.0, abs(p.x - open_at));
+  const float middle_open = smoothstep(
+      10.0, 110.0, abs((float(id) + 0.5) * b.wide - 11.0 * float(layer) - open_at));
+  const float high = floor(b.low + b.span * (0.35 + 0.65 * hash(ivec2(id, 0), salt)) *
+                                       (0.12 + 0.95 * middle_open));
+  const float up = floor(street - p.y);
+  const float mast = floor(b.wide * 0.5);
+  if (up >= high) {
+    const bool has = hash(ivec2(id, 1), salt) < 0.45;
+    if (has && dx == mast && up < high + 9.0)
+      return up == high + 8.0 && fract(2.0 * phase + hash(ivec2(id, 2), salt)) < 0.5
+                 ? 0.18
+                 : b.tone;
+    return none;
+  }
+  // A sign down the wall, of a few glyphs, in a frame.
+  if (layer > 0 && hash(ivec2(id, 3), salt) < sign_chance && high > 26.0) {
+    const vec2 s = vec2(dx - 3.0, high - 5.0 - up);
+    const float tall = glyph_high * floor(3.0 + 3.0 * hash(ivec2(id, 4), salt)) + 1.0;
+    if (s.x >= 0.0 && s.x < sign_wide && s.y >= 0.0 && s.y < tall && up > 3.0) {
+      const float own = hash(ivec2(id, 5), salt);
+      const bool out_now = own > 0.7 && fract(5.0 * phase + own) < 0.12;
+      const bool frame_of =
+          s.x == 0.0 || s.x == sign_wide - 1.0 || s.y == 0.0 || s.y == tall - 1.0;
+      const bool glyph = mod(s.y, glyph_high) != 0.0 && s.x > 1.0 && s.x < 5.0 &&
+                         hash(ivec2(id * 64 + int(s.y), int(s.x)), salt + 6u) < 0.62;
+      if ((frame_of || glyph) && !out_now)
+        return own < 0.5 ? lit : sign_pink;
+      return sign_dark;
+    }
+  }
+  const vec2 w = vec2(mod(dx, 4.0), mod(high - up, 5.0));
+  const ivec2 room = ivec2(id * 32 + int(dx / 4.0), int((high - up) / 5.0));
+  if (dx < b.wide - 1.0 && w.x >= 1.0 && w.x < 3.0 && w.y >= 2.0 && w.y < 4.0 &&
+      high - up > 2.0) {
+    const float own = hash(room, salt + 4u);
+    const bool stays = hash(room, salt + 5u) > 0.12 || fract(phase + own * 5.0) < 0.5;
+    if (own < b.lights && stays)
+      return b.window_tone + 0.10 * hash(room, salt + 7u);
+  }
+  return b.tone + (dx == 0.0 ? 0.05 : 0.0) + 0.06 * open;
+}
+
+float town(vec2 p, float phase) {
+  const float up = street - p.y;
+  const float share = clamp(up / street, 0.0, 1.0);
+  float tone =
+      sky_low + sky_by_height * pow(share, 0.62) + 0.12 * abs(p.x - open_at) / half_width;
+  tone -= cloud_tone * (drifting(p, vec2(60.0, 12.0), 18.0, phase, salted(8u)) - 0.45);
+  for (int layer = 0; layer < 3; ++layer) {
+    const float t = tower(p, layer, phase);
+    if (t != none)
+      tone = t;
+    // Haze between the rows, bright from the streets below.
+    if (layer < 2 && tone > 0.0)
+      tone = mix(tone, haze, 0.45 * (1.0 - smoothstep(0.0, haze_high, up)));
+  }
+  // The raised line, and the train, out of sight as the loop closes.
+  const float over = floor(up);
+  const float head = round(mix(train_start, train_end, phase));
+  const float back = head - floor(p.x);
+  if (over >= beam_top && over < train_top && back >= 0.0 && back < train_long &&
+      mod(back, car_long) > 0.0) {
+    const vec2 s = vec2(mod(mod(back, car_long), car_window), over - beam_top);
+    tone = s.y >= 4.0 && s.y < 8.0 && s.x >= 2.0 ? 0.05 : s.y == 2.0 ? 0.22 : 0.70;
+  }
+  if (over >= beam_foot && over < beam_top)
+    tone = over == beam_top - 1.0 ? 0.78 : iron;
+  if (over < beam_foot && mod(floor(p.x) + 200.0, pillars_apart) < 4.0)
+    tone = iron;
+  return tone;
+}
+
+// Someone under an umbrella, up from their feet.
+float someone(vec2 d) {
+  const vec2 dome = vec2(d.x / 13.0, (d.y - 23.0) / 9.0);
+  if (d.y >= 23.0 && dot(dome, dome) < 1.0)
+    return mod(floor(d.x) + 13.0, 6.0) < 1.0 ? 0.42
+           : d.x > 5.0                       ? 0.34
+           : d.y > 28.0                      ? 0.10
+                                             : 0.20;
+  if (abs(d.x) < 0.6 && d.y >= 15.0 && d.y < 34.0)
+    return 0.95;
+  if (length(d - vec2(-2.0, 20.0)) < 2.6)
+    return 1.0;
+  if (d.y >= 5.0 && d.y < 18.0 && abs(d.x + 2.0) < 2.4 + 0.16 * (18.0 - d.y))
+    return 1.0;
+  if (d.y >= 0.0 && d.y < 5.0 && abs(abs(d.x + 2.0) - 1.5) < 1.0)
+    return 1.0;
+  return none;
+}
+
+vec3 picture(vec2 p, ivec2 at, float phase) {
+  float tone;
+  if (p.y < street) {
+    tone = town(p, phase);
+  } else {
+    const float down = p.y - street;
+    const float near = down / (rows - street);
+    // The wet street smears what it mirrors up and down, each row aside by itself.
+    const vec4 w = water(p, street, 0.55, phase, salted(9u));
+    const float smear = 0.5 + noise(vec2(p.x / 1.5, floor(p.y / 4.0)), salted(10u));
+    tone = town(vec2(w.x, street - down * mirror_deep), phase);
+    // The brightest of what lies near above in the mirror pulls down into a streak.
+    float streak = 1.0;
+    bool neon = tone < 0.0;
+    for (int i = 1; i <= smears; ++i) {
+      const float t =
+          town(vec2(w.x, street - down * mirror_deep - 5.0 * float(i) * smear), phase);
+      neon = neon || (t < 0.0 && i < smears);
+      streak = min(streak, t < 0.0 ? 1.0 : t + 0.07 * float(i));
+    }
+    tone = tone < 0.0 ? 0.7 : min(tone, streak + 0.10);
+    tone = max(tone + 0.02 + 0.10 * near + 0.05 * w.z, 0.0);
+    if (neon && w.z <= 0.0 && ((at.x + at.y) & 1) == 0)
+      tone = lit;
+    if (down < 2.0)
+      tone = 0.95;
+    // Rings where drops land.
+    const ivec2 id = ivec2(floor(p / ring_cell));
+    const float own = hash(id, salted(11u));
+    const float age = fract((8.0 + floor(own * 5.0)) * phase + own * 13.0);
+    const vec2 d = (fract(p / ring_cell) - 0.5) * ring_cell * vec2(1.0, 2.6);
+    if (abs(length(d) - 1.0 - ring_wide * age) < 0.8 && age < 0.8 && tone >= 0.0)
+      tone = max(tone - ring_tone * (1.0 - age), 0.0);
+  }
+  const vec2 d = vec2(floor(p.x - walker.x), floor(walker.y - p.y));
+  const float body = someone(d / walker_size);
+  const float aside = round(1.2 * sin(p.y * 1.9 + 3.0 * turn * phase));
+  const float below = someone(vec2(d.x + aside, -d.y - 1.0) / walker_size);
+  if (body != none)
+    tone = body;
+  else if (d.y < 0.0 && below != none)
+    tone = mix(below, 0.9, 0.45);
+
+  // Rain, near over far, leaning a little.
+  const vec2 lean = vec2(p.x + rain_lean * p.y, p.y);
+  const vec3 far = fallen(lean, vec2(7.0, 24.0), 60, 0.0, 0.55, phase, salted(12u));
+  const vec3 near = fallen(lean, vec2(19.0, 45.0), 48, 0.0, 0.6, phase, salted(13u));
+  if (far.z >= 0.0 && far.x == 0.0 && far.y >= 0.0 && far.y < rain_far_long)
+    tone = tone < 0.0 ? tone : max(tone - rain_far, 0.0);
+  if (near.z >= 0.0 && near.x == 0.0 && near.y >= 0.0 && near.y < rain_near_long)
+    tone = tone < 0.0 ? tone : max(tone - rain_near, 0.0);
+  return tone < 0.0 ? pass.neon : ramp(tone, at);
+}

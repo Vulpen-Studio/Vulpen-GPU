@@ -1,0 +1,80 @@
+# Moving wallpapers in the lake's look: one node a scene, each drawing 320 by 180 dots of
+# one ramp of colors, looping with no seam. shared/Look.glsl holds the look, and screen
+# shows the scene wired to it: `disconnect canvas`, then `connect canvas city.canvas
+# screen.picture` shows the city. All four run, small as they are. No C++. Run
+# ./run.sh --wallpapers.
+#
+# docs/images/ holds each scene's loop as an MP4, made as the lake's was: 120 pictures by
+# the snapshot part at --size 320x180, joined at 10 a second and scaled 8 times.
+
+[manifest]
+version = 1
+
+# The colors run from the lightest to the darkest, as a screen shows them.
+[node "aurora"]
+invocations = 57600
+param       = canvas=320,180
+param       = core=0.90,1.00,0.90
+param       = amber=0.42,0.94,0.62
+param       = ember=0.14,0.60,0.56
+param       = violet=0.27,0.25,0.52
+param       = night=0.08,0.10,0.26
+param       = ink=0.02,0.03,0.10
+param       = lamp=1.00,0.74,0.36
+param       = colors=16
+param       = seed=1
+param       = frames_per_loop=720
+param       = hold=6
+
+[node "city"]
+invocations = 57600
+param       = canvas=320,180
+param       = core=1.00,0.90,0.72
+param       = amber=1.00,0.46,0.62
+param       = ember=0.72,0.22,0.58
+param       = violet=0.36,0.15,0.50
+param       = night=0.13,0.09,0.30
+param       = ink=0.03,0.03,0.12
+param       = neon=0.34,0.92,0.96
+param       = colors=16
+param       = seed=1
+param       = frames_per_loop=720
+param       = hold=6
+
+[node "torii"]
+invocations = 57600
+param       = canvas=320,180
+param       = core=1.00,0.97,0.88
+param       = amber=1.00,0.78,0.68
+param       = ember=0.94,0.54,0.60
+param       = violet=0.56,0.36,0.58
+param       = night=0.25,0.22,0.46
+param       = ink=0.09,0.08,0.22
+param       = gate=0.88,0.22,0.16
+param       = gate_shade=0.55,0.10,0.18
+param       = colors=16
+param       = seed=1
+param       = frames_per_loop=720
+param       = hold=6
+
+[node "falls"]
+invocations = 57600
+param       = canvas=320,180
+param       = core=0.94,1.00,0.97
+param       = amber=0.56,0.88,0.88
+param       = ember=0.20,0.56,0.64
+param       = violet=0.10,0.33,0.45
+param       = night=0.05,0.16,0.28
+param       = ink=0.02,0.05,0.11
+param       = spark=1.00,0.88,0.38
+param       = colors=16
+param       = seed=1
+param       = frames_per_loop=720
+param       = hold=6
+
+[node "screen"]
+vertex_count = 3
+
+[connection "canvas"]
+from = aurora.canvas
+to   = screen.picture

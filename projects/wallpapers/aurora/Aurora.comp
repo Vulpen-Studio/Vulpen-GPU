@@ -1,0 +1,154 @@
+#include "baseclasses/GpuLayout.glsl"
+
+layout(set = 1, binding = 0) uniform Pass {
+  vec3 core;
+  vec3 amber;
+  vec3 ember;
+  vec3 violet;
+  vec3 night;
+  vec3 ink;
+  uint colors;
+  vec3 lamp; // the cabin's windows
+  uint seed;
+  uint frames_per_loop;
+  uint hold;
+  Image canvas;
+} pass;
+
+#include "shared/Look.glsl"
+
+// A winter lake under the northern lights, and one cabin with its lamp lit.
+const float shore = 112.0;
+const float lit = -1.0;     // a tone below 0: the lamp's color
+const float open_at = -6.0; // where the near woods open, from the middle
+
+// A curtain: how low its bright edge hangs, how tall its rays are, and how strong it is.
+struct Curtain {
+  float edge;
+  float tall;
+  float strong;
+};
+const Curtain curtains[3] = Curtain[](
+    Curtain(70.0, 46.0, 1.0), Curtain(46.0, 38.0, 0.9), Curtain(82.0, 18.0, 0.6));
+const float fold_wide = 74.0; // the folds of its edge, and how far they reach
+const float fold_high = 34.0;
+const float ray_wide = 4.0;
+
+const float peaks_wide = 78.0;
+const float peaks_ground = 5.0;
+const float peaks_rise = 58.0;
+
+// Tones: the sky's at the shore and at the top and what the lights take off it, snow lit
+// and unlit with the rock under each, and the near woods with the snow at their feet.
+const float sky_low = 0.70;
+const float sky_high = 0.93;
+const float by_light = 0.82;
+const float snow_lit = 0.36;
+const float snow_blue = 0.62;
+const float rock_lit = 0.70;
+const float rock_dark = 0.80;
+const float woods = 0.95;
+const float woods_snow = 0.42;
+
+// The cabin, in rows: the middle of its foot, half its width and its roof's, how high its
+// walls are, how steep its roof is, where its chimney stands, and how far its smoke goes.
+const vec2 cabin = vec2(-62.0, 3.0);
+const float cabin_half = 10.0;
+const float roof_half = 13.0;
+const float walls_high = 8.0;
+const float roof_steep = 0.62;
+const float chimney = 6.0;
+const float chimney_top = 16.0;
+const float smoke_tall = 34.0;
+const float smoke_tone = 0.20;
+
+float peak(float x) {
+  const float n = 1.0 - abs(2.0 * rough(vec2(x / peaks_wide, 0.5), salted(1u)) - 1.0);
+  return peaks_ground + peaks_rise * n * n * (0.55 + 0.35 * abs(x - 20.0) / half_width);
+}
+
+// One curtain of light: a bright lower edge that folds, and rays reaching up from it.
+float curtain(vec2 p, Curtain c, float phase, uint thing) {
+  const float t = turn * phase;
+  const uint salt = salted(thing);
+  const float edge =
+      c.edge + fold_high * (living(vec2(p.x / fold_wide, 0.0), 0.22, phase, salt) - 0.5) +
+      5.0 * sin(p.x / 23.0 + t + float(thing));
+  const float up = edge - p.y;
+  const float rays = living(vec2(p.x / ray_wide, 0.0), 0.9, phase, salt + 1u);
+  const float strong =
+      smoothstep(0.25, 0.65, living(vec2(p.x / 58.0, 9.0), 0.35, phase, salt + 2u));
+  if (up < 0.0) // a faint glow under the edge
+    return strong * (0.75 * exp(up / 1.4) + 0.25 * exp(up / 9.0));
+  return strong * (0.6 + 0.4 * rays) * exp(-up / (c.tall * (0.3 + 0.9 * rays)));
+}
+
+float sky(vec2 p, float phase) {
+  const float up = clamp(1.0 - p.y / shore, 0.0, 1.0);
+  float light = 0.0;
+  for (int i = 0; i < 3; ++i)
+    light = max(light, curtains[i].strong * curtain(p, curtains[i], phase, 2u + uint(i)));
+  const float base = mix(sky_low, sky_high, up);
+  const float shines =
+      light < 0.25 ? star(p, 0.010 * up + 0.002, phase, salted(5u)) : 0.0;
+  return max(base - by_light * light - shines, 0.0);
+}
+
+float land(vec2 p, float phase) {
+  const float up = shore - p.y;
+  float tone = sky(p, phase);
+  const float high = peak(p.x);
+  if (up < high) {
+    // Snow: the faces turned to the light are pale, the others blue, down to bare rock.
+    const float deep = high - up;
+    const float ragged = noise(p / vec2(6.0, 4.0), salted(6u));
+    const float x = p.x + 0.22 * deep + 5.0 * ragged;
+    const bool pale = peak(x + 3.0) > peak(x - 3.0);
+    const float rock = smoothstep(4.0, 30.0, deep + 20.0 * (ragged - 0.4));
+    tone = mix(pale ? snow_lit : snow_blue, pale ? rock_lit : rock_dark, rock);
+  }
+  const float side = abs(p.x - open_at) / half_width;
+  const float near = 2.0 + 13.0 * pow(side, 1.5) *
+                               (0.6 + 0.8 * noise(vec2(p.x / 30.0, 0.5), salted(7u)));
+  if (up < near || pine(p.x, up - near, 6.0, 6.0 + 18.0 * side, salted(8u)))
+    tone = up < near && up > near - 2.0 ? woods_snow : woods;
+
+  const vec2 d = vec2(floor(p.x - cabin.x), floor(up - cabin.y));
+  // The chimney's smoke, thinner as it rises.
+  const float risen = d.y - chimney_top + 1.0;
+  if (risen > 0.0 && risen < smoke_tall) {
+    const float bend = 0.16 * risen * (1.0 + 0.5 * sin(risen / 6.0 - 2.0 * turn * phase));
+    if (abs(d.x - chimney - bend) < 1.0 + risen / 9.0)
+      tone -= smoke_tone * (1.0 - risen / smoke_tall);
+  }
+  if (abs(d.x - chimney) < 1.5 && d.y >= walls_high && d.y < chimney_top)
+    tone = woods;
+  const float roof = walls_high + roof_steep * (roof_half - abs(d.x));
+  if (abs(d.x) < roof_half && d.y >= walls_high && d.y < roof)
+    tone = d.y > roof - 2.6 ? 0.22 : 0.9; // snow lies on it
+  if (abs(d.x) < cabin_half && d.y >= -2.0 && d.y < walls_high)
+    tone = (abs(abs(d.x) - 5.0) < 2.0 && d.y > 1.0 && d.y < 6.0) ? lit : woods;
+  return tone;
+}
+
+vec3 picture(vec2 p, ivec2 at, float phase) {
+  float tone;
+  if (p.y < shore) {
+    tone = land(p, phase);
+  } else {
+    const vec4 w = water(p, shore, 0.8, phase, salted(9u));
+    tone = land(w.xy, phase);
+    if (tone >= 0.0)
+      tone = max(tone + 0.05 + 0.08 * w.w + (w.z < 0.0 ? -0.07 : 0.05 * w.z), 0.0);
+    if (p.y - shore < 1.0)
+      tone = 0.40;
+  }
+  // Snow, near flakes over far ones.
+  const vec3 far = fallen(p, vec2(17.0, 15.0), 13, 1.5, 0.55, phase, salted(10u));
+  const vec3 near = fallen(p, vec2(31.0, 27.0), 14, 3.0, 0.55, phase, salted(11u));
+  if (far.z >= 0.0 && far.xy == vec2(0.0))
+    tone = min(tone < 0.0 ? 1.0 : tone, 0.38);
+  if (near.z >= 0.0 && all(lessThan(abs(near.xy - 0.5), vec2(1.0))))
+    tone = 0.12;
+  return tone < 0.0 ? pass.lamp : ramp(tone, at);
+}
