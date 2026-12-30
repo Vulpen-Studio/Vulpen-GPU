@@ -6,8 +6,7 @@ The examples that come with Vulpen. From the repository's top, `./run.sh --<name
 | --- | --- | --- |
 | [`ray-cubes`](#ray-cubes) | a light over water, ray traced | a full renderer in small nodes |
 | [`life`](#life) | Conway's Game of Life on a sphere | a simulation that stays on the GPU |
-| [`lake`](#lake) | a lake at dusk in 16 colors, as a loop | pixel art, or a moving wallpaper |
-| [`wallpapers`](#wallpapers) | four more scenes in the lake's look | one shared look, a scene a node |
+| [`lake`](#wallpapers), [`wallpapers`](#wallpapers) | five scenes in pixel art, as loops | pixel art, or a moving wallpaper |
 | [`triangles`](#triangles) | one triangle, made seven ways | learning Vulpen, one idea at a time |
 | [`wave`](#wave) | numbers from the GPU, no window | compute without graphics |
 | [`logo`](#logo) | Vulpen's own logo, one node | changing a picture by its params |
@@ -28,25 +27,18 @@ One light over dark water, mirrored in the waves and in the cubes afloat around 
 
 <img src="../docs/images/life.png" alt="life: the cells of Conway's Game of Life standing on a sphere of light, a dusk horizon behind it" width="100%" />
 
-## lake
-
-A low sun, three rows of hills and the water that mirrors them, drawn in 16 colors at 320 by 180 pixels and shown as sharp squares. It loops every 12 seconds with no seam. No C++: `param set paint seed 5` makes other hills and clouds, and the colors are params too.
-
-As a wallpaper it needs no Vulpen: [`lake.mp4`](../docs/images/lake.mp4) is 2560 by 1440, and [`lake.gif`](../docs/images/lake.gif) 960 by 540.
-
-`./run.sh --lake` · [files](lake)
-
-<img src="../docs/images/lake.gif" alt="lake: pixel art of a low sun over dark hills and pines, its light broken on the water of a lake" width="100%" />
-
+<a id="lake"></a>
 ## wallpapers
 
-Four scenes in the lake's look, each one compute shader: northern lights over a winter lake, a city in the rain, Mount Fuji behind a torii, and a waterfall under the moon. They share the dots, the ramp of 16 colors and the loop of 12 seconds from one file, `shared/Look.glsl`. It opens on the northern lights: `disconnect canvas`, then `connect canvas city.canvas screen.picture`, shows the city.
+Five scenes in pixel art, each a loop of 12 seconds with no seam, drawn at 320 by 180 pixels from a ramp of 16 colors and shown as sharp squares. Compute shaders draw them, with no C++.
 
-As wallpapers they need no Vulpen, each 2560 by 1440: [`aurora.mp4`](../docs/images/aurora.mp4), [`city.mp4`](../docs/images/city.mp4), [`torii.mp4`](../docs/images/torii.mp4) and [`falls.mp4`](../docs/images/falls.mp4).
+As wallpapers they need no Vulpen, each 2560 by 1440: [`lake.mp4`](../docs/images/lake.mp4), [`aurora.mp4`](../docs/images/aurora.mp4), [`city.mp4`](../docs/images/city.mp4), [`torii.mp4`](../docs/images/torii.mp4) and [`falls.mp4`](../docs/images/falls.mp4). The lake is there as a GIF too, [`lake.gif`](../docs/images/lake.gif), 960 by 540.
 
-`./run.sh --wallpapers` · [files](wallpapers)
-
+<img src="../docs/images/lake.gif" alt="lake: pixel art of a low sun over dark hills and pines, its light broken on the water of a lake" width="100%" />
 <img src="../docs/images/wallpapers.png" alt="wallpapers: four scenes in pixel art, northern lights over a cabin by a lake, a neon city in the rain, Mount Fuji behind a red torii, and a waterfall under a full moon" width="100%" />
+
+- `./run.sh --lake` · [files](lake): the sunset. `param set paint seed 5` makes other hills and clouds, and the colors are params too.
+- `./run.sh --wallpapers` · [files](wallpapers): the other four, a compute shader each, which share their look from one file, `shared/Look.glsl`. It opens on the northern lights: `disconnect canvas`, then `connect canvas city.canvas screen.picture`, shows the city.
 
 ## triangles
 
