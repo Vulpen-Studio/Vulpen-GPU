@@ -257,6 +257,20 @@ class Hit final : public VP::Operator {
     return std::nullopt;
   }
 
+  // What names an Item among those of a strip, however its label changes: its tab's key,
+  // else that one's move, else its label, and which of the tab's words it is; a button at
+  // the strip's end, its place.
+  std::pair<std::string, std::size_t> name_of(std::size_t at) const {
+    if ((*_items)[at].end)
+      return {std::string(), at};
+    const std::size_t first = tab_of(*_items, at);
+    const VP_VIEW::Item &tab = (*_items)[first];
+    return {!tab.key.empty()    ? tab.key
+            : !tab.move.empty() ? tab.move
+                                : tab.label,
+            at - first};
+  }
+
   // The command and the move are copied first, since what it runs may change the Items.
   // A press on a close mark drags nothing.
   void press(VP::Cook &frame, std::uint32_t presses) {
@@ -268,6 +282,8 @@ class Hit final : public VP::Operator {
     _coming.reset();
     _from = _pointer;
     _away = _strip && !VP_VIEW::contains(*_strip, _pointer);
+    if (presses <= 1)
+      _first = {};
     if (!at)
       return;
     const VP_VIEW::Item &item = (*_items)[*at];
@@ -278,12 +294,27 @@ class Hit final : public VP::Operator {
       _moving = tab.key.empty() ? tab.move : tab.key;
       _grabbing = item.grab;
     }
-    // With twice=maximize, a double click's second press on an Item maximizes the panel
-    // the hit is in, but on its close mark, which sends its close alone, so tab after tab
-    // closed at one place maximizes nothing.
-    std::string command = marked                            ? item.close
-                          : presses == 2 && !_twice.empty() ? _twice
-                                                            : item.command;
+    // A line a press sends may move the tabs along under the pointer, so the presses
+    // after it in a row are on what they first pressed: a close mark one comes onto so
+    // closes nothing, and in a panel's strip another tab or button, or another word of
+    // the same tab, as once the one pressed went, does nothing.
+    std::pair<std::string, std::size_t> named = name_of(*at);
+    if (presses <= 1) {
+      _first = std::move(named);
+      _first_marked = marked;
+    } else if (marked ? !_first_marked
+                      : !_twice.empty() && (_first_marked || named != _first)) {
+      _moving.clear();
+      _grabbing.clear();
+      return;
+    }
+    // With twice=maximize, a double click's second press on a tab maximizes the panel the
+    // hit is in, but on its close mark, which sends its close alone, so tab after tab
+    // closed at one place maximizes nothing; a button at the strip's end has its own line
+    // each time, as one that goes round what it may be set to.
+    std::string command = marked                                         ? item.close
+                          : presses == 2 && !_twice.empty() && !item.end ? _twice
+                                                                         : item.command;
     if (command.empty())
       return;
     *_sent_at = (*_rects)[*at];
@@ -348,7 +379,7 @@ class Hit final : public VP::Operator {
   const VP_VIEW::Rects *_marks = nullptr;
   const VP_VIEW::Rect *_strip = nullptr; // the strip it sorts its Items in; none for none
   const VP_VIEW::Rects *_over = nullptr; // what is drawn over its Rects; none for none
-  VP_VIEW::Rect *_sent_at = nullptr;   // where the Item whose line it sent last shows
+  VP_VIEW::Rect *_sent_at = nullptr;     // where the Item whose line it sent last shows
   std::string _name;
   std::string _view;                   // the one it runs in, where an order's line goes
   std::string _twice;                  // a double click's line, the node after it
@@ -360,10 +391,14 @@ class Hit final : public VP::Operator {
   std::optional<std::size_t> _hovered; // the Item the pointer is on, as last seen
   std::string _moving;                 // the key or move of the tab pressed, till let go
   bool _away = false;                  // the press was past its strip, till let go
-  std::string _grabbing;               // its grab, until let go or sent
-  std::string _pressing;               // the line of one with a grab, until let go
-  glm::vec2 _from{};                   // where that press was
-  std::vector<std::string> _held;      // the lines this frame's presses run at the next
+  // The first of the presses in a row: the tab it was on, which of its words, and whether
+  // on its close mark.
+  std::pair<std::string, std::size_t> _first;
+  bool _first_marked = false;
+  std::string _grabbing;          // its grab, until let go or sent
+  std::string _pressing;          // the line of one with a grab, until let go
+  glm::vec2 _from{};              // where that press was
+  std::vector<std::string> _held; // the lines this frame's presses run at the next
   // The tabs of the strip as something dragged there was let go, as it showed them, by
   // their keys, how many of them stood before that place, and the last frame one that
   // comes goes there; none for none.

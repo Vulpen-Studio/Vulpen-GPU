@@ -64,6 +64,28 @@ twice none, a's close mark pressed, presses 1 -> sent ["close a"]
 twice none, a's close mark pressed, presses 2 -> sent ["close a"]
 twice none, a's close mark pressed, presses 3 -> sent ["close a"]
 
+## Hit.cpp/Hit::press, a word that goes
+the word goes -> sent ["part a"]; sent ["peek a"]
+the word stays -> sent ["part a"]; sent ["panel maximize ide.desks.cli.graph-panel"]
+
+## Hit.cpp/Hit::press, the tabs moved between
+twice maximize, on a's close mark, then twice on a -> sent ["peek a", "close a"]; sent []; sent []
+twice maximize, on a's close mark, then twice on a's close mark -> sent ["peek a", "close a"]; sent ["close a"]; sent ["close a"]
+twice maximize, on a's close mark, then twice on b -> sent ["peek a", "close a"]; sent []; sent []
+twice maximize, on a, then twice on a's close mark -> sent ["peek a", "open a"]; sent []; sent []
+twice maximize, on a, then twice on b -> sent ["peek a", "open a"]; sent []; sent []
+twice maximize, on a, then twice on the button at the end -> sent ["peek a", "open a"]; sent []; sent []
+twice maximize, on no tab, then twice on a -> sent []; sent ["peek a"]; sent []
+twice maximize, on the button at the end, then twice on the button at the end -> sent ["open d"]; sent ["open d"]; sent ["open d"]
+twice none, on a's close mark, then twice on a -> sent ["peek a", "close a"]; sent ["open a"]; sent ["open a"]
+twice none, on a's close mark, then twice on a's close mark -> sent ["peek a", "close a"]; sent ["close a"]; sent ["close a"]
+twice none, on a's close mark, then twice on b -> sent ["peek a", "close a"]; sent ["open b"]; sent ["open b"]
+twice none, on a, then twice on a's close mark -> sent ["peek a", "open a"]; sent []; sent []
+twice none, on a, then twice on b -> sent ["peek a", "open a"]; sent ["open b"]; sent ["open b"]
+twice none, on a, then twice on the button at the end -> sent ["peek a", "open a"]; sent ["open d"]; sent ["open d"]
+twice none, on no tab, then twice on a -> sent []; sent ["peek a", "open a"]; sent ["open a"]
+twice none, on the button at the end, then twice on the button at the end -> sent ["open d"]; sent ["open d"]; sent ["open d"]
+
 ## Hit.cpp/Hit::release, tabs in an order
 order "", from 10 to 115 -> sent ["ide: param set tabs order b,a,c (typed at .)"]
 order "", from 10 to 155 -> sent ["ide: param set tabs order b,c,a (typed at .)"]

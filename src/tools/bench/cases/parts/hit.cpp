@@ -216,6 +216,69 @@ void cases(Bench &bench) {
     }
   });
 
+  // Presses in a row where the first one's line moved the tabs along, so the second is on
+  // another tab or on a close mark that came under the pointer: in a panel neither
+  // maximizes, nor closes what nobody pressed; and a button at the strip's end, as the
+  // graph's link, sends its own line at each press. typed=no, so each line goes at once.
+  bench.check("Hit.cpp/Hit::press, the tabs moved between", [](Rows &rows) {
+    struct Press {
+      float x;
+      std::string_view on;
+    };
+    constexpr Press a{10.0f, "a"}, mark{40.0f, "a's close mark"}, b{60.0f, "b"},
+        blank{180.0f, "no tab"}, end{155.0f, "the button at the end"};
+    for (const std::string_view twice : {"maximize", "none"})
+      for (const auto &[first, second] : {std::pair(a, b),
+                                          std::pair(a, mark),
+                                          std::pair(mark, a),
+                                          std::pair(mark, b),
+                                          std::pair(mark, mark),
+                                          std::pair(blank, a),
+                                          std::pair(end, end),
+                                          std::pair(a, end)}) {
+        Framed frame(Params{{"typed", "no"}, {"twice", std::string(twice)}},
+                     "ide.desks.cli.graph-panel.hit");
+        frame.node.port<VP_VIEW::Items>("items").back().end = true;
+        std::string said;
+        for (const auto &[press, presses] :
+             {std::pair(first, 1u), std::pair(second, 2u), std::pair(second, 3u)})
+          said += std::format("{} {}",
+                              said.empty() ? "" : ";",
+                              frame.cooked({pointer({press.x, 10.0f}),
+                                            button("left", true, presses),
+                                            button("left", false)},
+                                           rows));
+        rows.row(std::format(
+            "twice {}, on {}, then twice on {} ->{}", twice, first.on, second.on, said));
+      }
+  });
+
+  // As once the word pressed twice went, as a mark whose press lets go of what it marks:
+  // the second press is on the word before it, of the same tab, and maximizes nothing.
+  bench.check("Hit.cpp/Hit::press, a word that goes", [](Rows &rows) {
+    for (const bool goes : {true, false}) {
+      Framed frame(Params{{"typed", "no"}, {"twice", "maximize"}},
+                   "ide.desks.cli.graph-panel.hit");
+      VP_VIEW::Items &items = frame.node.port<VP_VIEW::Items>("items");
+      VP_VIEW::Rects &rects = frame.node.port<VP_VIEW::Rects>("rects");
+      items[1] = {.label = " <> b", .command = "part a", .joined = true};
+      const auto pressed = [&](std::uint32_t presses) {
+        return frame.cooked({pointer({60.0f, 10.0f}),
+                             button("left", true, presses),
+                             button("left", false)},
+                            rows);
+      };
+      std::string said = pressed(1);
+      if (goes) {
+        items.erase(items.begin() + 1);
+        rects.erase(rects.begin() + 1);
+        rects.front().extent.x = 70;
+      }
+      said += "; " + pressed(2);
+      rows.row(std::format("the word {} -> {}", goes ? "goes" : "stays", said));
+    }
+  });
+
   // hold=yes, as a list dropped over panels: held at each cook its Rects show, not once
   // they are gone; hold=no never.
   bench.check("Hit.cpp/Hit::cook, holding the pointer", [](Rows &rows) {
