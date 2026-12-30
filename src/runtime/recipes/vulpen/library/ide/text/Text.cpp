@@ -6,11 +6,13 @@
 #include "Text.h"
 
 #include "contracts/Palette.h"
+#include "runtime/Text.h"
 #include "runtime/View.h"
 #include "shared/Connections.h"
 #include "shared/Ini.h"
 #include "shared/Paths.h"
 #include "shared/Presented.h"
+#include "shared/Tips.h"
 #include "shared/Words.h"
 #include "Sources.h"
 
@@ -38,9 +40,16 @@ namespace {
 
 constexpr std::int32_t margin = 4;    // around the text, as the terminal's
 constexpr std::size_t row_room = 256; // rows shown at most; a taller area shows these
-// The rows' numbers' least cells, and the blank cells between them and the text.
+// The rows' numbers' least cells, and the cells between them and the text: a blank, one
+// for the sign that rows went and one that the row was added, as a changed row has both,
+// and a blank.
 constexpr std::size_t least_digits = 3;
-constexpr std::size_t number_gap = 2;
+constexpr std::size_t number_gap = 4;
+constexpr std::size_t gone_cell = 1;
+constexpr std::size_t added_cell = 2;
+// The most bytes of a text whose margin says what changed, as the script git runs in
+// hands on no larger one, so a keystroke in a larger waits on no comparing (C03).
+constexpr std::size_t compared_most = 1 << 20;
 // A run of one role a Label, in rows shown, and a row's number.
 constexpr std::uint32_t label_room = 16384;
 constexpr std::uint32_t character_room = 131072; // the rows' characters together
@@ -64,6 +73,8 @@ constexpr std::string_view own_kind = "text";
 // hands on, itself last.
 constexpr std::string_view before_port = "before";
 constexpr std::string_view editors_port = "editors";
+// The port the git-status part hands it what the last commit holds by.
+constexpr std::string_view git_port = "git";
 // The param naming the file to show, as open sets it.
 constexpr std::string_view file_param = "file";
 // The param naming the files it holds, in their tabs' order, joined by commas, which it
@@ -329,6 +340,28 @@ void write_number(Labels &written,
   }
 }
 
+// What a row's margin says, between its number and its text: a - in the error's red where
+// rows went, and a + where it was added or changed, in the warning's amber while it is
+// not on the disk yet, and in the string's green while it is and no commit holds it, as
+// the tree marks a file changed and one git holds not.
+void write_signs(Labels &written, const Grid &grid, std::size_t shown, Sign sign) {
+  const auto write = [&](std::size_t cell, std::string_view text, std::uint32_t role) {
+    const glm::ivec2 at =
+        grid.numbers +
+        glm::ivec2(static_cast<std::int32_t>(grid.digits + cell) * grid.cell.x,
+                   static_cast<std::int32_t>(shown) * grid.cell.y);
+    if (written.add({.offset = at, .role = role}, text))
+      written.labels[written.label_count - 1].extent = extent_of(grid, text.size());
+  };
+  if (sign.gone)
+    write(gone_cell, "-", VP_VIEW::role("error"));
+  if (sign.added != Sign::Added::no)
+    write(added_cell,
+          "+",
+          sign.added == Sign::Added::unsaved ? VP_VIEW::role("warning")
+                                             : VP_VIEW::role("string"));
+}
+
 // A run of one role on a row shown, in the Label before it where that one is the row's,
 // from first on, and in the run's role, else in a Label of its own. Whether the room held
 // it.
@@ -464,6 +497,11 @@ void Text::bind(VP::Bind &node) {
   _font = &node.input<VP_VIEW::Metrics>("font");
   _typed = &node.input<VP_VIEW::Typed>("typed");
   _tabs = &node.output<VP_VIEW::Items>("tabs");
+  _git = connected(node.view(), _name, git_port)
+             ? &node.input<VP_VIEW::GitStatus>(git_port)
+             : nullptr;
+  _tip = &node.output<VP_VIEW::Items>("tip");
+  _tip_place = &node.output<VP_VIEW::Rect>("tip-place");
   _rects = node.upload<VP_VIEW::Rect>("rects", rect_room);
   _labels = node.upload<VP_VIEW::Label>("labels", label_room);
   _characters = node.upload<VP_VIEW::Character>("characters", character_room);
@@ -528,12 +566,15 @@ void Text::cook(VP::Cook &frame) {
       edit(frame.input(), event, typing);
   // Found again, as an edit may have given the rows' numbers another digit.
   const Grid grid = this->grid();
-  if (!_documents.empty())
+  if (!_documents.empty()) {
     fit(_documents[_shown], grid);
+    compare(_documents[_shown]);
+  }
   point(frame, grid);
   if (_dragging && !_documents.empty() && grid.rows > 0)
     drift(_documents[_shown], grid);
   lay_out(frame, grid);
+  tell_gone(grid);
   name_files(*frame.view(_view), frame.commands());
   if (!_unsaved.empty())
     frame.hold(_unsaved);
@@ -885,8 +926,10 @@ std::size_t Text::select(const Document &document,
 void Text::fit(Document &document, const Grid &grid) {
   const Piece top =
       document.pieces.empty() ? Piece{} : document.pieces[document.scroll.first()];
-  if (std::exchange(document.restyle, false) ||
-      (document.wraps && document.wrapped_to != grid.columns))
+  const bool edited = std::exchange(document.restyle, false);
+  if (edited)
+    document.compared = false;
+  if (edited || (document.wraps && document.wrapped_to != grid.columns))
     measure(document, grid.columns);
   const std::size_t rows = document.pieces.size();
   document.scroll.fit(rows, grid.rows, rows - 1);
@@ -918,9 +961,103 @@ void Text::measure(Document &document, std::size_t columns) {
   }
 }
 
+// The file as the last commit holds it, as the git-status part hands it on; null for one
+// it told of not, as one git ignores.
+const VP_VIEW::Committed *Text::commit_of(const Document &document) const {
+  return _git ? _git->commit_of(document.path) : nullptr;
+}
+
+// What the margin says of each row, against the disk and the last commit, once an edit
+// came, a save made the text the disk's, or a commit holds another: so a frame in which
+// nothing changed compares a few bytes. A text's last row, empty past its last break, is
+// none of the rows git counts.
+void Text::compare(Document &document) {
+  const VP_VIEW::Committed *const commit = commit_of(document);
+  const std::string_view blob =
+      commit ? std::string_view(commit->blob) : std::string_view();
+  if (document.compared && document.compared_blob == blob &&
+      document.compared_changed == document.changed)
+    return;
+  document.compared = true;
+  document.compared_blob = blob;
+  document.compared_changed = document.changed;
+  document.signs.clear();
+  document.gone_rows.clear();
+  _told_file.clear();
+  if (document.disk.size() > compared_most)
+    return;
+  std::vector<std::string_view> rows(document.lines.begin(), document.lines.end());
+  if (rows.back().empty())
+    rows.pop_back();
+  std::vector<Hunk> unsaved;
+  if (document.changed)
+    unsaved = differing(VP::rows_in(document.disk), rows);
+  std::vector<Hunk> uncommitted;
+  if (commit)
+    uncommitted = differing(VP::rows_in(commit->text), rows);
+  if (unsaved.empty() && uncommitted.empty())
+    return;
+  document.gone_rows = commit ? uncommitted : unsaved;
+  document.signs =
+      signs_of(document.lines.size(), unsaved, uncommitted, document.gone_rows);
+}
+
+// The row whose number or signs the pointer is on, where rows went; none for any other
+// place, or while a drag selects.
+std::optional<std::size_t> Text::gone_under(const Document &document,
+                                            const Grid &grid) const {
+  const glm::vec2 inside = _pointer - glm::vec2(grid.numbers);
+  const glm::vec2 room(grid.origin.x - grid.numbers.x,
+                       static_cast<std::int32_t>(grid.rows) * grid.cell.y);
+  if (_dragging || document.signs.empty() || inside.x < 0.0f || inside.y < 0.0f ||
+      inside.x >= room.x || inside.y >= room.y)
+    return std::nullopt;
+  const std::size_t shown =
+      document.scroll.first() +
+      static_cast<std::size_t>(inside.y / static_cast<float>(grid.cell.y));
+  if (shown >= document.pieces.size() || !document.signs[document.pieces[shown].row].gone)
+    return std::nullopt;
+  return document.pieces[shown].row;
+}
+
+// While the pointer is there, the rows that went, under one saying since when, beside it;
+// none otherwise. Found once a row, so a tip that stays costs a frame its place alone.
+void Text::tell_gone(const Grid &grid) {
+  const std::optional<std::size_t> row = _documents.empty() || grid.rows == 0
+                                             ? std::nullopt
+                                             : gone_under(_documents[_shown], grid);
+  if (!row) {
+    _tip->clear();
+    *_tip_place = {};
+    _told_file.clear();
+    return;
+  }
+  const Document &document = _documents[_shown];
+  if (_told_file != document.path || _told_row != *row) {
+    _told_file = document.path;
+    _told_row = *row;
+    const VP_VIEW::Committed *const commit = commit_of(document);
+    const std::vector<std::string_view> was =
+        VP::rows_in(commit ? commit->text : document.disk);
+    _tip->assign(1, {.role = VP_VIEW::role("muted")});
+    for (const Hunk &hunk : document.gone_rows)
+      if (gone_at(hunk, document.signs.size()) == *row)
+        for (std::size_t gone = hunk.was; gone < hunk.was_end; ++gone)
+          _tip->push_back(
+              {.label = std::string(was[gone]), .role = VP_VIEW::role("error")});
+    const std::size_t count = _tip->size() - 1;
+    _tip->front().label = std::format("{} row{} gone since the last {}",
+                                      count,
+                                      count == 1 ? "" : "s",
+                                      commit ? "commit" : "save");
+    cut_tip(*_tip, _area->extent.y / static_cast<std::uint32_t>(grid.cell.y) - 2);
+  }
+  *_tip_place = tip_place(*_tip, grid.cell, _pointer, *_area);
+}
+
 // A Label a run of one role in a row shown, holding the bytes of it that fit from the
-// first column shown, after a Label of the row's number on its first piece, as the
-// numbers count the file's rows; what the room lacks is cut.
+// first column shown, after a Label of the row's number and its signs on its first piece,
+// as the numbers count the file's rows; what the room lacks is cut.
 void Text::write_lines(VP::Cook &frame,
                        const Document &document,
                        const Grid &grid,
@@ -933,8 +1070,11 @@ void Text::write_lines(VP::Cook &frame,
   for (std::size_t shown = 0; shown < rows; ++shown) {
     const Piece &piece = document.pieces[document.scroll.first() + shown];
     const std::size_t row = piece.row;
-    if (piece.from == 0)
+    if (piece.from == 0) {
       write_number(written, grid, shown, row + 1, row == document.caret.row);
+      if (!document.signs.empty())
+        write_signs(written, grid, shown, document.signs[row]);
+    }
     const std::string_view line = document.lines[row];
     const std::size_t start = piece.from + left;
     const std::size_t right = std::min(piece.to, start + grid.columns - piece.indent);

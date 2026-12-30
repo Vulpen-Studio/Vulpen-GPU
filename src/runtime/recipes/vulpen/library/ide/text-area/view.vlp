@@ -1,6 +1,8 @@
 # The text-area component: text, rects and glyphs, the editor without its tabs. Its host
 # connects the Rect it fills to its text's area, the keys part's typed and a font's
-# metrics to its text, and a palette, a font and the font's atlas to its rects and glyphs.
+# metrics to its text, and a palette, a font and the font's atlas to its rects and glyphs,
+# and the same to its tip, which shows the rows gone as the pointer is on their - in the
+# margin, and to tip.list the metrics.
 # Its text's tabs name the files open, for a panel's tab strip, so an editor is a text
 # area in a panel.
 [manifest]
@@ -20,6 +22,9 @@ recipe = rects
 [node "text-area.glyphs"]
 recipe = glyphs
 
+[node "text-area.tip"]
+recipe = tooltip
+
 [connection "rects"]
 from = text-area.text.rects
 to   = text-area.rects.rects
@@ -31,3 +36,11 @@ to   = text-area.glyphs.labels
 [connection "characters"]
 from = text-area.text.characters
 to   = text-area.glyphs.characters
+
+[connection "tip"]
+from = text-area.text.tip
+to   = text-area.tip.list.items
+
+[connection "tip-place"]
+from = text-area.text.tip-place
+to   = text-area.tip.list.place

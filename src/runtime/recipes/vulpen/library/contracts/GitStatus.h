@@ -19,17 +19,36 @@ namespace VP_VIEW {
 // holding either says so too, changed over untracked.
 enum class GitMark : std::uint8_t { none, untracked, changed };
 
+// A file open in an editor as its repository's last commit holds it: its path, as the
+// editor names it, git's name of what the commit holds, which tells one text from another
+// in a few bytes, and that text. A file git would take and holds none of yet, as a new
+// one, is named new, its text empty.
+struct Committed {
+  std::string path;
+  std::string blob;
+  std::string text;
+};
+
 // What the git-status part hands on: each file and folder a remote lacks, in the
 // repositories holding the views vulpen hosts, by absolute path, its folders joined by /,
-// sorted; and the readings that changed it so far, so a part shows it anew only then.
+// sorted; the readings that changed it so far, so a part shows it anew only then; and the
+// files open in the editors it hands this to, those of a repository alone.
 struct GitStatus {
   std::vector<std::pair<std::string, GitMark>> marked;
   std::uint64_t changes = 0;
+  std::vector<Committed> committed;
 
   GitMark of(std::string_view path) const {
     const auto found = std::ranges::lower_bound(
         marked, path, {}, [](const auto &mark) { return std::string_view(mark.first); });
     return found != marked.end() && found->first == path ? found->second : GitMark::none;
+  }
+
+  // An open file as the last commit holds it; null for one git holds not and would not
+  // take, or that no reading told of yet.
+  const Committed *commit_of(std::string_view path) const {
+    const auto found = std::ranges::find(committed, path, &Committed::path);
+    return found == committed.end() ? nullptr : &*found;
   }
 };
 

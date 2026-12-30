@@ -20,8 +20,10 @@ connect {desk}.editor-tabs ide.desks.{desk}.editor.text.tabs ide.desks.{desk}.ed
 # into another editor, rather than the editor's panel, and the tree lights the file the
 # editor in focus shows.
 connect {desk}.editors ide.desks.{desk}.editor.text.editors ide.desks.{desk}.docking.editors ide.desks.{desk}.tree.folders.editors
+# What the last commit holds of the files open, by which the margin says what changed.
+connect git ide.git-status.status ide.desks.{desk}.editor.text.git
 connect typed ide.keys.typed ide.desks.{desk}.editor.text.typed ide.desks.{desk}.editor-find.command-line.typed
-connect palette ide.palette.palette ide.desks.{desk}.editor-panel.rects.palette ide.desks.{desk}.editor-panel.glyphs.palette ide.desks.{desk}.editor.rects.palette ide.desks.{desk}.editor.glyphs.palette ide.desks.{desk}.editor-find.rects.palette ide.desks.{desk}.editor-find.glyphs.palette
-connect font ide.font.font ide.desks.{desk}.editor-panel.glyphs.font ide.desks.{desk}.editor.glyphs.font ide.desks.{desk}.editor-find.glyphs.font
-connect atlas ide.font.atlas ide.desks.{desk}.editor-panel.glyphs.atlas ide.desks.{desk}.editor.glyphs.atlas ide.desks.{desk}.editor-find.glyphs.atlas
-connect metrics ide.font.metrics ide.desks.{desk}.editor-panel.bar.font ide.desks.{desk}.editor-panel.tabs.font ide.desks.{desk}.editor.text.font ide.desks.{desk}.editor-find.command-line.font
+connect palette ide.palette.palette ide.desks.{desk}.editor-panel.rects.palette ide.desks.{desk}.editor-panel.glyphs.palette ide.desks.{desk}.editor.rects.palette ide.desks.{desk}.editor.glyphs.palette ide.desks.{desk}.editor.tip.rects.palette ide.desks.{desk}.editor.tip.glyphs.palette ide.desks.{desk}.editor-find.rects.palette ide.desks.{desk}.editor-find.glyphs.palette
+connect font ide.font.font ide.desks.{desk}.editor-panel.glyphs.font ide.desks.{desk}.editor.glyphs.font ide.desks.{desk}.editor.tip.glyphs.font ide.desks.{desk}.editor-find.glyphs.font
+connect atlas ide.font.atlas ide.desks.{desk}.editor-panel.glyphs.atlas ide.desks.{desk}.editor.glyphs.atlas ide.desks.{desk}.editor.tip.glyphs.atlas ide.desks.{desk}.editor-find.glyphs.atlas
+connect metrics ide.font.metrics ide.desks.{desk}.editor-panel.bar.font ide.desks.{desk}.editor-panel.tabs.font ide.desks.{desk}.editor.text.font ide.desks.{desk}.editor.tip.list.font ide.desks.{desk}.editor-find.command-line.font

@@ -20,20 +20,26 @@ REPLACE_TRIES = 50
 REPLACE_PAUSE = 0.02  # seconds
 
 
-def git(folder: str, *words: str, ok: tuple[int, ...] = (0,)) -> str:
-    """What git printed, run in FOLDER; raises RuntimeError saying why it failed. git
-    takes no lock it may go without, so a git a person runs meanwhile never finds the
-    index locked by this one."""
+def git_bytes(folder: str, *words: str, ok: tuple[int, ...] = (0,), given: bytes = b"") -> bytes:
+    """What git printed, run in FOLDER with GIVEN as its input; raises RuntimeError saying
+    why it failed. git takes no lock it may go without, so a git a person runs meanwhile
+    never finds the index locked by this one."""
     try:
         done = subprocess.run(["git", "--no-optional-locks", "-C", folder, *words],
-                              capture_output=True, text=True, encoding="utf-8",
-                              errors="replace", timeout=GIT_SECONDS)
+                              capture_output=True, input=given, timeout=GIT_SECONDS)
     except subprocess.TimeoutExpired:
         raise RuntimeError(f"git {words[0]} ran past {GIT_SECONDS} s, so it was stopped") \
             from None
     if done.returncode not in ok:
-        raise RuntimeError(done.stderr.strip() or f"git {words[0]} ended with {done.returncode}")
+        raise RuntimeError(done.stderr.decode("utf-8", "replace").strip()
+                           or f"git {words[0]} ended with {done.returncode}")
     return done.stdout
+
+
+def git(folder: str, *words: str, ok: tuple[int, ...] = (0,)) -> str:
+    """The same as text, its rows ending in \\n on every system."""
+    said = git_bytes(folder, *words, ok=ok).decode("utf-8", "replace")
+    return said.replace("\r\n", "\n").replace("\r", "\n")
 
 
 def named(path: str, start: str) -> str:
@@ -46,10 +52,11 @@ def named(path: str, start: str) -> str:
 
 def written(path: Path, text: str) -> None:
     """The file whole, by one of another name renamed over it, so the part never reads
-    half of it. Its rows end in \\n on every system, as the part splits them there."""
+    half of it. Its rows end in \\n on every system, as the part splits them there; bytes
+    of no letter, as surrogateescape reads them, go as they came."""
     # Named by this run, so two that write one file never write into each other's.
     temporary = path.with_name(f"{path.name}.{os.getpid()}")
-    temporary.write_text(text, encoding="utf-8", newline="\n")
+    temporary.write_text(text, encoding="utf-8", errors="surrogateescape", newline="\n")
     for tried in range(1, REPLACE_TRIES + 1):
         try:
             temporary.replace(path)

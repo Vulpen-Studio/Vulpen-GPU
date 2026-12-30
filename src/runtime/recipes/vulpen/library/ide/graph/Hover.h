@@ -5,6 +5,7 @@
 #include "contracts/Relation.h"
 #include "runtime/View.h"
 #include "shared/PanZoom.h"
+#include "shared/Tips.h"
 #include "Boxes.h"
 #include "Layout.h"
 
@@ -31,8 +32,6 @@ namespace {
 // Matthew 14:25
 
 constexpr float curve_reach = 4.0f; // how near the pointer comes to be over a curve
-// The rows a tip shows, at most, the last then saying how many more there are.
-constexpr std::size_t tip_rows = 16;
 
 // A curve near a point, by its end, with how near it is.
 using Near = std::pair<float, std::size_t>;
@@ -82,17 +81,6 @@ void curves_near(std::span<const Route> routes,
 
 // The cells a tip leaves either side of its rows inside the area, two a side.
 constexpr std::int32_t tip_margin = 4;
-
-// A tip's rows past room go, the last row saying how many there were: tip_rows at most,
-// or as many as the area holds with a cell above and below them, two at least.
-void cut_tip(VP_VIEW::Items &tip, std::size_t room) {
-  room = std::max<std::size_t>(std::min(room, tip_rows), 2);
-  if (tip.size() <= room)
-    return;
-  const std::size_t more = tip.size() - room + 1;
-  tip.resize(room - 1);
-  tip.push_back({.label = std::format("and {} more", more)});
-}
 
 // What the curve of an end joins, on a row: a connection's name and its writer, or a
 // relation's layer and the rows it joins, from what is used to what uses it, as the row
@@ -224,31 +212,6 @@ void tell_node(VP_VIEW::Items &tip, const Boxes &boxes, const Box &box) {
     if (!to.empty())
       tip.push_back({.label = std::format("writes {} to {}", port(connection.from), to)});
   }
-}
-
-// Where a tip shows, its rows in cells of the font's own size: beside the pointer, below
-// it and to its right, or where that leaves the area, above it or to its left, kept a
-// cell inside the area, and as wide as its widest row, or the area, which cuts the rows
-// past it.
-VP_VIEW::Rect tip_place(std::span<const VP_VIEW::Item> tip,
-                        glm::ivec2 cell,
-                        glm::vec2 pointer,
-                        const VP_VIEW::Rect &area) {
-  std::size_t widest = 0;
-  for (const VP_VIEW::Item &row : tip)
-    widest = std::max(widest, row.label.size());
-  const glm::ivec2 at_pointer(glm::round(pointer));
-  const glm::ivec2 low = area.offset + cell;
-  const glm::ivec2 high = area.offset + glm::ivec2(area.extent) - cell;
-  const glm::ivec2 size(
-      std::min(static_cast<std::int32_t>(widest) * cell.x, std::max(high.x - low.x, 0)),
-      static_cast<std::int32_t>(tip.size()) * cell.y);
-  glm::ivec2 at = at_pointer + glm::ivec2(2 * cell.x, cell.y);
-  if (at.x + size.x > high.x)
-    at.x = at_pointer.x - 2 * cell.x - size.x;
-  if (at.y + size.y > high.y)
-    at.y = at_pointer.y - cell.y - size.y;
-  return {.offset = glm::max(at, low), .extent = glm::uvec2(size)};
 }
 
 } // namespace

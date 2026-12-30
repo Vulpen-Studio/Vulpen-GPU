@@ -14,6 +14,11 @@
 # Its kind param names the kind of panel its app shows it in, as a docking's kinds do,
 # which labels its tab while it holds no file and which a line the desk shown has no
 # editor for names; unset, text.
+# Between a row's number and its text a + says it was added or changed, amber while it is
+# not saved, green once it is and no commit holds it, and a red - that rows went there,
+# which its tip shows, at its tip-place, for a tooltip, as the pointer is on it. What the
+# last commit holds comes by its git, where the host connects the git-status part's
+# status; with none, the margin tells of what is not saved alone.
 [manifest]
 version = 1
 

@@ -2,12 +2,14 @@
 
 #include "contracts/Editors.h"
 #include "contracts/Font.h"
+#include "contracts/GitStatus.h"
 #include "contracts/Item.h"
 #include "contracts/Label.h"
 #include "contracts/Rect.h"
 #include "contracts/Typed.h"
 #include "runtime/Operator.h"
 #include "shared/Caret.h"
+#include "shared/Differs.h"
 #include "shared/Edit.h"
 #include "shared/Labels.h"
 #include "shared/Paths.h"
@@ -73,6 +75,15 @@ struct Document : Edited {
   // The file port's watch of it, from the bind it was opened in or the one after; none
   // before, or once it moved.
   VP::File watched;
+  // What the margin says of each row, none while nothing differs from the disk nor from
+  // the last commit, and where rows went, for the tip that shows them; found anew once
+  // compared is false, or the commit's blob or whether it has changes is another than
+  // those they were found with.
+  std::vector<Sign> signs;
+  std::vector<Hunk> gone_rows;
+  bool compared = false;
+  std::string compared_blob;
+  bool compared_changed = false;
 };
 
 // A file its files param names that it held not as it bound, to open as the last of its
@@ -176,6 +187,10 @@ class Text final : public VP::Operator, public VP_VIEW::Editor {
   void follow(Document &document);
   static void fit(Document &document, const Grid &grid);
   static void measure(Document &document, std::size_t columns);
+  const VP_VIEW::Committed *commit_of(const Document &document) const;
+  void compare(Document &document);
+  std::optional<std::size_t> gone_under(const Document &document, const Grid &grid) const;
+  void tell_gone(const Grid &grid);
   std::size_t select(const Document &document,
                      const Grid &grid,
                      std::size_t rows,
@@ -239,6 +254,14 @@ class Text final : public VP::Operator, public VP_VIEW::Editor {
   const VP_VIEW::Metrics *_font = nullptr;
   const VP_VIEW::Typed *_typed = nullptr;
   VP_VIEW::Items *_tabs = nullptr; // a tab a file open, for a panel
+  // What the last commit holds of the files open, by a connection; none for none.
+  const VP_VIEW::GitStatus *_git = nullptr;
+  // The rows gone where the pointer is in the margin, for a tooltip, and where they show;
+  // and the file and the row they are of, so they are found once.
+  VP_VIEW::Items *_tip = nullptr;
+  VP_VIEW::Rect *_tip_place = nullptr;
+  std::string _told_file;
+  std::size_t _told_row = 0;
   VP::Upload<VP_VIEW::Rect> _rects;
   VP::Upload<VP_VIEW::Label> _labels;
   VP::Upload<VP_VIEW::Character> _characters;

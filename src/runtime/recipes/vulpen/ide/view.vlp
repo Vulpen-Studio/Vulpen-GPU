@@ -29,7 +29,8 @@
 #              start.log              the start view's desk's: the last of each chain
 #              project.log            a project's desk's: its deck holds the project
 #              panes                  a pane each project, in its desk's output panel
-#   Git        git-status             what a remote lacks, marked in the tree and graph
+#   Git        git-status             what a remote lacks, marked in the tree and graph,
+#                                     and what a commit lacks, in the editor's margin
 #   Menubar    panel + join + join    a tab a project, a button a panel of the desk
 #                                     shown and the run's, along the top
 #   Footer     bar + fill + rects     a strip a quarter of a text row, no buttons,
@@ -116,7 +117,8 @@ param  = role=panel
 recipe = rects
 
 # What git says of the files and folders a remote lacks, which the tree and the graph
-# mark: changed, M, or untracked, U.
+# mark: changed, M, or untracked, U; and what the last commit holds of the files open in
+# the editors, whose margins mark the rows that differ from it.
 [node "ide.git-status"]
 recipe = git-status
 
