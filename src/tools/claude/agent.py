@@ -68,7 +68,8 @@ renames it, so the other never reads half of one; the reader removes what it rea
                and, done, its seconds, and a line of the model and the context, which the
                part shows in the words a terminal reads), run (a line to run as typed, and
                allowed after it once the person allowed it), log (asks for the log),
-               saves (asks for the files the person saved in Vulpen's editors), ask
+               saves (asks for the files the person saved in Vulpen's editors), unsaved
+               (asks for the rows of a file they typed there and did not write), ask
                (a question for the person), beat (the turn's bridge lives), status (the
                plan's use, once a turn ended or usage fetched it, its turn then empty),
                job (a job ended: its conversation, the line saying so, and what to ask
@@ -89,7 +90,8 @@ then, and its command), N.beat (its runner beats), N.log, N.end once it ended (i
 while ai /jobs stop asks it to.
   .agent/S.K   what this file reads: turn (the words and what goes with them), stop, ran
                (what a line answered), logged (the log), saved (the files the person
-               saved, as the saves line answers them), answer (yes or no, and why), again
+               saved, as the saves line answers them), typed (the rows not written, as
+               the unsaved line answers them), answer (yes or no, and why), again
                (a run that took the mailbox over asks whether the turn still runs)
 A turn goes on through quit restart and a swap of the part: the run leaves the mailbox as
 it is, and the next takes it over, its .turns naming the turns in flight, so nothing here
@@ -221,6 +223,12 @@ SAVED_ROW = re.compile(r"^(.+), saved at (\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3})
 SAVED_AT = "%Y-%m-%dT%H:%M:%S.%f"
 SAVED_EARLY_SECONDS = 5
 SAVES_WAIT_SECONDS = 5
+# The rows of a file the person typed in an editor and has not written, as the unsaved line
+# answers them: a diff from the file on disk, under where each run is there. The part
+# answers as it does the saves, and an edit nothing is answered of goes on: the editor
+# takes its rows in beside the person's, and shows both of a row both changed.
+UNSAVED_RUN = re.compile(r"^@@ -(\d+),(\d+) \+\d+,\d+ @@$")
+UNSAVED_ROWS_MOST = 200  # rows of that diff a refusal tells Claude
 TAKEN = "taken"  # before a turn's row in N.turns once revert took it back
 COMMITTED = "committed"  # before a file's row in N.changes, whose turns a commit took
 COMMITS = "commits"  # git's logs of commits, after the sizes they had as lines were counted
@@ -2242,13 +2250,69 @@ def from_top(top: str, path: str) -> str | None:
         return None
 
 
+def unsaved_rows(box: Path, turn: str, path: str) -> tuple[list[str], set[int], set[int]]:
+    """The rows the person typed in the file and has not written, as the diff's; the lines
+    of the file they change or delete, by index; and the points between lines where they
+    add some, as owned tells a turn's."""
+    asked = post(box, "unsaved", f"{turn}\n{Path(path).absolute()}")
+    text = wait_for(box / ".agent" / f"{asked}.typed", box, SAVES_WAIT_SECONDS) or ""
+    rows, lines, points = [], set(), set()
+    for row in text.rstrip("\n").split("\n"):
+        if found := UNSAVED_RUN.match(row):
+            first, count = int(found[1]), int(found[2])
+            lines.update(range(first - 1, first - 1 + count))
+            points.update([] if count else [first])
+        if rows or found:
+            rows.append(row)
+    return rows, lines, points
+
+
+def refused_for_typed(box: Path, turn: str, tool: str, given: dict, path: str,
+                      start: str) -> str:
+    """Why the edit is refused, with the rows the person typed in the file and has not
+    written: it changes some of those, or its old text is not on disk, as one read from
+    what the person sees; empty where it leaves them be."""
+    typed, lines, points = unsaved_rows(box, turn, path)
+    if not typed:
+        return ""
+    try:
+        now = Path(path).read_bytes()
+    except OSError:
+        return ""
+    new = edited(tool, given, now)
+    hit = sorted(lines | points if new is None else
+                 {at for each in hunks(lines_of(now), lines_of(new))
+                  for at in touched(lines, points, *each[:3])})
+    if not hit:
+        return ""
+    _, rows = named({}, hit, shortened(path, start), len(lines_of(now)))
+    post(box, "say", f"{turn}\n· leaves {rows}, typed in the editor and not written")
+    more = len(typed) - UNSAVED_ROWS_MOST
+    return "\n".join([
+        f"The person typed in {rows} in Vulpen's editor and has not written it, and "
+        + ("this edit's old text is not in the file on disk"
+           if new is None else "this edit changes those lines too")
+        + ", so it was refused. What they typed, as a diff from the file on disk:",
+        *typed[:UNSAVED_ROWS_MOST], *([f"and {more} rows more"] if more > 0 else []),
+        "Leave those lines: make the rest of the edit without them, or ask the person to "
+        "write the file, or to take back what they typed. Never write their rows for them."])
+
+
+def denied(why: str) -> str:
+    """What the PreToolUse hook prints to refuse a tool, telling Claude why."""
+    return json.dumps({"hookSpecificOutput": {
+        "hookEventName": "PreToolUse", "permissionDecision": "deny",
+        "permissionDecisionReason": why}})
+
+
 def guard(box: Path, turn: str, chat: str, start: str) -> None:
     """Before an edit of the turn, as Claude Code's PreToolUse hook. Says nothing, so the
     edit goes on to ask the person as any does, where it changes no lines another
     running turn changed; its file is then the turn's own, and what it holds now the
     base the turn's lines count from. Else waits for that turn to end, saying so in the
     terminal once, and after EDIT_WAIT_SECONDS refuses the edit, telling Claude whose
-    lines they are. A notebook is noted, not checked. Ends once the turn did, as after ai
+    lines they are. Refuses at once one that changes lines the person typed in an editor
+    and has not written, as only they can write those. A notebook is noted, not checked. Ends once the turn did, as after ai
     stop, when its bridge removed the file of what Claude is told."""
     try:
         edit = json.loads(sys.stdin.read())
@@ -2283,15 +2347,16 @@ def guard(box: Path, turn: str, chat: str, start: str) -> None:
         if not running.exists():
             return
         if time.monotonic() > end:
-            print(json.dumps({"hookSpecificOutput": {
-                "hookEventName": "PreToolUse", "permissionDecision": "deny",
-                "permissionDecisionReason": (
-                    f"{who}, a turn of this Vulpen that still runs after "
-                    f"{EDIT_WAIT_SECONDS // 60} min, changed {lines}, which this edit "
-                    f"changes too: leave those lines to {who}, or tell the person, who "
-                    "can stop it")}}))
+            print(denied(f"{who}, a turn of this Vulpen that still runs after "
+                         f"{EDIT_WAIT_SECONDS // 60} min, changed {lines}, which this edit "
+                         f"changes too: leave those lines to {who}, or tell the person, who "
+                         "can stop it"))
             return
         time.sleep(POLL_SECONDS * 10)
+    if path and tool != "NotebookEdit" and (
+            why := refused_for_typed(box, turn, tool, given, path, start)):
+        print(denied(why))
+        return
     own_files(box, turn, [path] if path else [])
 
 

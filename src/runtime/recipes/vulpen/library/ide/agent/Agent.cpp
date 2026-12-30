@@ -124,6 +124,9 @@ constexpr std::array<std::string_view, 2> pointed_at{"selected", "caret"};
 // a Bash line of a turn, so it leaves those saved while the line ran out of the turn's
 // changes: ai /revert never takes back a person's save.
 constexpr std::string_view saves_usage = "saves";
+// What names the rows of a file typed in an editor and not written, which the bridge asks
+// for before an edit of a turn, so claude works around those the person is typing.
+constexpr std::string_view unsaved_usage = "unsaved [<file>]";
 // What names a turn, as the bridge names it back with each file of the turn, by its
 // number; and a run of Claude Code beside the answer, as ai /usage starts.
 constexpr std::string_view turn_name = "turn-";
@@ -2117,7 +2120,15 @@ class Agent final : public VP::Operator {
     else if (kind == ".log")
       frame.files().save(reply(stem, ".logged"), _seen.newest(log_room));
     else if (kind == ".saves")
-      frame.files().save(reply(stem, ".saved"), saves(frame.commands()));
+      frame.files().save(reply(stem, ".saved"),
+                         answer_of(frame.commands(), saves_usage, saves_usage));
+    else if (kind == ".unsaved")
+      frame.files().save(
+          reply(stem, ".typed"),
+          answer_of(
+              frame.commands(),
+              unsaved_usage,
+              std::format("unsaved {}", VP::quoted(first_line(after_first(text))))));
     else if (kind == ".ask")
       asked(frame, stem, text);
     else if (kind == ".session" && chat && chat->turn == first_line(text)) {
@@ -2174,13 +2185,14 @@ class Agent final : public VP::Operator {
     }
   }
 
-  // What the saves line answers; none where no part answers it, as the cli alone seats
-  // no editor.
-  static std::string saves(VP::CommandPort &commands) {
+  // What an editor's line answers; none where no part takes its usage, as the cli alone
+  // seats no editor.
+  static std::string
+  answer_of(VP::CommandPort &commands, std::string_view usage, std::string_view line) {
     const std::vector<VP::Usage> usages = commands.usages();
-    return std::ranges::find(usages, saves_usage, &VP::Usage::usage) == usages.end()
+    return std::ranges::find(usages, usage, &VP::Usage::usage) == usages.end()
                ? std::string()
-               : commands.send(saves_usage);
+               : commands.send(line);
   }
 
   std::string reply(const std::string &stem, std::string_view kind) const {

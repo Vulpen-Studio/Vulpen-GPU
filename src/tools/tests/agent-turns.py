@@ -174,11 +174,13 @@ def kept(scratch: Scratch, chat: str) -> list[str]:
 
 class Person:
     """The person saving files in Vulpen's editor while turns run, and the part answering
-    the bridge's saves with them, as the text part's saves line names them, from a
-    thread, as the part answers at its next look."""
+    the bridge's saves with them, as the text part's saves line names them, and what they
+    typed in a file and did not write, as its unsaved line does, from a thread, as the
+    part answers at its next look."""
 
     def __init__(self, scratch: Scratch):
         self.scratch, self.rows, self.done = scratch, [], threading.Event()
+        self.typed: dict[str, str] = {}  # what the unsaved line answers of a file, by name
         (scratch.box / ".about").write_text(f"folder {scratch.top}\nsince 0\nbeat 0\n")
 
     def __enter__(self) -> "Person":
@@ -199,12 +201,19 @@ class Person:
     def answer(self) -> None:
         while not self.done.wait(0.01):
             for asked in (self.scratch.box / ".vulpen").glob("*.saves"):
-                reply = self.scratch.box / ".agent" / f"{asked.stem}.saved"
-                reply.parent.mkdir(exist_ok=True)
-                part = reply.with_name(f"{reply.name}.part")
-                part.write_text("".join(f"{row}\n" for row in self.rows), encoding="utf-8")
-                os.replace(part, reply)
-                asked.unlink()
+                self.reply(asked, "saved", "".join(f"{row}\n" for row in self.rows))
+            for asked in (self.scratch.box / ".vulpen").glob("*.unsaved"):
+                name = Path(asked.read_text(encoding="utf-8").split("\n")[1]).name
+                self.reply(asked, "typed",
+                           self.typed.get(name, f"{name} is not open in an editor\n"))
+
+    def reply(self, asked: Path, kind: str, text: str) -> None:
+        reply = self.scratch.box / ".agent" / f"{asked.stem}.{kind}"
+        reply.parent.mkdir(exist_ok=True)
+        part = reply.with_name(f"{reply.name}.part")
+        part.write_text(text, encoding="utf-8")
+        os.replace(part, reply)
+        asked.unlink()
 
 
 def files_of(scratch: Scratch, chat: str) -> list[str]:
@@ -716,6 +725,35 @@ def person_not_checked(scratch: Scratch) -> None:
     scratch.write("a.txt", a_txt({3: "person 3"}))
     expect("another's edit of it", two.edit("a.txt", line(3, "person 3"), "#2 3\n"), "")
     expect("no waits", said(scratch), [])
+
+
+def typed_lines_left(scratch: Scratch) -> None:
+    """What the person typed in an editor and did not write is theirs: a turn's edit of
+    those lines, or of a text only their editor holds, is refused at once and told their
+    rows, and one of any other line of the file goes."""
+    typed = ("a.txt holds rows typed and not written:\n@@ -3,1 +3,1 @@\n"
+             f"-{line(3)}+person 3\n@@ -10,0 +11,1 @@\n+person's row\n")
+    with Person(scratch) as person:
+        person.typed["a.txt"] = typed
+        one = Turn(scratch, "1")
+        refused = one.edit("a.txt", line(2) + line(3), "#1 2\n#1 3\n").splitlines()
+        expect("a line they typed in", refused[0],
+               "The person typed in line 3 of a.txt in Vulpen's editor and has not written "
+               "it, and this edit changes those lines too, so it was refused. What they "
+               "typed, as a diff from the file on disk:")
+        expect("told their rows", refused[1:-1], typed.splitlines()[1:])
+        expect("the step", said(scratch),
+               ["· leaves line 3 of a.txt, typed in the editor and not written"])
+        expect("where they add a row",
+               one.edit("a.txt", line(10), line(10) + "#1's row\n") != "", True)
+        expect("a text only their editor holds",
+               "old text is not in the file on disk" in one.edit("a.txt", "person 3", "#1 3"),
+               True)
+        said(scratch)
+        expect("a line beside theirs", one.edit("a.txt", line(4), line(4, "#1 4")), "")
+        expect("a file they hold no rows of", one.edit("b.txt", "b.txt line 3\n", "#1\n"), "")
+        expect("no more steps", said(scratch), [])
+    expect("a.txt", scratch.read("a.txt"), a_txt({4: "#1 4"}))
 
 
 def ownership_ends(scratch: Scratch) -> None:
@@ -1321,7 +1359,8 @@ CASES = [works_in_the_repository, fence_refuses, lines_judged_as_sent,
          tool_waits_through_restart, turn_outlives_its_run, turn_ends_with_its_process,
          different_lines_both_go,
          same_lines_wait_then_refused, crlf_lines_wait, bash_puts_back,
-         stale_whole_file, person_not_checked, ownership_ends, revert_held_by_running,
+         stale_whole_file, person_not_checked, typed_lines_left, ownership_ends,
+         revert_held_by_running,
          revert_merges, revert_refused_on_conflict, revert_added_and_deleted, history_chain,
          lines_counted, committed_lines_leave, rows_standing, old_rows_read, pruned_snapshot_said, reused_number_pruned, save_while_asked,
          refused_line_takes_nothing, remote_from_no_repository,
