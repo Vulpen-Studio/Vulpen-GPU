@@ -628,9 +628,10 @@ void tell_cost(VP_VIEW::Items &tip,
 
 // Under a box's costs, which step of the frame its passes run in, of how many, a row
 // each: what the barrier before it makes sure of, that the steps before are done, their
-// order, and what they wrote is seen, their coherency; how many barriers it takes where
-// its own runs wait for one another too; and the boxes beside it in the same step, which
-// the GPU may run at the same time, as nothing parts them.
+// order, and what they wrote is seen, their coherency; what a draw into an image since
+// makes sure of, that its image is; how many barriers it takes where its own runs wait
+// for one another too; and the boxes beside it in the same step, which the GPU may run at
+// the same time, as nothing parts them.
 void tell_steps(VP_VIEW::Items &tip,
                 const Heating &heating,
                 const Boxes &boxes,
@@ -645,11 +646,14 @@ void tell_steps(VP_VIEW::Items &tip,
   const bool several = weight.step != weight.last_step;
   tell(std::format(
       "step{} {} of {}", several ? "s" : "", steps_text(weight), heating.steps.last()));
-  if (weight.step == 2)
+  const std::uint32_t whole = heating.steps.whole(weight.step);
+  if (whole == 1)
     tell("after a barrier: step 1 is done, its writes seen");
-  else if (weight.step > 2)
-    tell(std::format("after a barrier: steps 1-{} are done, their writes seen",
-                     weight.step - 1));
+  else if (whole > 1)
+    tell(std::format("after a barrier: steps 1-{} are done, their writes seen", whole));
+  for (std::uint32_t drawn = whole + 1; drawn < weight.step; ++drawn)
+    tell(std::format("after the draw of step {}: its image is done, its pixels seen",
+                     drawn));
   if (!several && weight.barriers > 1)
     tell(std::format("{} barriers, those between its own runs too", weight.barriers));
   std::string beside;

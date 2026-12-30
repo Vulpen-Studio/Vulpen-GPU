@@ -376,6 +376,94 @@ void cases(Bench &bench) {
     };
     tell(rows, stories);
   });
+  // Which step each pass of a made-up view runs in, and what the tip over its box says:
+  // paint draws into an image, as its color is connected, and look into the window.
+  bench.check("Graph.cpp/steps, by barriers and drawn images", [](Rows &rows) {
+    struct Case {
+      std::string_view name;
+      std::string_view nodes; // each a kind, c a dispatch, d a draw, then its name
+      std::string_view wires; // each a writer, whose color it takes, then its readers
+      std::vector<std::uint32_t> barriers; // by node
+      bool own_window = false;
+    };
+    const Case given[] = {
+        {"a drawn image, then what samples it", "d:paint d:look", "paint:look", {0, 0}},
+        {"the same in the view vulpen started with",
+         "d:paint d:look",
+         "paint:look",
+         {0, 0},
+         true},
+        {"a drawn image read by a dispatch, one before it apart",
+         "c:apart d:paint c:blur d:look",
+         "paint:blur blur:look",
+         {0, 0, 0, 1}},
+        {"a drawn image that waits, then two that follow",
+         "c:sim d:paint c:blur d:over c:last",
+         "sim:paint paint:blur,over over:last",
+         {0, 1, 0, 1, 0}},
+        {"a barrier where an image was drawn too",
+         "c:sim d:paint c:both",
+         "sim:both paint:both",
+         {0, 0, 1}},
+        {"a dispatch run three times after a drawn image",
+         "d:paint c:runs d:look",
+         "paint:runs runs:look",
+         {0, 2, 1}},
+        {"two draws into the window", "d:left d:look", "", {0, 0}},
+        {"at rest, no barrier counted yet", "d:paint c:blur d:look", "paint:blur", {}},
+    };
+    const auto split = [](std::string_view text, char by) {
+      std::vector<std::string> parts;
+      for (std::size_t from = 0; from < text.size();) {
+        const std::size_t end = std::min(text.find(by, from), text.size());
+        parts.emplace_back(text.substr(from, end - from));
+        from = end + 1;
+      }
+      return parts;
+    };
+    for (const Case &told : given) {
+      View view;
+      Boxes boxes;
+      std::vector<Cost> costs;
+      for (const std::string &word : split(told.nodes, ' ')) {
+        Node node{.name = word.substr(2)};
+        node.files = word[0] == 'c' ? std::vector<std::string>{"A.comp"}
+                                    : std::vector<std::string>{"A.frag", "A.vert"};
+        node.color = "color";
+        view.nodes.push_back(std::move(node));
+      }
+      for (const std::string &wire : split(told.wires, ' ')) {
+        const std::vector<std::string> ends = split(wire, ':');
+        Connection connection{.name = wire, .from = {ends[0], "color"}};
+        for (const std::string &reader : split(ends[1], ','))
+          connection.to.push_back({reader, "picture"});
+        view.connections.push_back(std::move(connection));
+      }
+      for (std::size_t at = 0; at < view.nodes.size(); ++at) {
+        costs.push_back({.node = view.nodes[at].name,
+                         .runs = true,
+                         .barriers = at < told.barriers.size() ? told.barriers[at] : 0});
+        boxes.boxes.emplace_back().title = view.nodes[at].name;
+      }
+      Heating heating;
+      heating.steps.follow(view, costs, told.own_window);
+      heating.steps.count(costs);
+      for (std::size_t at = 0; at < costs.size(); ++at) {
+        const std::uint32_t step = heating.steps.of(at);
+        heating.weights.push_back(
+            {.barriers = costs[at].barriers, .step = step, .last_step = step});
+      }
+      rows.row(std::format("{}: {} in all", told.name, heating.steps.last()));
+      for (std::size_t at = 0; at < costs.size(); ++at) {
+        VP_VIEW::Items tip;
+        tell_steps(tip, heating, boxes, at, 200);
+        std::string said;
+        for (const VP_VIEW::Item &row : tip)
+          said += (said.empty() ? "" : "; ") + row.label;
+        rows.row(std::format("{}, {}: {}", told.name, costs[at].node, said));
+      }
+    }
+  });
   bench.check("Graph.cpp/what it keeps", [](Rows &rows) {
     static constexpr Story stories[] = {
         {"read anew",
