@@ -43,6 +43,9 @@
       The plan's use alone, as a turn's end fetches it, which the part asks for as it
       starts and every few minutes, so the terminals show it before any turn ends; then
       the lines each conversation changed so far, where none are counted yet.
+  agent.py standing MAILBOX NUMBER FILE
+      Which rows of FILE conversation NUMBER wrote that still stand, for the editor to
+      show as ai /diff opens the file.
   agent.py where
       Names the Claude Code ask runs, or exits naming why there is none.
   agent.py lifeboat WORDS
@@ -75,8 +78,8 @@ holding only the files the turn's own tools wrote, its commit on the conversatio
 history, refs/vulpen/ai/<key>/N in that repository, and the repository's top; N.diff
 holds the newest such turn's changes, for ai /diff, N.changes the lines all its turns
 added and removed, a file a row, and N.remote, while it goes on remotely, what brings it
-back. In jobs/
-beside them, each job N has N.job (its conversation, since when, its folder, what it asks
+back; and standing the rows of the file ai /diff opened last that its conversation wrote.
+In jobs/ beside them, each job N has N.job (its conversation, since when, its folder, what it asks
 then, and its command), N.beat (its runner beats), N.log, N.end once it ended (its code, when, how long it ran and how it ended), and N.stop
 while ai /jobs stop asks it to.
   .agent/S.K   what this file reads: turn (the words and what goes with them), stop, ran
@@ -1347,6 +1350,40 @@ def count_missing(chats: Path) -> None:
     for turns in chats.glob("*.turns"):
         if not turns.with_suffix(".changes").is_file():
             count_changes(chats, turns.stem)
+
+
+def standing(box: Path, number: str, path: str) -> None:
+    """The file standing beside the conversations: the path, then each row of the file it
+    names, after a + where a turn of the conversation wrote it and no one since, else after
+    a blank, so the editor finds those rows again whatever is typed meanwhile. As git blame
+    tells them along the conversation's history, the file as it is now its newest; a turn
+    taken back, or one from before turns had commits, wrote none."""
+    commits, top = set(), ""
+    for row in (box.parent / f"{number}.turns").read_text(encoding="utf-8").splitlines():
+        if row.startswith(TAKEN):
+            continue
+        _, _, commit, where = turn_row(row)
+        if commit and Path(path).is_relative_to(where):
+            commits.add(commit)
+            top = where
+    said = b""
+    if commits:
+        file = Path(path).relative_to(top).as_posix()
+        tip = tip_of(top, history(box.parent, number))
+        mode = "100755" if os.access(path, os.X_OK) else "100644"
+        now = committed(top, number, tree_with(top, f"{tip}^{{tree}}",
+                                               {file: (mode, working_blob(top, file))}),
+                        tip, "as it is now")
+        said = git_bytes(top, "blame", "--porcelain", now, "--", file)
+    rows, mark = [path.encode("utf-8")], b" "
+    for line in said.split(b"\n"):
+        if line.startswith(b"\t"):
+            rows.append(mark + line[1:])
+        elif re.match(rb"[0-9a-f]{40,64} \d+ \d+", line):
+            mark = b"+" if line.split()[0].decode() in commits else b" "
+    part = box.parent / "standing.part"
+    part.write_bytes(b"\n".join(rows) + b"\n")
+    os.replace(part, box.parent / "standing")
 
 
 def history(chats: Path, number: str) -> str:
@@ -3475,6 +3512,8 @@ def main() -> None:
     elif len(sys.argv) == 3 and sys.argv[1] == "usage":
         status(Path(sys.argv[2]), "")
         count_missing(Path(sys.argv[2]).parent)
+    elif len(sys.argv) == 5 and sys.argv[1] == "standing":
+        standing(Path(sys.argv[2]), sys.argv[3], sys.argv[4])
     elif len(sys.argv) == 2 and sys.argv[1] == "serve":
         serve()
     elif len(sys.argv) == 2 and sys.argv[1] == "where":

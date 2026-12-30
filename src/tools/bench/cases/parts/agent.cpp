@@ -265,13 +265,20 @@ void cases(Bench &bench) {
     talk.typed({"/new"}, rows);
     const auto asked = [&](std::string_view when, std::vector<std::string> words) {
       talk.commands.sent.clear();
+      const std::size_t before = talk.processes.started.size();
       const std::string what = joined(words, " ");
-      const std::string answer = talk.typed(std::move(words), rows);
+      std::string answer = talk.typed(std::move(words), rows);
+      if (const std::size_t clock = answer.find(" at "); clock != std::string::npos)
+        answer.replace(clock, sizeof(" at 00:00:00") - 1, " at <time>");
       rows.row(std::format("{}: ai {} -> {}, sent {}",
                            when,
                            what,
                            answer,
                            show(talk.commands.sent, rows.names())));
+      for (std::size_t at = before; at < talk.processes.started.size(); ++at)
+        if (const std::string &line = talk.processes.started[at];
+            line.find(" standing ") != std::string::npos)
+          rows.row("  starts " + show(line, rows.names()));
     };
     asked("never counted", {"/diff", "all"});
     const std::string file = (talk.place / "bridge.py").string();

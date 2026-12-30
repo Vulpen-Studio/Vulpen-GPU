@@ -1,5 +1,16 @@
 # The rows of src/runtime/recipes/vulpen/library/parts/shared/Differs.h, a call each (src/tools/bench/bench.py).
 
+## Differs.h/carried
+"" to "" -> ""
+"ABC" to "" -> ""
+"ABC" to "xyz" -> "..."
+"aBCd" to "aCd" -> ".+."
+"aBc" to "aBc" -> ".+."
+"aBc" to "aBxc" -> ".+.."
+"aBc" to "axc" -> "..."
+"aBc" to "xaBc" -> "..+."
+"abC" to "abCx" -> "..+."
+
 ## Differs.h/differing
 "" to "" -> alike
 "" to "ab" -> [0 0) by [0 2)

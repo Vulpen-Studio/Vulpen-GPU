@@ -84,6 +84,12 @@ struct Document : Edited {
   bool compared = false;
   std::string compared_blob;
   bool compared_changed = false;
+  // Once ai /diff opened it, its rows as they were then, each after a + where the
+  // conversation wrote it, else after a blank, until it closes or another conversation's
+  // take their place; and of its rows now, those that still stand, on a ground of their
+  // own; none for none.
+  std::string standing;
+  std::vector<bool> grounds;
 };
 
 // A file its files param names that it held not as it bound, to open as the last of its
@@ -189,6 +195,11 @@ class Text final : public VP::Operator, public VP_VIEW::Editor {
   static void measure(Document &document, std::size_t columns);
   const VP_VIEW::Committed *commit_of(const Document &document) const;
   void compare(Document &document);
+  void take_standing(VP::Cook &frame);
+  std::size_t ground(const Document &document,
+                     const Grid &grid,
+                     std::size_t rows,
+                     std::span<VP_VIEW::Rect> rects) const;
   std::optional<std::size_t> gone_under(const Document &document, const Grid &grid) const;
   void tell_gone(const Grid &grid);
   std::size_t select(const Document &document,
@@ -262,6 +273,11 @@ class Text final : public VP::Operator, public VP_VIEW::Editor {
   VP_VIEW::Rect *_tip_place = nullptr;
   std::string _told_file;
   std::size_t _told_row = 0;
+  // The file its standing param names, the version of it seen last, and until when one
+  // new waits for the file it names to open; no index for none.
+  VP::File _standing;
+  std::optional<std::uint64_t> _standing_seen;
+  std::optional<double> _standing_until;
   VP::Upload<VP_VIEW::Rect> _rects;
   VP::Upload<VP_VIEW::Label> _labels;
   VP::Upload<VP_VIEW::Character> _characters;

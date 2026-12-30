@@ -163,6 +163,27 @@ void cases(Bench &bench) {
           "commit \"{}\", disk \"{}\", shown \"{}\" ->{}", commit, disk, now, said));
     }
   });
+  bench.check("Differs.h/carried", [](Rows &rows) {
+    // The letters of the first text in capitals are its marked rows.
+    for (const auto &[was, now] : {Pair{"", ""},
+                                   {"aBc", "aBc"},
+                                   {"aBc", "xaBc"},
+                                   {"aBc", "aBxc"},
+                                   {"aBc", "axc"},
+                                   {"aBCd", "aCd"},
+                                   {"abC", "abCx"},
+                                   {"ABC", ""},
+                                   {"ABC", "xyz"}}) {
+      std::vector<bool> marks;
+      for (const char letter : was)
+        marks.push_back(letter >= 'A' && letter <= 'Z');
+      std::string said;
+      for (const bool mark :
+           ::carried(marks, ::differing(rows_of(was), rows_of(now)), now.size()))
+        said += mark ? '+' : '.';
+      rows.row(std::format("\"{}\" to \"{}\" -> \"{}\"", was, now, said));
+    }
+  });
 }
 
 } // namespace VP::bench

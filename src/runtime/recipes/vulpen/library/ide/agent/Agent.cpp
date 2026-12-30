@@ -1287,7 +1287,8 @@ class Agent final : public VP::Operator {
                                         .value_or(std::string()))));
   }
 
-  // ai /diff <file>: a file the conversation changed, opened in the editor.
+  // ai /diff <file>: a file the conversation changed, opened in the editor, the rows it
+  // wrote that still stand on a ground of their own once the bridge, apart, found them.
   void show_changed(VP::Call &call,
                     std::span<const std::string_view> words,
                     std::size_t only) {
@@ -1306,7 +1307,17 @@ class Agent final : public VP::Operator {
     if (std::error_code none; !std::filesystem::is_regular_file(path, none))
       throw std::runtime_error(
           std::format("{} is gone since #{} changed it", path, number));
+    refuse_missing_bridge();
     call.commands().send(std::format("open {}", VP::quoted(path)));
+    try {
+      call.processes().start(
+          _program,
+          std::vector<std::string>{
+              _bridge, "standing", _mailbox.string(), std::to_string(number), path});
+    } catch (const std::runtime_error &failure) {
+      throw std::runtime_error(
+          std::format("{}; `{} program <name>` names another", failure.what(), _set));
+    }
     call.reply(std::format(
         "opened {}, +{} -{} in #{}", path, found->added, found->removed, number));
   }

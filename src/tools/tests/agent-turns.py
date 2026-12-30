@@ -359,6 +359,38 @@ def lines_counted(scratch: Scratch) -> None:
     expect("all taken back", count("1"), [])
 
 
+def rows_standing(scratch: Scratch) -> None:
+    """Which rows of a file a conversation wrote: not those the person wrote before or
+    after its turns, nor one written over since, nor those of a turn taken back, nor
+    another conversation's; and none of a file its standing turns left alone."""
+    def rows(number: str, name: str = "a.txt") -> list[str]:
+        path = str(scratch.top / name)
+        agent.standing(scratch.box, number, path)
+        named, *marked = (scratch.chats / "standing").read_text(encoding="utf-8").splitlines()
+        expect("the file named", named, path)
+        expect("the rows as they are", [row[1:] for row in marked],
+               scratch.read(name).splitlines() if marked else [])
+        return [row[1:] for row in marked if row.startswith("+")]
+
+    def change(changed: dict[int, str]):
+        texts.update(changed)
+        scratch.write("a.txt", numbered("a.txt", texts))
+    texts = {1: "the person's"}
+    change({})
+    scratch.kept_turn("1", lambda: change({3: "#1 3", 4: "#1 4"}))
+    change({7: "the person's too", 4: "written over"})
+    scratch.kept_turn("2", lambda: change({9: "#2 9"}))
+    scratch.kept_turn("1", lambda: change({11: "#1 11"}))
+    expect("two turns' rows", rows("1"), ["#1 3", "#1 11"])
+    expect("another's", rows("2"), ["#2 9"])
+    scratch.write("a.txt", "typed since\n" + scratch.read("a.txt"))
+    expect("moved down a row", rows("1"), ["#1 3", "#1 11"])
+    agent.taken_back(scratch.box, "1")
+    expect("one turn taken back", rows("1"), ["#1 3"])
+    agent.taken_back(scratch.box, "2")
+    expect("all taken back", rows("2"), [])
+
+
 def old_rows_read(scratch: Scratch) -> None:
     """A row kept before turns had commits, three fields, still takes back, and a
     revert that finds a file changed since keeps that as a commit of its own first."""
@@ -1238,7 +1270,7 @@ CASES = [works_in_the_repository, fence_refuses, lines_judged_as_sent,
          same_lines_wait_then_refused, crlf_lines_wait, bash_puts_back,
          stale_whole_file, person_not_checked, ownership_ends, revert_held_by_running,
          revert_merges, revert_refused_on_conflict, revert_added_and_deleted, history_chain,
-         lines_counted, old_rows_read, pruned_snapshot_said, reused_number_pruned, save_while_asked,
+         lines_counted, rows_standing, old_rows_read, pruned_snapshot_said, reused_number_pruned, save_while_asked,
          refused_line_takes_nothing, remote_from_no_repository,
          failed_line_ends, unclosed_line_takes_nothing, edit_while_line_runs, save_while_line_runs,
          save_before_line_counts, adjacent_lines_kept_apart, adjacent_to_person_kept,

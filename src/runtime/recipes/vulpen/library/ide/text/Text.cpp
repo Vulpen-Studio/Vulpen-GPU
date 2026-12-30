@@ -53,8 +53,9 @@ constexpr std::size_t compared_most = 1 << 20;
 // A run of one role a Label, in rows shown, and a row's number.
 constexpr std::uint32_t label_room = 16384;
 constexpr std::uint32_t character_room = 131072; // the rows' characters together
-// The ground, a selection Rect a row shown, the caret and the scroll bars' thumbs.
-constexpr std::uint32_t rect_room = row_room + 4;
+// The ground, a Rect a row shown for a row a conversation wrote and one for a selection,
+// the caret and the scroll bars' thumbs.
+constexpr std::uint32_t rect_room = 2 * row_room + 4;
 // A file of prose, whose rows wrap to the columns shown, as Markdown holds a paragraph in
 // one row however long; a row of code stays one line, which scrolls across.
 constexpr std::string_view prose = ".md";
@@ -75,6 +76,13 @@ constexpr std::string_view before_port = "before";
 constexpr std::string_view editors_port = "editors";
 // The port the git-status part hands it what the last commit holds by.
 constexpr std::string_view git_port = "git";
+// The param naming the file ai's bridge writes, as ai /diff opens a file a conversation
+// changed: that file's path, then its rows, each after a + where the conversation wrote
+// it or a blank; and how many seconds such a one waits for the file to open, as it opens
+// in the frames after the line, sooner than the bridge writes but where a build holds
+// them.
+constexpr std::string_view standing_param = "standing";
+constexpr double standing_within = 2.0;
 // The param naming the file to show, as open sets it.
 constexpr std::string_view file_param = "file";
 // The param naming the files it holds, in their tabs' order, joined by commas, which it
@@ -500,6 +508,9 @@ void Text::bind(VP::Bind &node) {
   _git = connected(node.view(), _name, git_port)
              ? &node.input<VP_VIEW::GitStatus>(git_port)
              : nullptr;
+  _standing = node.sets(standing_param)
+                  ? node.file(node.param<std::string>(standing_param))
+                  : VP::File{};
   _tip = &node.output<VP_VIEW::Items>("tip");
   _tip_place = &node.output<VP_VIEW::Rect>("tip-place");
   _rects = node.upload<VP_VIEW::Rect>("rects", rect_room);
@@ -554,6 +565,8 @@ void Text::cook(VP::Cook &frame) {
       unname(frame.commands());
   }
   mark_gone(frame);
+  if (_head && _standing.index != 0)
+    take_standing(frame);
   if (!_documents.empty())
     reread(frame, _documents[_shown]);
   if (_head && holder_named(_typed->focus))
@@ -858,7 +871,9 @@ void Text::lay_out(VP::Cook &frame, const Grid &grid) {
   rects[0] = {.offset = _area->offset,
               .extent = _area->extent,
               .role = VP_VIEW::role("background")};
-  std::size_t count = 1 + select(document, grid, rows, rects.subspan(1));
+  std::size_t count = 1;
+  count += ground(document, grid, rows, rects.subspan(count));
+  count += select(document, grid, rows, rects.subspan(count));
   const std::size_t shown = piece_of(document, document.caret);
   const Piece &piece = document.pieces[shown];
   // At the end of a wrapped row that fills the columns, it stands at their edge.
@@ -891,6 +906,21 @@ void Text::follow(Document &document) {
   else
     document.scroll.show(row);
   document.columns.show(document.caret.column);
+}
+
+// A Rect a row shown that the conversation ai /diff opened the file from wrote, as wide
+// as the columns, so a run of them reads as one block.
+std::size_t Text::ground(const Document &document,
+                         const Grid &grid,
+                         std::size_t rows,
+                         std::span<VP_VIEW::Rect> rects) const {
+  std::size_t count = 0;
+  for (std::size_t shown = 0; shown < rows && !document.grounds.empty(); ++shown)
+    if (document.grounds[document.pieces[document.scroll.first() + shown].row])
+      rects[count++] = {.offset = cell_at(grid, shown, 0),
+                        .extent = extent_of(grid, grid.columns),
+                        .role = VP_VIEW::role("added")};
+  return count;
 }
 
 // A Rect a row shown, behind the part of it selected, a row's break as one cell more
@@ -983,12 +1013,22 @@ void Text::compare(Document &document) {
   document.compared_changed = document.changed;
   document.signs.clear();
   document.gone_rows.clear();
+  document.grounds.clear();
   _told_file.clear();
   if (document.disk.size() > compared_most)
     return;
   std::vector<std::string_view> rows(document.lines.begin(), document.lines.end());
   if (rows.back().empty())
     rows.pop_back();
+  if (!document.standing.empty()) {
+    std::vector<std::string_view> was = VP::rows_in(document.standing);
+    std::vector<bool> marks;
+    for (std::string_view &row : was) {
+      marks.push_back(row.starts_with('+'));
+      row.remove_prefix(std::min<std::size_t>(row.size(), 1));
+    }
+    document.grounds = carried(marks, differing(was, rows), document.lines.size());
+  }
   std::vector<Hunk> unsaved;
   if (document.changed)
     unsaved = differing(VP::rows_in(document.disk), rows);
@@ -1622,6 +1662,28 @@ void Text::take_going(const VP::View &own) {
     going->_shown = 0;
     going->name_tabs();
     into->name_tabs();
+  }
+}
+
+// The rows a conversation wrote of a file ai /diff just opened, as its bridge wrote them:
+// for the editor of the chain holding the file, once it does. Only one written while this
+// runs, as an older one answers a line of a run before.
+void Text::take_standing(VP::Cook &frame) {
+  const std::uint64_t version = frame.files().version(_standing);
+  if (std::exchange(_standing_seen, version).value_or(version) != version)
+    _standing_until = frame.seconds() + standing_within;
+  if (!_standing_until)
+    return;
+  const std::string_view text = frame.files().text(_standing);
+  const std::string_view path = text.substr(0, text.find('\n'));
+  if (VP_VIEW::Editor *const editor = holder(path)) {
+    Document &document =
+        *std::ranges::find(text_of(*editor)._documents, path, &Document::path);
+    document.standing = text.substr(std::min(path.size() + 1, text.size()));
+    document.compared = false;
+    _standing_until.reset();
+  } else if (frame.seconds() >= *_standing_until) {
+    _standing_until.reset();
   }
 }
 

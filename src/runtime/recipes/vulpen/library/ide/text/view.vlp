@@ -19,6 +19,9 @@
 # which its tip shows, at its tip-place, for a tooltip, as the pointer is on it. What the
 # last commit holds comes by its git, where the host connects the git-status part's
 # status; with none, the margin tells of what is not saved alone.
+# Its standing param, on the last of a chain, names the file ai's bridge writes as ai
+# /diff opens a file a conversation changed: the rows that conversation wrote get a green
+# ground until the file closes, as they go wherever the rows do as it is edited.
 [manifest]
 version = 1
 

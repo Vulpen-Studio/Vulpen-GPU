@@ -235,4 +235,25 @@ inline std::vector<Sign> signs_of(std::size_t rows,
   return signs;
 }
 
+// The marks of a text's rows as it is now, from those of what it was: a row that stayed
+// keeps its own, and one added since has none, so a mark goes with its row whatever is
+// typed around it.
+inline std::vector<bool>
+carried(const std::vector<bool> &marks, std::span<const Hunk> hunks, std::size_t rows) {
+  std::vector<bool> now(rows, false);
+  std::size_t was = 0;
+  std::size_t row = 0;
+  const auto stay = [&](std::size_t until) {
+    for (; was < until && row < rows; ++was, ++row)
+      now[row] = marks[was];
+  };
+  for (const Hunk &hunk : hunks) {
+    stay(hunk.was);
+    was = hunk.was_end;
+    row = hunk.now_end;
+  }
+  stay(marks.size());
+  return now;
+}
+
 } // namespace
