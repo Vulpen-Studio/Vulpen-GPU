@@ -105,7 +105,7 @@ class Scratch:
         before = agent.snapshot(str(self.top))
         change()
         after = agent.snapshot(str(self.top))
-        own = git(self.top, "diff", "--name-only", before[1], after[1]).split()
+        own = git(self.top, "diff", "--name-only", "-z", before[1], after[1]).split("\0")
         return agent.kept_changes(self.box, number, before, after, own, words)
 
     def history(self, number: str, format: str = "%s") -> list[str]:
@@ -316,6 +316,47 @@ def history_chain(scratch: Scratch) -> None:
     expect("the row holds the commit",
            (scratch.chats / "1.turns").read_text().splitlines()[1].split("\t")[3],
            git(scratch.top, "rev-parse", f"{ref}~1").strip())
+
+
+def lines_counted(scratch: Scratch) -> None:
+    """What a conversation changed so far: each turn's lines added up by file, a file
+    of bytes none, a turn taken back gone from them, and none left once all are; a
+    conversation from before turns were counted, one of its snapshots pruned, counts
+    once asked, and one counted stays."""
+    def count(number: str) -> list[str] | None:
+        kept = scratch.chats / f"{number}.changes"
+        return [row.replace(f"{scratch.top}{os.sep}", "").replace("\t", " ")
+                for row in kept.read_text(encoding="utf-8").splitlines()] \
+            if kept.exists() else None
+
+    def second():
+        scratch.write("a.txt", numbered("a.txt", {2: "x", 3: "again"}))
+        scratch.write("two words.txt", "one\ntwo\n")
+        Path(scratch.top, "bytes").write_bytes(b"\0\1\n\2")
+        Path(scratch.top, "b.txt").unlink()
+    scratch.kept_turn("1", lambda: scratch.write("a.txt", numbered("a.txt", {2: "x", 3: "y"})))
+    expect("one turn", count("1"), ["2 2 a.txt"])
+    scratch.kept_turn("1", second)
+    two = ["3 3 a.txt", f"0 {LINES} b.txt", "0 0 bytes", "2 0 two words.txt"]
+    expect("two turns", count("1"), two)
+    scratch.kept_turn("1", lambda: scratch.write("a.txt", ""))
+    expect("a file emptied", count("1")[0], f"3 {LINES + 3} a.txt")
+    agent.taken_back(scratch.box, "1")
+    expect("the third taken back", count("1"), two)
+    (scratch.chats / "1.changes").unlink()
+    gone = "0" * 40
+    with open(scratch.chats / "1.turns", "a", encoding="utf-8") as turns:
+        turns.write(f"{gone}\t{gone[:-1]}1\t\t{scratch.top}\n")
+    (scratch.chats / "2.turns").write_text("")
+    (scratch.chats / "2.changes").write_text("7\t8\tas counted\n")
+    agent.count_missing(scratch.chats)
+    expect("one never counted", count("1"), two)
+    expect("one counted stays", count("2"), ["7 8 as counted"])
+    rows = (scratch.chats / "1.turns").read_text().splitlines()
+    (scratch.chats / "1.turns").write_text("".join(f"{row}\n" for row in rows[:-1]))
+    agent.taken_back(scratch.box, "1")
+    agent.taken_back(scratch.box, "1")
+    expect("all taken back", count("1"), [])
 
 
 def old_rows_read(scratch: Scratch) -> None:
@@ -1197,7 +1238,7 @@ CASES = [works_in_the_repository, fence_refuses, lines_judged_as_sent,
          same_lines_wait_then_refused, crlf_lines_wait, bash_puts_back,
          stale_whole_file, person_not_checked, ownership_ends, revert_held_by_running,
          revert_merges, revert_refused_on_conflict, revert_added_and_deleted, history_chain,
-         old_rows_read, pruned_snapshot_said, reused_number_pruned, save_while_asked,
+         lines_counted, old_rows_read, pruned_snapshot_said, reused_number_pruned, save_while_asked,
          refused_line_takes_nothing, remote_from_no_repository,
          failed_line_ends, unclosed_line_takes_nothing, edit_while_line_runs, save_while_line_runs,
          save_before_line_counts, adjacent_lines_kept_apart, adjacent_to_person_kept,

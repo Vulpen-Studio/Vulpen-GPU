@@ -515,6 +515,36 @@ void cases(Bench &bench) {
     frames("both work, #3 shown");
   });
 
+  // The lines the conversation shown changed, at the strip's end: taken back to none, of
+  // one behind another tab, and what the line refuses.
+  bench.check("CommandLine.cpp/CommandLine::show_changed", [](Rows &rows) {
+    Seated terminal;
+    const auto told = [&](std::vector<std::string> words) {
+      const std::string what = joined(words, " ");
+      const std::string got =
+          terminal.brought("type changed <value>...", std::move(words));
+      if (got.starts_with("throws"))
+        return rows.row(std::format("{} -> {}", what, got));
+      std::string ends;
+      for (const VP_VIEW::Item &item : terminal.node.port<VP_VIEW::Items>("tabs"))
+        if (item.end)
+          ends += std::format(" [{}] {} of it lit in {}, sends {};",
+                              item.label,
+                              item.lit,
+                              VP_VIEW::role_names[item.role.value_or(0)],
+                              item.command);
+      rows.row(std::format("{} ->{}", what, ends.empty() ? " none" : ends));
+    };
+    told({"#3", "120", "4"});
+    terminal.brought(type_begin, {"ai", "#3", ""});
+    told({"#5", "9", "9"});
+    told({"#3", "121", "0"});
+    told({"#3", "0", "0"});
+    told({"#3", "120"});
+    told({"3", "120", "4"});
+    told({"#3", "120", "-4"});
+  });
+
   // Tab after ai # lists the conversations the line ai # answers, and no more of what ai
   // says; after digits those they begin, a number their words name aside; one that fits
   // alone is finished; and a # after another word is no conversation's.

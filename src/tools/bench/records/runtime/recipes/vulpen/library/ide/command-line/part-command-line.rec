@@ -161,3 +161,12 @@ status -> ai  / >  / /stop / ran ai #5 /stop (typed at .) / cwd / ai  / >
 the own tab -> cwd / >  / status / ran status (typed at .) / cwd / > 
 the tab of #3 -> cwd / ai  / > 
 the tab of #5 -> ai  / >  / /stop / ran ai #5 /stop (typed at .) / cwd / ai  / > 
+
+## CommandLine.cpp/CommandLine::show_changed
+#3 0 0 -> none
+#3 120 -4 -> throws runtime_error: "type changed takes a conversation's mark, the lines it added and those it removed, as #3 120 4, not #3 120 -4"
+#3 120 -> throws runtime_error: "type changed takes a conversation's mark, the lines it added and those it removed, as #3 120 4, not #3 120"
+#3 120 4 -> none
+#3 121 0 -> [+121] 4 of it lit in string, sends ai #3 /diff all; [ -0] 3 of it lit in error, sends ai #3 /diff all;
+#5 9 9 -> [+120] 4 of it lit in string, sends ai #3 /diff all; [ -4] 3 of it lit in error, sends ai #3 /diff all;
+3 120 4 -> throws runtime_error: "type changed takes a conversation's mark, the lines it added and those it removed, as #3 120 4, not 3 120 4"

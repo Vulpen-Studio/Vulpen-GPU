@@ -60,8 +60,10 @@ constexpr std::array<std::string_view, 4> completed_kinds{
 // may declare a pass block field of, or a .cpp a param or an output of; the fields of
 // its node's shaders a .cpp pressed may fill, as nothing does yet; and the images and
 // buffers the view's other nodes write, which a shader pressed may read by a field, or
-// the C++ outputs, which a .cpp pressed may read by an input; and the images a node
-// pressed makes, or a node inside it, which graph preview shows behind its box's rows.
+// the C++ outputs, which a .cpp pressed may read by an input; the images a node pressed
+// makes, or a node inside it, which graph preview shows behind its box's rows; and the
+// files a menu opened for after the conversation that changed them, as ai /diff all names
+// them, the lines added and removed before each.
 constexpr std::string_view link_kind = "<link>";
 constexpr std::string_view joined_kind = "<joined>";
 constexpr std::string_view key_kind = "<key>";
@@ -71,15 +73,17 @@ constexpr std::string_view type_kind = "<type>";
 constexpr std::string_view field_kind = "<field>";
 constexpr std::string_view writer_kind = "<writer>";
 constexpr std::string_view made_kind = "<image>";
-constexpr std::array<std::string_view, 9> found_kinds{link_kind,
-                                                      joined_kind,
-                                                      key_kind,
-                                                      path_kind,
-                                                      start_kind,
-                                                      type_kind,
-                                                      field_kind,
-                                                      writer_kind,
-                                                      made_kind};
+constexpr std::string_view changed_kind = "<changed>";
+constexpr std::array<std::string_view, 10> found_kinds{link_kind,
+                                                       joined_kind,
+                                                       key_kind,
+                                                       path_kind,
+                                                       start_kind,
+                                                       type_kind,
+                                                       field_kind,
+                                                       writer_kind,
+                                                       made_kind,
+                                                       changed_kind};
 // Between words, and between the lines an answer holds, a word each.
 constexpr std::string_view blanks = " \t\r\n";
 
@@ -160,6 +164,13 @@ Line line_of(std::string_view text, std::string section) {
   line.first = line.words.front() == address_mark ? 1 : 0;
   if (line.first == line.words.size())
     throw std::runtime_error(std::format("{} sends no line", text));
+  // The files stand alone, as what the menu opened for says which line they end.
+  if (const auto changed = std::ranges::find(line.words, changed_kind);
+      changed != line.words.end()) {
+    line.listed = static_cast<std::size_t>(changed - line.words.begin());
+    line.kind = changed_kind;
+    return line;
+  }
   while (line.first + line.path < line.words.size() &&
          line.words[line.first + line.path].find_first_of("{<") == std::string::npos)
     ++line.path;

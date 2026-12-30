@@ -11,6 +11,10 @@ shown second -> a1 > v: param set sw shown first; a2 > open a2; b1, current, rol
 shown unset -> a1, current, role 3; a2 > open a2; b1 > v: param set sw shown second; b2 > open b2
 shown x -> a1, current, role 3; a2 > open a2; b1 > v: param set sw shown second; b2 > open b2
 
+## SwitchTabs.cpp/SwitchTabs::cook, at the strip's end
+first shown -> a1, current, role 3; a2 > open a2; b1 > v: param set sw shown second; b2 > open b2; first's +1 > ai #3 /diff all, role 3; first's -2 > ai #3 /diff all, role 3
+second shown -> a1 > v: param set sw shown first; a2 > open a2; b1, current, role 3; b2 > open b2; second's +1 > ai #3 /diff all, role 3; second's -2 > ai #3 /diff all, role 3
+
 ## SwitchTabs.cpp/SwitchTabs::cook, frame after frame
 a tab more in the second half -> a1, current, role 3; a2 > open a2; b1 > v: param set sw shown second; b2 > open b2; b3 > v: param set sw shown second
 first shown -> a1, current, role 3; a2 > open a2; b1 > v: param set sw shown second; b2 > open b2

@@ -36,10 +36,11 @@ constexpr auto held_for = std::chrono::days(30);
 // Beside the mailboxes, which are folders: the conversations held, newest first, the one
 // each desk goes on in, and each one's log, as <number>.log; and where the bridge keeps
 // a conversation's turns that changed files, as <number>.turns, with the newest one's
-// changes, as <number>.diff, and the settings it took of its own, as <number>.settings,
-// which go with it; where it was last asked in, as <number>.where; and, while it goes
-// on remotely, what brings it back, as <number>.remote, a key and its value a line, and
-// what jobs that ended meanwhile were to ask in it, as <number>.asks.
+// changes, as <number>.diff, and the lines all of them changed, as <number>.changes; the
+// settings it took of its own, as <number>.settings, which go with it; where it was last
+// asked in, as <number>.where; and, while it goes on remotely, what brings it back, as
+// <number>.remote, a key and its value a line, and what jobs that ended meanwhile were to
+// ask in it, as <number>.asks.
 constexpr std::string_view conversations_file = "conversations";
 constexpr std::string_view current_file = "current";
 constexpr std::string_view log_extension = ".log";
@@ -48,8 +49,10 @@ constexpr std::string_view settings_extension = ".settings";
 constexpr std::string_view where_extension = ".where";
 constexpr std::string_view remote_extension = ".remote";
 constexpr std::string_view asks_extension = ".asks";
-constexpr std::array<std::string_view, 7> held_extensions{log_extension,
+constexpr std::string_view changes_extension = ".changes";
+constexpr std::array<std::string_view, 8> held_extensions{log_extension,
                                                           diff_extension,
+                                                          changes_extension,
                                                           ".turns",
                                                           settings_extension,
                                                           where_extension,
@@ -146,6 +149,45 @@ std::vector<Conversation> conversations_in(std::string_view text) {
                     .words = std::string(line.substr(from))});
   }
   return held;
+}
+
+// A file a conversation's turns changed, by its whole path, and the lines they added to
+// it and removed from it, as the bridge counts them.
+struct Changed {
+  std::size_t added = 0;
+  std::size_t removed = 0;
+  std::string path;
+};
+
+// The files of a conversation's changes file, a row each, its counts and its path parted
+// by tabs, most lines first; a row that is none of them is passed over.
+std::vector<Changed> changed_in(std::string_view text) {
+  std::vector<Changed> files;
+  for (const std::string_view row : VP::rows_in(text)) {
+    const std::size_t first = std::min(row.find('\t'), row.size());
+    const std::size_t second = std::min(row.find('\t', first + 1), row.size());
+    const auto added = number_of<std::size_t>(row.substr(0, first));
+    const auto removed = number_of<std::size_t>(row.substr(
+        std::min(first + 1, row.size()), second - std::min(first + 1, second)));
+    if (added && removed && second + 1 < row.size())
+      files.push_back({.added = *added,
+                       .removed = *removed,
+                       .path = std::string(row.substr(second + 1))});
+  }
+  std::ranges::stable_sort(files, std::ranges::greater(), [](const Changed &file) {
+    return file.added + file.removed;
+  });
+  return files;
+}
+
+// The lines added to all of them and removed from them, of no path.
+Changed whole_of(std::span<const Changed> files) {
+  Changed whole;
+  for (const Changed &file : files) {
+    whole.added += file.added;
+    whole.removed += file.removed;
+  }
+  return whole;
 }
 
 std::string text_of(std::span<const Conversation> held) {
@@ -429,6 +471,14 @@ public:
       files.save(path(name), text);
     else if (there(files, name))
       files.remove(path(name));
+  }
+
+  // The files its turns changed so far, most lines first; none for one that changed none
+  // or that the bridge has not counted yet.
+  std::vector<Changed> changed(VP::FilePort &files, std::size_t number) const {
+    const std::string name = std::format("{}{}", number, changes_extension);
+    return there(files, name) ? changed_in(files.read(path(name)))
+                              : std::vector<Changed>{};
   }
 
   // A conversation's file of the kind, as 3.diff, where the bridge wrote one; none

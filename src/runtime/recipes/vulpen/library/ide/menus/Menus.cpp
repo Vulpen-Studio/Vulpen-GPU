@@ -70,12 +70,14 @@ struct Opening {
 
 // A word a column shows: a word of the lines, or one of the few a placeholder stands for,
 // as a recipe's name, one with words after it, as a node's loose port; and whether a line
-// joining several pressed gives it, which comes before those run once for each.
+// joining several pressed gives it, which comes before those run once for each; and what
+// shows for it where that is more than the word, as a file with the lines it changed by.
 struct Entry {
   std::string word;
   bool value = false;
   bool opens = false;
   bool joins = false;
+  std::string label = {};
 };
 
 // A line a press hands on, as a person types it: whole; or only begun, for the person to
@@ -339,9 +341,32 @@ class Menus final : public VP::Operator {
     }
     if (!chosen.empty())
       return entries;
+    if (line.kind == changed_kind)
+      return changed();
     for (std::string &word : found(look, line))
       entries.push_back({.word = std::move(word), .value = true, .joins = line.joins()});
     return entries;
+  }
+
+  // The files after the first of what the menu opened for, each after the lines added to
+  // it and those removed: its whole path the word, and shown as the graph names one, from
+  // where vulpen started, behind the counts as they came.
+  std::vector<Entry> changed() const {
+    std::vector<Entry> files;
+    for (const std::string &named : _subjects | std::views::drop(1)) {
+      std::size_t at = 0;
+      for (int count = 0; count < 2; ++count)
+        at = std::min(named.find(' ', named.find_first_not_of(' ', at)), named.size());
+      at = std::min(named.find_first_not_of(' ', at), named.size());
+      const std::filesystem::path path(named.substr(at));
+      files.push_back(
+          {.word = VP::quoted(path.string()),
+           .value = true,
+           .joins = true,
+           .label = named.substr(0, at) +
+                    path.lexically_proximate(std::filesystem::current_path()).string()});
+    }
+    return files;
   }
 
   // What the terminal's complete answers for the word after a line's columns, as Tab
@@ -571,7 +596,7 @@ class Menus final : public VP::Operator {
         std::ranges::equal(before, std::span(_path).first(before.size())) &&
         _path[before.size()] == entry.word;
     const bool muted = group != _sections.front();
-    return {.label = entry.word,
+    return {.label = entry.label.empty() ? entry.word : entry.label,
             .command = std::format("menu {} {}", press_word, words),
             .current = on_path,
             .role = muted ? std::optional(VP_VIEW::role("muted")) : std::nullopt,
@@ -597,7 +622,10 @@ class Menus final : public VP::Operator {
                  std::string_view named) const {
     std::vector<std::string> words = line.words;
     if (value)
-      words[line.listed] = line.prefix + *value;
+      words[line.listed] =
+          line.prefix + (line.kind == changed_kind
+                             ? typed(call, std::filesystem::path(VP::unquoted(*value)))
+                             : *value);
     const std::string folder = named.empty() ? std::string() : folder_of(call, named);
     const auto pressed = [&](std::string_view name) {
       return name.find('/') == std::string_view::npos
@@ -745,11 +773,12 @@ class Menus final : public VP::Operator {
         std::string listed = _found[at].empty() ? std::string("none") : std::string();
         for (const std::string &word : _found[at])
           listed.append(listed.empty() ? "" : ", ").append(word);
-        unlisted = unlisted.value_or(
-            std::format("{} is no word the menu lists after {}; it lists {}",
-                        words.back(),
-                        VP::joined(columns, " "),
-                        listed));
+        unlisted =
+            unlisted.value_or(std::format("{} is no word the menu lists{}{}; it lists {}",
+                                          words.back(),
+                                          columns.empty() ? "" : " after ",
+                                          VP::joined(columns, " "),
+                                          listed));
         continue;
       }
       if (ends || valued)

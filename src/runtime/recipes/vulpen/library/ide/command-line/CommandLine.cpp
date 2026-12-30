@@ -154,6 +154,12 @@ constexpr std::string_view focus_command = "focus";
 // the mark of rows unseen as a turn done does.
 constexpr std::string_view unseen_mark = "*";
 constexpr std::string_view asks_mark = " (asks)";
+// The lines a conversation added and those it removed, in the editor's colors for a
+// diff's rows; and what a press on them asks after the conversation's line: the files, as
+// ai #3 /diff all.
+constexpr std::uint32_t added_role = VP_VIEW::role("string");
+constexpr std::uint32_t removed_role = VP_VIEW::role("error");
+constexpr std::string_view all_changes = "/diff all";
 // While a conversation's claude works behind another tab, the # of its tab turns through
 // these, as strokes of the # taken away and put back, each turn_frames, so a row of tabs
 // shows which work, and none changes its width; the tab shown has its dots. Not > or @,
@@ -1039,6 +1045,12 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
                      "post, which its tab then reads, wherever a terminal holds it; a "
                      "press on it still sends its line, as ai #3; the mark alone gives "
                      "the tab that line to read again");
+    _changed =
+        node.command("type changed <value>...",
+                     "shows how many lines a conversation changed so far, its mark "
+                     "first, then those added and those removed, as #3 120 4, at the "
+                     "right of the tabs of a terminal showing it, in green and red; a "
+                     "press on them lists the files; 0 0 takes them away");
     _new = node.command("cli new",
                         "adds a terminal, a command line more, at the right of the one "
                         "a line typed goes to, its rows and its line its own, and gives "
@@ -2177,7 +2189,8 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // line shows in, as ai #3, so it reads apart from the terminal's. A right press on
   // either opens its lines. Holding its conversations' tabs alone, it has none of its
   // own, unless it holds none, so no panel shows without a tab, or shows it, as a line
-  // handed on there brings it back.
+  // handed on there brings it back. At the strip's right, the lines the conversation
+  // shown changed so far, as type changed told them, a press on which lists the files.
   void name_tab() {
     if (!_window)
       return;
@@ -2199,6 +2212,18 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
                         .lit = calls(tab) ? unseen_mark.size() : 0,
                         .key = std::to_string(tab.chat)});
     }
+    if (const auto found = _chat_changes.find(_kept_tabs.shown().chat);
+        found != _chat_changes.end())
+      for (const auto &[label, role] :
+           {std::pair(std::format("+{}", found->second.first), added_role),
+            std::pair(std::format(" -{}", found->second.second), removed_role)})
+        _tabs->push_back(
+            {.label = label,
+             .command = std::format("{} {}", chat_line(found->first), all_changes),
+             .role = role,
+             .joined = role == removed_role,
+             .end = true,
+             .lit = label.size()});
   }
 
   // Whether a conversation's tab calls the person to it, its unseen mark lit: its turn
@@ -5329,6 +5354,8 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
       end_chat(call);
     } else if (call.is(_name_chat)) {
       name_chat(call);
+    } else if (call.is(_changed)) {
+      show_changed(call);
     } else if (call.is(_new)) {
       const auto view_of = [&](std::string_view name) { return call.view(name); };
       add_beside(call, target(view_of, call.commands().current()).name());
@@ -5460,6 +5487,41 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
       }
     call.reply(name.empty() ? std::format("gave the tab of #{} its line to read", chat)
                             : std::format("named the tab of #{} {}", chat, name));
+  }
+
+  // type changed: the lines a conversation added and removed so far, for each terminal
+  // that may show it.
+  void show_changed(VP::Call &call) {
+    const std::span<const std::string_view> words = call.arguments();
+    const std::size_t chat =
+        words[0].starts_with(conversation_mark) ? number_in(words[0].substr(1)) : 0;
+    const auto count = [&](std::size_t at) {
+      return at < words.size() ? VP::number_in<std::size_t>(words[at]) : std::nullopt;
+    };
+    const std::optional<std::size_t> added = count(1);
+    const std::optional<std::size_t> removed = count(2);
+    if (chat == 0 || !added || !removed || words.size() != 3)
+      throw std::runtime_error(
+          std::format("type changed takes a conversation's mark, the lines it added and "
+                      "those it removed, as #3 120 4, not {}",
+                      line_of(words)));
+    const std::pair now(*added, *removed);
+    const bool none = *added + *removed == 0;
+    for (VP_VIEW::Terminal *const terminal : *_terminals)
+      if (auto *const each = dynamic_cast<CommandLine *>(terminal)) {
+        const auto held = each->_chat_changes.find(chat);
+        if (held == each->_chat_changes.end() ? none : held->second == now)
+          continue;
+        if (none)
+          each->_chat_changes.erase(held);
+        else
+          each->_chat_changes[chat] = now;
+        each->name_tab();
+      }
+    call.reply(
+        none ? std::format("took the lines #{} changed away", chat)
+             : std::format(
+                   "showed the lines #{} changed, +{} -{}", chat, *added, *removed));
   }
 
   // type end: each terminal holding the conversation's tab names the rest in its chats
@@ -5781,6 +5843,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   VP::Command _status;
   VP::Command _end;
   VP::Command _name_chat;
+  VP::Command _changed;
   VP::Command _new;
   const VP_VIEW::Terminals *_before = nullptr; // a connection's; none for none
   VP_VIEW::Terminals *_terminals = nullptr;    // those, then itself
@@ -5858,6 +5921,9 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   std::string _status_words; // at the right of its line, as type status sent it
   std::map<std::size_t, std::string> _chat_status; // before them, a conversation's
   std::map<std::size_t, std::string> _chat_names; // what its tab reads, as type name sent
+  // The lines it added and removed so far, as type changed sent; none for one that
+  // changed none.
+  std::map<std::size_t, std::pair<std::size_t, std::size_t>> _chat_changes;
   std::optional<Pointed> _hovered;
   std::optional<Pointed> _pressed_on;
   // The least rows a drag of the rule above the field left it, and whether the rule is

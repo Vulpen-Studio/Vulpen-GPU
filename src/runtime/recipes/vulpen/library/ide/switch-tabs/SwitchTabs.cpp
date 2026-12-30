@@ -8,6 +8,7 @@
 #include <array>
 #include <cstddef>
 #include <format>
+#include <iterator>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -24,9 +25,11 @@ constexpr std::array<std::string_view, 2> halves{"first", "second"};
 // other's unlit, and a press on the one current in it, or on one with no command of its
 // own, shows its content, a param set of the switch, which it finds as the node that
 // hands it its first; the others keep their own, as a project's tab presents it, which
-// then shows itself. Written anew only as they change, so a frame allocates nothing for
-// them (CPP10). A separate node from the switch, as the contents read their room from it
-// and hand their tabs here: one node for both would close a loop.
+// then shows itself. What a content seats at the strip's end is about the tab it shows,
+// as the lines a conversation changed, so it goes last, the shown one's alone. Written
+// anew only as they change, so a frame allocates nothing for them (CPP10). A separate
+// node from the switch, as the contents read their room from it and hand their tabs here:
+// one node for both would close a loop.
 class SwitchTabs final : public VP::Operator {
   void bind(VP::Bind &node) override {
     _tabs_of = {&node.input<VP_VIEW::Items>("first-tabs"),
@@ -47,6 +50,8 @@ class SwitchTabs final : public VP::Operator {
     _tabs->clear();
     for (std::size_t half = 0; half < halves.size(); ++half)
       for (VP_VIEW::Item tab : *_tabs_of[half]) {
+        if (tab.end)
+          continue;
         if (half != shown && (tab.current || tab.command.empty()))
           tab.command =
               std::format("{}: param set {} shown {}", _view, _switch, halves[half]);
@@ -56,6 +61,8 @@ class SwitchTabs final : public VP::Operator {
         }
         _tabs->push_back(std::move(tab));
       }
+    std::ranges::copy_if(
+        *_tabs_of[shown], std::back_inserter(*_tabs), &VP_VIEW::Item::end);
   }
 
   // As the switch's param says, the switch being the node its first comes from.

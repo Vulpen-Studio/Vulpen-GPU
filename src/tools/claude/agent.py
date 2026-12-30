@@ -41,7 +41,8 @@
       another running turn it changed.
   agent.py usage MAILBOX
       The plan's use alone, as a turn's end fetches it, which the part asks for as it
-      starts and every few minutes, so the terminals show it before any turn ends.
+      starts and every few minutes, so the terminals show it before any turn ends; then
+      the lines each conversation changed so far, where none are counted yet.
   agent.py where
       Names the Claude Code ask runs, or exits naming why there is none.
   agent.py lifeboat WORDS
@@ -72,8 +73,9 @@ Beside the mailboxes, each conversation's N.turns holds a row for each turn that
 files in a git repository: the working tree before and after it as git trees, the after
 holding only the files the turn's own tools wrote, its commit on the conversation's
 history, refs/vulpen/ai/<key>/N in that repository, and the repository's top; N.diff
-holds the newest such turn's changes, for ai /diff, and N.remote, while it goes on
-remotely, what brings it back. In jobs/
+holds the newest such turn's changes, for ai /diff, N.changes the lines all its turns
+added and removed, a file a row, and N.remote, while it goes on remotely, what brings it
+back. In jobs/
 beside them, each job N has N.job (its conversation, since when, its folder, what it asks
 then, and its command), N.beat (its runner beats), N.log, N.end once it ended (its code, when, how long it ran and how it ended), and N.stop
 while ai /jobs stop asks it to.
@@ -1302,6 +1304,7 @@ def kept_changes(box: Path, chat: str, before: tuple[str, str] | None,
             commit = ""  # the row still holds the trees, which revert reads
         with open(box.parent / f"{chat}.turns", "a", encoding="utf-8") as turns:
             turns.write(f"{before[1]}\t{after[1]}\t{commit}\t{top}\n")
+        count_changes(box.parent, chat)
     except (OSError, subprocess.SubprocessError):
         return ""
     kept = f"; git log {history(box.parent, chat)} holds its history" if commit else ""
@@ -1309,6 +1312,41 @@ def kept_changes(box: Path, chat: str, before: tuple[str, str] | None,
     named = [shortened(str(Path(top) / file), start) if start else file for file in files]
     return (f"· changed {clipped(', '.join(named))}: `ai #{chat} /diff` shows how, "
             f"`ai #{chat} /revert` takes it back{kept}\n{left}")
+
+
+def count_changes(chats: Path, number: str) -> None:
+    """N.changes: the lines the conversation's turns added and removed, but those taken
+    back, a file a row by its whole path, as git counts each turn's change, so a line
+    written twice counts twice; a file of bytes counts none. Whole each time, as a turn
+    taken back leaves the count too, and empty where no turn stands, so what has one is
+    told from what was never counted. A turn whose snapshot git pruned counts none."""
+    counts: dict[str, list[int]] = {}
+    for row in (chats / f"{number}.turns").read_text(encoding="utf-8").splitlines():
+        if row.startswith(TAKEN):
+            continue
+        before, after, _, top = turn_row(row)
+        try:
+            changed = git(top, "diff", "--numstat", "--no-renames", "-z", before, after)
+        except subprocess.SubprocessError:
+            continue
+        for entry in filter(None, changed.split("\0")):
+            added, removed, file = entry.split("\t", 2)
+            count = counts.setdefault(str(Path(top) / file), [0, 0])
+            count[0] += 0 if added == "-" else int(added)
+            count[1] += 0 if removed == "-" else int(removed)
+    part = chats / f"{number}.changes.part"
+    part.write_text("".join(f"{added}\t{removed}\t{path}\n"
+                            for path, (added, removed) in sorted(counts.items())),
+                    encoding="utf-8")
+    os.replace(part, chats / f"{number}.changes")
+
+
+def count_missing(chats: Path) -> None:
+    """The changes of each conversation with turns and no count beside them, as one from
+    before turns were counted."""
+    for turns in chats.glob("*.turns"):
+        if not turns.with_suffix(".changes").is_file():
+            count_changes(chats, turns.stem)
 
 
 def history(chats: Path, number: str) -> str:
@@ -1454,6 +1492,7 @@ def taken_back(box: Path, number: str) -> str:
         taken_in_history(folder, number, top, planned)
     except (OSError, subprocess.SubprocessError):
         pass  # the files are back; only the history lacks the step
+    count_changes(folder, number)
     return f"· took back #{number}'s turn: {', '.join(planned)}"
 
 
@@ -3435,6 +3474,7 @@ def main() -> None:
         wrote(Path(sys.argv[2]), sys.argv[3])
     elif len(sys.argv) == 3 and sys.argv[1] == "usage":
         status(Path(sys.argv[2]), "")
+        count_missing(Path(sys.argv[2]).parent)
     elif len(sys.argv) == 2 and sys.argv[1] == "serve":
         serve()
     elif len(sys.argv) == 2 and sys.argv[1] == "where":

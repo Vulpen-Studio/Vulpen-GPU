@@ -122,6 +122,22 @@ void cases(Bench &bench) {
     frame.node.bind.in_view.nodes[0].params[0].value = "second";
     rows.row("the switch's param set to second -> " + frame.cooked());
   });
+
+  // What each half seats at the strip's end, as the lines a conversation changed: the
+  // shown half's alone, after every tab.
+  bench.check("SwitchTabs.cpp/SwitchTabs::cook, at the strip's end", [](Rows &rows) {
+    for (const std::string_view shown : {"first", "second"}) {
+      Framed frame(view_of(std::string(shown)));
+      for (const std::string_view half : {"first", "second"})
+        for (const std::string_view label : {"+1", "-2"})
+          frame.node.port<VP_VIEW::Items>(std::format("{}-tabs", half))
+              .push_back({.label = std::format("{}'s {}", half, label),
+                          .command = "ai #3 /diff all",
+                          .role = 3,
+                          .end = true});
+      rows.row(std::format("{} shown -> {}", shown, frame.cooked()));
+    }
+  });
 }
 
 } // namespace VP::bench

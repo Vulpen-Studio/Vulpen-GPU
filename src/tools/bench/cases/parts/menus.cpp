@@ -585,6 +585,21 @@ void cases(Bench &bench) {
     pressing("19 open A.comp on a's loose port",
              {"port", "for", "a.loose"},
              {"press", "port", "open", "A.comp"});
+    // The files a conversation changed, its number before them: each alone in the menu
+    // behind its counts, its press the line for that file, once; one it never listed.
+    const std::filesystem::path folder = std::filesystem::current_path();
+    const std::string changed = (folder / "a b.cpp").string();
+    const std::string other = (folder / "there" / "b.h").string();
+    const std::vector<std::string> listed{"changed",
+                                          "for",
+                                          "#3",
+                                          std::format("\"+120 -4 {}\"", changed),
+                                          std::format("\"  +3 -0 {}\"", other)};
+    pressing("25 a file a conversation changed, a blank in its path",
+             listed,
+             {"press", "changed", std::format("\"{}\"", changed)});
+    pressing("26 another", listed, {"press", "changed", other});
+    pressing("27 one it did not change", listed, {"press", "changed", "/there/c.h"});
     // A word whose line lists what follows it ends no line: it opens the files.
     pressing("20 open, whose line lists the files",
              {"node", "for", "a"},

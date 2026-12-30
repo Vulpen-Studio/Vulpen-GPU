@@ -64,9 +64,10 @@ constexpr std::array<Form, 23> options{
       "with their logs and their tabs; each goes by itself 30 days after it was last "
       "asked in"},
      {"ai /stop", "ends claude's answer; the conversation keeps what it said"},
-     {"ai /diff",
+     {"ai /diff [<file>]",
       "opens what the conversation's newest turn that changed files changed, as a "
-      "diff"},
+      "diff; with a file the conversation changed, opens that file, and ai /diff all "
+      "lists them"},
      {"ai /revert",
       "takes back the changes of the conversation's newest turn not taken back yet, "
       "keeping what changed beside its lines since"},
@@ -109,12 +110,16 @@ constexpr std::array<Form, 23> options{
       "each command, auto lets claude code's auto mode decide, or default, this node's "
       "mode param"}}};
 constexpr Form any_own{"ai /<command>", "runs any other of claude code's own commands"};
-// Each value Tab offers after ai /model, ai /effort, ai /mode and ai /name, a usage of
-// its own, as a variant of a command is (V06), so a person picks from what claude code
-// takes; ai /model <value> still takes any model's full name, and ai /name <value> any
-// name.
-constexpr std::array<Form, 17> choices{
-    {{"ai /model default", "takes this node's model param, as a new conversation does"},
+// Each value Tab offers after ai /model, ai /effort, ai /mode, ai /name and ai /diff, a
+// usage of its own, as a variant of a command is (V06), so a person picks from what
+// claude code takes; ai /model <value> still takes any model's full name, and ai /name
+// <value> any name.
+constexpr std::array<Form, 18> choices{
+    {{"ai /diff all",
+      "lists every file the conversation's turns changed so far, with the lines added "
+      "and "
+      "removed, most first; a press on one opens it"},
+     {"ai /model default", "takes this node's model param, as a new conversation does"},
      {"ai /model haiku", "picks haiku, the fastest, for questions and small changes"},
      {"ai /model sonnet", "picks sonnet, quick and able, for most work"},
      {"ai /model opus", "picks opus, for large changes and the engine"},

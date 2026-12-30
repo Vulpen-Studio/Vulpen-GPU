@@ -257,6 +257,43 @@ void cases(Bench &bench) {
     rows.row("the job ended, /remove 3 -> " + talk.typed({"/remove", "3"}, rows));
   });
 
+  // The files a conversation changed, as the bridge counted them: most lines first, those
+  // past what a menu holds left to the file, a row a file where no menu is; one file of
+  // them; and none counted, or every turn taken back.
+  bench.check("Agent.cpp/Agent::list_changes", [](Rows &rows) {
+    Talk talk(rows);
+    talk.typed({"/new"}, rows);
+    const auto asked = [&](std::string_view when, std::vector<std::string> words) {
+      talk.commands.sent.clear();
+      const std::string what = joined(words, " ");
+      const std::string answer = talk.typed(std::move(words), rows);
+      rows.row(std::format("{}: ai {} -> {}, sent {}",
+                           when,
+                           what,
+                           answer,
+                           show(talk.commands.sent, rows.names())));
+    };
+    asked("never counted", {"/diff", "all"});
+    const std::string file = (talk.place / "bridge.py").string();
+    Files::save(
+        talk.held("1.changes"),
+        std::format("1\t0\t/gone/a b.txt\n12\t300\t{}\nno row\n0\t0\t/bytes\n", file));
+    asked("counted", {"/diff", "all"});
+    asked("counted", {"/diff", file});
+    asked("counted", {"/diff", "/gone/a b.txt"});
+    asked("counted", {"/diff", "/never"});
+    asked("without the mark", {"diff", "all"});
+    talk.commands.listed->push_back("menu [<value>...]");
+    asked("in a window", {"/diff", "all"});
+    std::string many;
+    for (std::size_t each = 0; each < changed_most + 2; ++each)
+      many += std::format("{}\t0\t/{}\n", each, each);
+    Files::save(talk.held("1.changes"), many);
+    asked("in a window, more than it holds", {"/diff", "all"});
+    Files::save(talk.held("1.changes"), "");
+    asked("every turn taken back", {"/diff", "all"});
+  });
+
   // What a job was to ask is asked as its conversation's next turn; in one that goes on
   // remotely it waits, with what another job was to ask, through a new run too, until ai
   // /back brought the conversation here. A /remote that came to nothing leaves it asked.
