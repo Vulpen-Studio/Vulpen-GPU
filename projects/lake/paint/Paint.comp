@@ -1,0 +1,284 @@
+#include "baseclasses/GpuLayout.glsl"
+#include "shared/Noise.glsl"
+
+// Every field a param of the node but canvas, which screen shows; view.vlp says what each
+// does.
+layout(set = 1, binding = 0) uniform Pass {
+  vec3 core;
+  vec3 amber;
+  vec3 ember;
+  vec3 violet;
+  vec3 night;
+  vec3 ink;
+  uint colors;
+  float shore;
+  vec2 sun;
+  float sun_radius;
+  float drift;
+  uint seed;
+  uint frames_per_loop;
+  uint hold;
+  Image canvas;
+} pass;
+
+layout(local_size_x = 64) in;
+
+// A place is in rows of a picture 180 high, x from the middle and y down from the top.
+// What is there is a tone, from 0, the light itself, to 1, ink: the palette alone gives
+// it a color, so the whole picture keeps to one ramp.
+const float rows = 180.0;
+const float half_width = 160.0; // of a picture 16 by 9, where the hills stand highest
+const float turn = 6.28318530718; // radians in a whole turn
+
+// A row of hills: how wide its hills are and how high its ground stands at least, in
+// rows; how much higher they rise, and how much more at the picture's sides; and their
+// tone at the foot, paler for the haze there, and at the top.
+struct Hills {
+  float wide;
+  float ground;
+  float rise;
+  float rise_at_sides;
+  float foot_tone;
+  float top_tone;
+};
+const Hills far_hills = Hills(85.0, 4.0, 18.7, 20.4, 0.44, 0.56);
+const Hills middle_hills = Hills(60.0, 2.0, 10.0, 34.0, 0.60, 0.72);
+const Hills near_hills = Hills(44.0, 2.0, 3.0, 44.0, 0.80, 0.90);
+const float pines_apart = 5.0; // on the near hills, and how tall they are there
+const float pines_tall = 4.0;
+const float pines_tall_at_sides = 12.0;
+
+// The bank: where it starts to rise, right to left, how high it gets and how rough it is,
+// and the pines on it, none so far right that they would close the lake.
+const float bank_from = -20.0;
+const float bank_to = -165.0;
+const float bank_high = 24.0;
+const float bank_rough = 5.0;
+const float bank_wide = 18.0;
+const float bank_sunk = 4.0;
+const float bank_pines_until = -84.0;
+const float bank_pines_apart = 19.0;
+const float bank_pines_tall = 104.0;
+
+// The sky's tone at the sun, and what height and distance from the sun add to it.
+const float sky_tone = 0.17;
+const float sky_by_height = 0.42;
+const float sky_by_distance = 0.27;
+const float glow = 0.14;       // what the sun's glow takes off at its edge
+const float glow_reach = 16.0; // rows out where a third of it is left
+
+const vec2 cloud_size = vec2(52.0, 7.0); // long and thin
+const float cloudless = 0.56;            // how thick a cloud is before it shows
+const float cloudless_low = 0.51;        // the same at the horizon, where they gather
+const float cloud_shade = 0.09;
+const float cloud_lit = 0.13; // their undersides, which the sun lights from below
+const float cloud_rim = 2.0;  // how thick those are, in rows
+
+const float star_chance = 0.012; // of a dot at the top of the sky
+const float stars_from = 0.35;   // of the sky's height, below which none shows
+
+// Glints and troughs, which lie flat on the water: how wide by the shore and how much
+// wider at the viewer's feet, and how far through its swell one starts to show.
+const float glint_wide = 5.0;
+const float glint_wider = 26.0;
+const float glint_from = 0.35;
+const float glint_tone = 0.10;
+const float trough_tone = 0.07;
+
+// Each thing drawn takes its own noise from the one seed.
+uint salted(uint thing) {
+  return pass.seed * 64u + thing * 8u;
+}
+const uint of_clouds = 0u;
+const uint of_stars = 1u;
+const uint of_far_hills = 2u;
+const uint of_middle_hills = 3u;
+const uint of_near_hills = 4u;
+const uint of_pines = 5u;
+const uint of_glints = 6u;
+const uint of_bank = 7u;
+
+// How far through the loop, 0 to 1, in steps of hold frames, so its end meets its start.
+float loop_phase() {
+  if (pass.frames_per_loop == 0u)
+    return 0.0;
+  const uint into = frame.index % pass.frames_per_loop;
+  return float(into - into % max(pass.hold, 1u)) / float(pass.frames_per_loop);
+}
+
+// 4 by 4 thresholds, spread so any share of them lies even (Bayer's).
+const float thresholds[16] = float[](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0,
+                                     3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
+
+vec3 palette(float tone, ivec2 at) {
+  const vec3 stops[6] =
+      vec3[](pass.core, pass.amber, pass.ember, pass.violet, pass.night, pass.ink);
+  const float last = float(max(pass.colors, 2u) - 1u);
+  const float threshold = (thresholds[(at.y & 3) * 4 + (at.x & 3)] + 0.5) / 16.0;
+  const float step_of = min(floor(clamp(tone, 0.0, 1.0) * last + threshold), last);
+  const float along = step_of / last * 5.0;
+  const int from = min(int(along), 4);
+  return mix(stops[from], stops[from + 1], along - float(from));
+}
+
+// How thick the clouds are, long and thin. They drift for a whole loop and start again:
+// two such drifts half a loop apart, each strongest while the other starts.
+float clouds(vec2 p, float phase) {
+  float sum = 0.0;
+  for (int i = 0; i < 2; ++i) {
+    const float t = fract(phase + 0.5 * float(i));
+    const vec2 place = vec2((p.x - pass.drift * t) / cloud_size.x + 40.0 * float(i),
+                            p.y / cloud_size.y);
+    sum += (1.0 - abs(2.0 * t - 1.0)) * rough(place, salted(of_clouds));
+  }
+  return sum;
+}
+
+float stars(vec2 p, float up, float phase) {
+  const ivec2 cell = ivec2(floor(p));
+  const float chance = star_chance * smoothstep(stars_from, 1.0, up);
+  if (hash(cell, salted(of_stars)) >= chance)
+    return 0.0;
+  const float own = hash(cell, salted(of_stars) + 1u);
+  const float blinks = 1.0 + floor(own * 3.0); // whole blinks a loop
+  return 0.45 + 0.25 * sin(turn * (blinks * phase + own * 7.0));
+}
+
+float sky(vec2 p, float phase) {
+  const vec2 from_sun = p - vec2(pass.sun.x, pass.shore - pass.sun.y);
+  const float away = length(from_sun);
+  if (away < pass.sun_radius)
+    return 0.0;
+  const float up = clamp(1.0 - p.y / pass.shore, 0.0, 1.0);
+  const float far = length(from_sun * vec2(0.55, 1.0)) / pass.shore;
+  float tone = sky_tone + sky_by_height * up + sky_by_distance * far -
+               glow * exp(-(away - pass.sun_radius) / glow_reach);
+  const float cover = mix(cloudless_low, cloudless, up);
+  if (clouds(p, phase) > cover)
+    tone += clouds(p + vec2(0.0, cloud_rim), phase) > cover ? cloud_shade : -cloud_lit;
+  else
+    tone -= stars(p, up, phase);
+  return tone;
+}
+
+// Whether a pine stands over a place, up rows above the ground it grows from: one a cell
+// of a row of them, its boughs in tiers.
+bool pine(float x, float up, float spacing, float tall, uint salt) {
+  const float cell = floor(x / spacing);
+  for (float at = cell - 1.0; at <= cell + 1.0; ++at) {
+    const float own = hash(ivec2(int(at), 0), salt);
+    const float middle = floor((at + 0.25 + 0.5 * own) * spacing) + 0.5;
+    const float height = tall * (0.45 + 0.55 * hash(ivec2(int(at), 1), salt));
+    const float left = 1.0 - up / height; // of it above this place
+    if (left <= 0.0)
+      continue;
+    const float tier = max(height / 9.0, 2.0);
+    const float bough = 0.45 + 0.75 * (1.0 - fract(up / tier));
+    if (abs(x - middle) < max(0.22 * height * left * bough, 0.6))
+      return true;
+  }
+  return false;
+}
+
+// How rough a row of hills is at x, from 0 to 1.
+float outline(Hills hills, float x, uint thing) {
+  return rough(vec2(x / hills.wide, 0.5), salted(thing));
+}
+
+float height_of(Hills hills, float shape, float side) {
+  return hills.ground + (hills.rise + hills.rise_at_sides * side) * shape;
+}
+
+float tone_of(Hills hills, float share) {
+  return mix(hills.foot_tone, hills.top_tone, clamp(share, 0.0, 1.0));
+}
+
+// Everything over the water, which mirrors it: the sky, then the hills from far to near,
+// each row darker than the one behind it.
+float land(vec2 p, float phase) {
+  const float up = pass.shore - p.y;
+  const float side = abs(p.x - 0.6 * pass.sun.x) / half_width; // they open round the sun
+  float tone = sky(p, phase);
+
+  // Folded at its middle, the noise has peaks in place of round tops.
+  const float peaks = 1.0 - abs(2.0 * outline(far_hills, p.x, of_far_hills) - 1.0);
+  const float far = height_of(far_hills, peaks * peaks, side);
+  if (up < far)
+    tone = tone_of(far_hills, up / far);
+  const float middle =
+      height_of(middle_hills, outline(middle_hills, p.x, of_middle_hills), side);
+  if (up < middle)
+    tone = tone_of(middle_hills, up / middle);
+  const float near =
+      height_of(near_hills, outline(near_hills, p.x, of_near_hills), side * side);
+  const float tall = pines_tall + pines_tall_at_sides * side;
+  if (up < near || pine(p.x, up - near, pines_apart, tall, salted(of_pines)))
+    tone = tone_of(near_hills, up / near);
+  return tone;
+}
+
+// The lake mirrors the land, each row pushed aside by the waves, darker toward the
+// viewer, with glints and troughs lying flat on it: small and close by the shore, long
+// and wide at the viewer's feet.
+float water(vec2 p, float phase) {
+  const float down = p.y - pass.shore;
+  const float near = down / (rows - pass.shore);
+  const float away = 60.0 / (down + 5.0); // how far off this row of the lake is
+  const float sway = sin(turn * (away * 1.7 + 3.0 * phase)) +
+                     0.6 * sin(turn * (away * 3.9 - 5.0 * phase) + p.x * 0.05);
+  const vec2 mirrored =
+      vec2(p.x + round(sway * (0.6 + 3.2 * near)), pass.shore - down * 1.1);
+  float tone = land(mirrored, phase) + 0.05 + 0.10 * near;
+
+  const float high = 1.0 + floor(3.0 * near);
+  const int row = int(floor(down / high)) + int(high) * 256;
+  const float wide = glint_wide + glint_wider * near;
+  const float shift = wide * hash(ivec2(row, 0), salted(of_glints));
+  const ivec2 cell = ivec2(int(floor((p.x + shift) / wide)), row);
+  const float own = hash(cell, salted(of_glints) + 1u);
+  const float blinks = 2.0 + floor(hash(cell, salted(of_glints) + 2u) * 3.0);
+  const float swell = sin(turn * (blinks * phase + own));
+  // A glint grows from its middle and shrinks back, never a whole cell at once.
+  const float within = abs(fract((p.x + shift) / wide) - 0.5) * 2.0;
+  if (within < swell - glint_from)
+    tone -= glint_tone;
+  else if (within < -swell - glint_from)
+    tone += trough_tone;
+
+  // The sun's path: wider toward the viewer, each row of it swelling by itself, so it
+  // never breaks off, and cut by the troughs.
+  const float flicker =
+      sin(turn * (2.0 * phase + hash(ivec2(row, 1), salted(of_glints))));
+  const float reach = pass.sun_radius * (0.5 + 1.2 * near) * (0.72 + 0.38 * flicker);
+  const float from_path = abs(p.x - pass.sun.x + 1.5 * sway) / reach;
+  if (from_path < 1.0 && within > -swell - 0.45)
+    tone = min(tone, 0.02 + 0.24 * from_path * from_path + 0.08 * near);
+  return down < 1.0 ? tone - 0.12 : tone; // the shore's thin line of light
+}
+
+// The bank the viewer stands on, low at the left, with a few tall pines over the lake.
+bool bank(vec2 p) {
+  const float side = 1.0 - smoothstep(bank_to, bank_from, p.x);
+  const float ground = bank_high * side - bank_sunk +
+                       bank_rough * rough(vec2(p.x / bank_wide, 0.5), salted(of_bank));
+  const float up = rows - p.y;
+  if (up < ground)
+    return true;
+  return p.x < bank_pines_until && pine(p.x, up - ground, bank_pines_apart,
+                                        bank_pines_tall * side, salted(of_bank) + 4u);
+}
+
+void main() {
+  const ivec2 size = image_size(pass.canvas);
+  const float phase = loop_phase();
+  const uint invocations = gl_NumWorkGroups.x * gl_WorkGroupSize.x;
+  for (uint i = gl_GlobalInvocationID.x; i < uint(size.x * size.y); i += invocations) {
+    const ivec2 at = ivec2(i % uint(size.x), i / uint(size.x));
+    const vec2 p =
+        (vec2(at) + 0.5 - vec2(0.5 * float(size.x), 0.0)) * rows / float(size.y);
+    const float tone = bank(p)            ? 1.0
+                       : p.y < pass.shore ? land(p, phase)
+                                          : water(p, phase);
+    store(pass.canvas, at, vec4(palette(tone, at), 1.0));
+  }
+}

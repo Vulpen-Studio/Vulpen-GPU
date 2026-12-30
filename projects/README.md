@@ -6,6 +6,7 @@ The examples that come with Vulpen. From the repository's top, `./run.sh --<name
 | --- | --- | --- |
 | [`ray-cubes`](#ray-cubes) | a light over water, ray traced | a full renderer in small nodes |
 | [`life`](#life) | Conway's Game of Life on a sphere | a simulation that stays on the GPU |
+| [`lake`](#lake) | a lake at dusk in 16 colors, as a loop | pixel art, or a moving wallpaper |
 | [`triangles`](#triangles) | one triangle, made seven ways | learning Vulpen, one idea at a time |
 | [`wave`](#wave) | numbers from the GPU, no window | compute without graphics |
 | [`logo`](#logo) | Vulpen's own logo, one node | changing a picture by its params |
@@ -25,6 +26,16 @@ One light over dark water, mirrored in the waves and in the cubes afloat around 
 `./run.sh --life` · [files](life)
 
 <img src="../docs/images/life.png" alt="life: the cells of Conway's Game of Life standing on a sphere of light, a dusk horizon behind it" width="100%" />
+
+## lake
+
+A low sun, three rows of hills and the water that mirrors them, drawn in 16 colors at 320 by 180 pixels and shown as sharp squares. It loops every 12 seconds with no seam. No C++: `param set paint seed 5` makes other hills and clouds, and the colors are params too.
+
+As a wallpaper it needs no Vulpen: [`lake.mp4`](../docs/images/lake.mp4) is 2560 by 1440, and [`lake.gif`](../docs/images/lake.gif) 960 by 540.
+
+`./run.sh --lake` · [files](lake)
+
+<img src="../docs/images/lake.gif" alt="lake: pixel art of a low sun over dark hills and pines, its light broken on the water of a lake" width="100%" />
 
 ## triangles
 
