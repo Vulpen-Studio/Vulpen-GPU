@@ -14,6 +14,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -83,7 +84,12 @@ class GitStatus final : public VP::Operator {
     const std::size_t views = folders.size();
     const std::string open = _run.path(_name + std::string(opened_ending));
     folders.insert(folders.begin(), {_run.path(_name), open});
-    if (std::string rows = opened(*call.view(_view)); !_opened || *_opened != rows) {
+    // Written again too once it is gone, as where a clean took the folder under the run:
+    // the script would find none, and say so at every reading until an editor's files
+    // changed, its marks gone meanwhile.
+    std::error_code none;
+    if (std::string rows = opened(*call.view(_view));
+        !_opened || *_opened != rows || !std::filesystem::is_regular_file(open, none)) {
       call.files().save(open, rows);
       _opened = std::move(rows);
     }
@@ -228,7 +234,7 @@ class GitStatus final : public VP::Operator {
   std::string _name;
   std::string _view; // the one it runs in, where its own lines go
   // The rows of the open files as last written for the script, written anew only as they
-  // differ; none before the first.
+  // differ or the file is gone; none before the first.
   std::optional<std::string> _opened;
   VP_VIEW::GitStatus *_status = nullptr;
   VP::Command _read;
