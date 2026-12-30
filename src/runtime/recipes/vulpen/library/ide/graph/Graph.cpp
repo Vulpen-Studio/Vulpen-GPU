@@ -70,8 +70,8 @@ void Graph::bind(VP::Bind &node) {
 }
 
 // The buttons along the graph's bottom, written as the node binds and anew only as what
-// two of them send changes, so a frame allocates nothing for them: isolate's names the
-// boxes selected, and the table's its next column.
+// three of them say or send changes, so a frame allocates nothing for them: isolate's
+// names the boxes selected, the table's its next column, and the steps' how many.
 void Graph::write_bar() {
   buttons(*_buttons, _layers, _view, _name);
   heat_buttons(*_buttons, _heating, _view, _name);
@@ -234,6 +234,7 @@ void Graph::cook(VP::Cook &frame) {
     _heating.weigh(frame,
                    _level.boxes(),
                    _level.shown(),
+                   _relations->folder,
                    folder ? std::string_view(_relations->top) : std::string_view());
     if (_bar_stale || _bar_read != _heating.read ||
         !std::ranges::equal(_level.selection(), _bar_selected))

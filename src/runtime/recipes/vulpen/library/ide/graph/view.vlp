@@ -23,7 +23,10 @@
 #              to there; any but steps with a budget after a colon, as gpu:2.5. A barrier
 #              parts a step from the next: all before it is done, and what it wrote is
 #              seen, while the GPU may run the boxes of one step at the same time. A
-#              box's tip says so whatever the heat; a folder's boxes have no steps
+#              box's tip says so whatever the heat. A folder inside a view that runs,
+#              as its project's, numbers that view's. The button lit says how many steps
+#              there are, or why no box has one: a folder in no view that runs, no
+#              passes, or no barriers, as none waits or as nothing shows the view
 #   table      a file of rows, a path and its numbers with tabs between, rows from a #
 #              left out, by its path from the top of the repository shown, a folder's
 #              or the one the view shown is in, and outside a repository from the

@@ -149,12 +149,12 @@ public:
   }
 
   // What each box holds costs, and why a node it holds is left out, shown or not, as a
-  // box's border shows that. The names of a folder's boxes are
-  // their paths from the folder holding top, the repository's; with none, the boxes are a
-  // view's.
+  // box's border shows that. The names of a folder's boxes are their paths from the
+  // folder holding top, the repository's; with no folder, the boxes are a view's.
   void weigh(VP::Cook &frame,
              const Boxes &boxes,
              std::string_view view,
+             std::string_view folder,
              std::string_view top) {
     weights.assign(boxes.boxes.size(), {});
     most = 0.0f;
@@ -173,11 +173,10 @@ public:
         count_view(boxes, view);
       else
         count_folders(frame, boxes, top);
-      follow_steps(frame, top.empty() ? view_walked(view) : no_box);
+      follow_steps(frame, top.empty() ? view_walked(view) : view_over(frame, folder));
       _stale = false;
     }
-    if (_stepped != no_box)
-      steps.count(_walked[_stepped].costs);
+    count_steps();
     for (const Counted &counted : _counted) {
       Weight &weight = weights[counted.box];
       add(weight, _walked[counted.view].costs[counted.cost]);
@@ -227,14 +226,37 @@ public:
   std::vector<std::string> titles; // every column's, the first after the path first
   std::size_t cell = 0;   // the column shown, the first after the path 1; 0 for none
   std::size_t cells = 0;  // how many the table holds, as last read
-  std::uint32_t read = 0; // how often it was read, so what shows its columns follows
+  // How often it was read, or the steps counted anew, so what shows either follows.
+  std::uint32_t read = 0;
   std::string table;  // as its param names it; empty for none
   std::string root;   // as table_root names it
   std::vector<Weight> weights; // by box
   float most = 0.0f;
-  Steps steps; // of the view shown, whose boxes tell theirs; a folder's boxes tell none
+  // Of the view shown, or of the one running whose folder holds the folder shown, whose
+  // boxes tell theirs.
+  Steps steps;
+
+  // What the steps' button lit says after its name, so a press shows something at every
+  // level: how many steps there are, or why no box has one.
+  std::string counted() const {
+    return _counting.known == Known::steps
+               ? std::format(": {}", _counting.last)
+               : std::string(unknown[static_cast<std::size_t>(_counting.known)]);
+  }
 
 private:
+  // Whether the steps are known, and why not: the level is a folder in no view that runs;
+  // its view has no pass; or none of its passes waits for another, or it rests, as no
+  // panel shows it, and so counted none.
+  enum class Known : std::uint8_t { unread, outside, no_passes, no_barriers, steps };
+  static constexpr auto unknown = std::to_array<std::string_view>(
+      {"", ": no running view", ": no passes", ": no barriers"});
+  struct Counting {
+    Known known = Known::unread;
+    std::uint32_t last = 0;
+
+    bool operator==(const Counting &) const = default;
+  };
   // A view vulpen runs, by the name lines address it with, empty for the one it started
   // with; the view hosting it, among those walked; and what each of its nodes costs.
   struct Walked {
@@ -397,6 +419,23 @@ private:
                                   : static_cast<std::size_t>(found - _walked.begin());
   }
 
+  // Where the view running whose folder holds this one is, the innermost of several, as a
+  // project's in its own folder and in those of its nodes; no_box for none.
+  std::size_t view_over(VP::Cook &frame, std::string_view folder) const {
+    std::size_t over = no_box;
+    std::size_t longest = 0;
+    for (std::size_t walked = 0; walked < _walked.size(); ++walked)
+      if (const VP::View *const view = frame.view(_walked[walked].name)) {
+        const std::string its =
+            view->file.parent_path().lexically_normal().generic_string();
+        if (its.size() > longest && holds(its, folder, '/')) {
+          longest = its.size();
+          over = walked;
+        }
+      }
+    return over;
+  }
+
   // The steps follow the view shown, and start anew only as its passes may have changed,
   // so the graph going into a node keeps them while the view rests.
   void follow_steps(VP::Cook &frame, std::size_t walked) {
@@ -410,6 +449,22 @@ private:
     _stepped_from = costs;
     if (flat)
       steps.follow(*flat, costs, _walked[walked].name.empty());
+  }
+
+  // This frame's steps; the button that says them is written again only as they change.
+  void count_steps() {
+    Counting now{.known = Known::outside};
+    if (_stepped != no_box) {
+      const std::span<const VP::Cost> costs = _walked[_stepped].costs;
+      steps.count(costs);
+      now.last = steps.last();
+      now.known = now.last != 0                                 ? Known::steps
+                  : std::ranges::any_of(costs, &VP::Cost::runs) ? Known::no_barriers
+                                                                : Known::no_passes;
+    }
+    if (now != _counting && heat.on == Heat::On::steps)
+      ++read;
+    _counting = now;
   }
 
   // Of the view shown, a cost counts in the box of its node, or of the node holding it;
@@ -463,6 +518,7 @@ private:
   std::vector<Counted> _counted;
   std::size_t _stepped = no_box; // the view whose steps count, among those walked
   std::span<const VP::Cost> _stepped_from; // the costs its steps follow
+  Counting _counting;                      // as the last frame left it
   std::vector<Listed> _listed;        // by box, of the table's rows
   std::optional<VP::File> _file;      // the table's, once its path is known
   std::optional<std::uint64_t> _read; // its version counted
@@ -648,7 +704,8 @@ void tell_table(VP_VIEW::Items &tip,
 
 // After a divider, a button a kind of cost and one for the steps, together a switch, as
 // edit and run, lit while the boxes show it, whose press shows it, or while it shows,
-// none, as the param a save keeps and a replay restores (V08); and with a table one more
+// none, as the param a save keeps and a replay restores (V08); that of the steps lit says
+// how many there are, or why no box has one; and with a table one more
 // of the switch, by the table's name, whose press shows its first column, then by the
 // column's name too the next, and after the last none, so it tells what the boxes show
 // and stays to show it.
@@ -661,7 +718,9 @@ void heat_buttons(VP_VIEW::Items &items,
   for (std::size_t on = 0; on < heat_names.size(); ++on) {
     const bool lit = heat.on == static_cast<Heat::On>(on + 1);
     items.push_back(
-        {.label = std::string(heat_names[on]),
+        {.label = lit && heat.on == Heat::On::steps
+                      ? std::format("{}{}", heat_names[on], heating.counted())
+                      : std::string(heat_names[on]),
          .command =
              lit ? std::format("{}: param unset {} heat", view, node)
                  : std::format("{}: param set {} heat {}", view, node, heat_names[on]),
