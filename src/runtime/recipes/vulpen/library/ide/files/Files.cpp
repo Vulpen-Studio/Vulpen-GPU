@@ -1067,6 +1067,13 @@ class Files final : public VP::Operator {
         given.empty() ? "" : std::format(", gave node {}", given));
   }
 
+  // A path as a line typed where this one was names it: from the folder the line was
+  // typed at, as a <file> word counts from there, and whole where it lies outside it, so
+  // a line an answer offers does as it reads wherever the prompt stands (RV10).
+  static std::string typed(const VP::Call &call, const std::filesystem::path &path) {
+    return VP::named_from(path, bare(call.resolved("."))).generic_string();
+  }
+
   // A node's folder takes the node out with it, the nodes inside it and the connections
   // they write and read, as the engine's edit does, before its files go, so no node is
   // left whose folder is gone; the view is saved, so its manifest names none either. What
@@ -1101,7 +1108,7 @@ class Files final : public VP::Operator {
                       "undo brings them back from",
                       shown(path),
                       some,
-                      shown(path),
+                      typed(call, path),
                       node ? std::format(" and node {}", *node) : ""));
     std::vector<Graphed> graphs;
     if (node)

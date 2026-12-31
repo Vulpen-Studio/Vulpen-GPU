@@ -301,6 +301,22 @@ void cases(Bench &bench) {
              frame.ran(removed, {frame.at("alone")}, {}, rows));
   });
 
+  // A folder that holds files is refused without force, by a line that offers the forced
+  // one: its path counts from where the line was typed, the project's folder or the top
+  // above it, as a <file> word does, so the line offered does as it reads there.
+  bench.check("Files.cpp/Files::remove", [](Rows &rows) {
+    Framed frame(rows);
+    Files::save(frame.project / "kit" / "kit.comp", "// kit\n");
+    rows.row("remove kit, typed in the project -> " +
+             frame.ran(removed, {frame.at("kit")}, {"projects/p/kit"}, rows));
+    frame.typed_at = frame.place;
+    rows.row("remove projects/p/kit, typed at the top -> " +
+             frame.ran(removed, {frame.at("kit")}, {"projects/p/kit"}, rows));
+    frame.typed_at = frame.project / "other";
+    rows.row("remove ../kit, typed in a folder beside it -> " +
+             frame.ran(removed, {frame.at("kit")}, {"projects/p/kit"}, rows));
+  });
+
   // New makes a file from its start and adds the node its folder is; but a line whose
   // folder is named again is refused after the file's save made it (F-238), a folder
   // named as a view the project hosts is written before node add is refused (F-236), and
