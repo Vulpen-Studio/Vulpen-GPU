@@ -1115,6 +1115,7 @@ projects/wallpapers/wallpapers/view.vlp: port city.ember: value read vec3, joine
 projects/wallpapers/wallpapers/view.vlp: port city.frames_per_loop: value read uint, joined
 projects/wallpapers/wallpapers/view.vlp: port city.hold: value read uint, joined
 projects/wallpapers/wallpapers/view.vlp: port city.ink: value read vec3, joined
+projects/wallpapers/wallpapers/view.vlp: port city.laps: value read uint, joined
 projects/wallpapers/wallpapers/view.vlp: port city.neon: value read vec3, joined
 projects/wallpapers/wallpapers/view.vlp: port city.night: value read vec3, joined
 projects/wallpapers/wallpapers/view.vlp: port city.seed: value read uint, joined
