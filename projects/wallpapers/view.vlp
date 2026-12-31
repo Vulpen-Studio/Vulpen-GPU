@@ -1,16 +1,45 @@
-# Moving wallpapers in the lake's look: one node a scene, each drawing 320 by 180 dots of
+# Five moving wallpapers in pixel art: one node a scene, each drawing 320 by 180 dots of
 # one ramp of colors, looping with no seam. shared/Look.glsl holds the look, and screen
-# shows the scene wired to it: `disconnect canvas`, then `connect canvas city.canvas
-# screen.picture` shows the city. All four run, small as they are. No C++. Run
-# ./run.sh --wallpapers.
+# shows the scene wired to it, a dot a square of whole window pixels, so the dots stay
+# sharp: 320 by 180 fills 720p, 1080p, 1440p and 4K exactly. It opens on the lake:
+# `disconnect canvas`, then `connect canvas city.canvas screen.picture` shows the city.
+# All five run, small as they are. No C++. Run ./run.sh --wallpapers, then try `param set
+# lake seed 1` for other hills or `param set lake canvas 640,360` for finer dots.
 #
-# docs/images/ holds each scene's loop as an MP4, made as the lake's was: 120 pictures by
-# the snapshot part at --size 320x180, joined at 10 a second and scaled 8 times.
+# The loops as files are beside this one, an MP4 a scene and the lake as a GIF too: 120
+# pictures by the snapshot part at --size 320x180, joined by ffmpeg at 10 a second and
+# scaled by whole steps with flags=neighbor: 8 for the MP4, so a dot fills a block of its
+# codec, 3 for the GIF, whose 16 colors are the picture's own.
 
 [manifest]
 version = 1
 
-# The colors run from the lightest to the darkest, as a screen shows them.
+# The colors run from the lightest to the darkest, as a screen shows them, 0 to 1: colors
+# is how many steps the ramp through the six has, and dots mix the steps between. A scene
+# loops in frames_per_loop frames, 0 holding it still, and changes every hold frames, as
+# old machines did.
+#
+# The lake's sizes are in rows of a picture 180 rows high, whatever canvas says: sun is
+# right of the middle and above the shore, shore is down from the top, and drift is how
+# far the clouds go in a loop.
+[node "lake"]
+invocations = 57600
+param       = canvas=320,180
+param       = core=1.00,0.93,0.66
+param       = amber=0.99,0.68,0.34
+param       = ember=0.87,0.38,0.33
+param       = violet=0.45,0.20,0.44
+param       = night=0.13,0.12,0.33
+param       = ink=0.03,0.03,0.10
+param       = colors=16
+param       = shore=106
+param       = sun=34,21
+param       = sun_radius=13
+param       = drift=14
+param       = seed=0
+param       = frames_per_loop=720
+param       = hold=6
+
 [node "aurora"]
 invocations = 57600
 param       = canvas=320,180
@@ -76,5 +105,5 @@ param       = hold=6
 vertex_count = 3
 
 [connection "canvas"]
-from = aurora.canvas
+from = lake.canvas
 to   = screen.picture

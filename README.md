@@ -62,9 +62,9 @@ Then make the light your own, in a minute:
 
 Next, [make your own node](#write) in four steps.
 
-<a href="projects/README.md#wallpapers"><img src="docs/images/strip-wallpapers.png" alt="Five scenes in pixel art, side by side: a sunset over a lake, northern lights over a cabin, a neon city in the rain, Mount Fuji behind a red torii, and a waterfall under a full moon" width="100%" /></a>
+<a href="projects/wallpapers"><img src="docs/images/strip-wallpapers.png" alt="Five scenes in pixel art, side by side: a sunset over a lake, northern lights over a cabin, a neon city in the rain, Mount Fuji behind a red torii, and a waterfall under a full moon" width="100%" /></a>
 
-*Five looping scenes that compute shaders draw: type `view load lake` or `view load wallpapers`. [Take them as videos](projects/README.md#wallpapers) for your own desktop.*
+*Five looping scenes that compute shaders draw: type `view load wallpapers`. [Take them as videos](projects/wallpapers) for your own desktop.*
 
 <a id="prerequisites"></a>
 <details>
@@ -236,8 +236,8 @@ The projects in [`projects/triangles/`](projects/triangles) draw the same turnin
 <a id="wire"></a>
 ## Wire them as a graph
 
-![Animated: in the wallpapers example, disconnect typed in the terminal takes the wire off the northern lights, and the output panel goes black; connect joins the city's canvas to the screen's picture, and the wire shows in the graph, the connection in the manifest and the city in the output panel; view save keeps it; then the same lines bring the northern lights back](docs/images/wire.png)
-*A project is a view: one manifest, `view.vlp`, and a folder for each node. A connection, a wire in the graph, carries a GPU buffer, an image or a C++ object from one node's port to another's: `connect` makes one while the project runs, and `view save` keeps it. Here it moves the screen from one scene of [`wallpapers`](projects/README.md#wallpapers) to another.*
+![Animated: in the wallpapers example, disconnect typed in the terminal takes the wire off the sunset lake, and the output panel goes black; connect joins the city's canvas to the screen's picture, and the wire shows in the graph, the connection in the manifest and the city in the output panel; view save keeps it; then the same lines bring the lake back](docs/images/wire.png)
+*A project is a view: one manifest, `view.vlp`, and a folder for each node. A connection, a wire in the graph, carries a GPU buffer, an image or a C++ object from one node's port to another's: `connect` makes one while the project runs, and `view save` keeps it. Here it moves the screen from the sunset lake of [`wallpapers`](projects/wallpapers) to the city, and back.*
 
 - **Barriers come from the graph.** Each node declares what it reads and writes, and Vulpen places the Vulkan barriers between passes. The graph's `steps` button numbers each node by them: what waits for what, and what may run at the same time.
 - **Data stays on the GPU** from node to node, until C++ reads it back.

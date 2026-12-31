@@ -1,5 +1,4 @@
 #include "baseclasses/GpuLayout.glsl"
-#include "shared/Noise.glsl"
 
 // Every field a param of the node but canvas, which screen shows; view.vlp says what each
 // does.
@@ -21,14 +20,10 @@ layout(set = 1, binding = 0) uniform Pass {
   Image canvas;
 } pass;
 
-layout(local_size_x = 64) in;
+#include "shared/Look.glsl"
 
-// A place is in rows of a picture 180 high, x from the middle and y down from the top.
-// What is there is a tone, from 0, the light itself, to 1, ink: the palette alone gives
-// it a color, so the whole picture keeps to one ramp.
-const float rows = 180.0;
-const float half_width = 160.0; // of a picture 16 by 9, where the hills stand highest
-const float turn = 6.28318530718; // radians in a whole turn
+// A low sun over a lake, three rows of hills and the water that mirrors them. What is at
+// a place is a tone, from 0, the light itself, to 1, ink.
 
 // A row of hills: how wide its hills are and how high its ground stands at least, in
 // rows; how much higher they rise, and how much more at the picture's sides; and their
@@ -85,53 +80,18 @@ const float glint_from = 0.35;
 const float glint_tone = 0.10;
 const float trough_tone = 0.07;
 
-// Each thing drawn takes its own noise from the one seed.
-uint salted(uint thing) {
-  return pass.seed * 64u + thing * 8u;
-}
-const uint of_clouds = 0u;
-const uint of_stars = 1u;
-const uint of_far_hills = 2u;
-const uint of_middle_hills = 3u;
-const uint of_near_hills = 4u;
-const uint of_pines = 5u;
-const uint of_glints = 6u;
-const uint of_bank = 7u;
+// Each thing's number for its noise: from 8, so seed 0 draws the lake lake.mp4 shows.
+const uint of_clouds = 8u;
+const uint of_stars = 9u;
+const uint of_far_hills = 10u;
+const uint of_middle_hills = 11u;
+const uint of_near_hills = 12u;
+const uint of_pines = 13u;
+const uint of_glints = 14u;
+const uint of_bank = 15u;
 
-// How far through the loop, 0 to 1, in steps of hold frames, so its end meets its start.
-float loop_phase() {
-  if (pass.frames_per_loop == 0u)
-    return 0.0;
-  const uint into = frame.index % pass.frames_per_loop;
-  return float(into - into % max(pass.hold, 1u)) / float(pass.frames_per_loop);
-}
-
-// 4 by 4 thresholds, spread so any share of them lies even (Bayer's).
-const float thresholds[16] = float[](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0,
-                                     3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
-
-vec3 palette(float tone, ivec2 at) {
-  const vec3 stops[6] =
-      vec3[](pass.core, pass.amber, pass.ember, pass.violet, pass.night, pass.ink);
-  const float last = float(max(pass.colors, 2u) - 1u);
-  const float threshold = (thresholds[(at.y & 3) * 4 + (at.x & 3)] + 0.5) / 16.0;
-  const float step_of = min(floor(clamp(tone, 0.0, 1.0) * last + threshold), last);
-  const float along = step_of / last * 5.0;
-  const int from = min(int(along), 4);
-  return mix(stops[from], stops[from + 1], along - float(from));
-}
-
-// How thick the clouds are, long and thin. They drift for a whole loop and start again:
-// two such drifts half a loop apart, each strongest while the other starts.
 float clouds(vec2 p, float phase) {
-  float sum = 0.0;
-  for (int i = 0; i < 2; ++i) {
-    const float t = fract(phase + 0.5 * float(i));
-    const vec2 place = vec2((p.x - pass.drift * t) / cloud_size.x + 40.0 * float(i),
-                            p.y / cloud_size.y);
-    sum += (1.0 - abs(2.0 * t - 1.0)) * rough(place, salted(of_clouds));
-  }
-  return sum;
+  return drifting(p, cloud_size, pass.drift, phase, salted(of_clouds));
 }
 
 float stars(vec2 p, float up, float phase) {
@@ -159,25 +119,6 @@ float sky(vec2 p, float phase) {
   else
     tone -= stars(p, up, phase);
   return tone;
-}
-
-// Whether a pine stands over a place, up rows above the ground it grows from: one a cell
-// of a row of them, its boughs in tiers.
-bool pine(float x, float up, float spacing, float tall, uint salt) {
-  const float cell = floor(x / spacing);
-  for (float at = cell - 1.0; at <= cell + 1.0; ++at) {
-    const float own = hash(ivec2(int(at), 0), salt);
-    const float middle = floor((at + 0.25 + 0.5 * own) * spacing) + 0.5;
-    const float height = tall * (0.45 + 0.55 * hash(ivec2(int(at), 1), salt));
-    const float left = 1.0 - up / height; // of it above this place
-    if (left <= 0.0)
-      continue;
-    const float tier = max(height / 9.0, 2.0);
-    const float bough = 0.45 + 0.75 * (1.0 - fract(up / tier));
-    if (abs(x - middle) < max(0.22 * height * left * bough, 0.6))
-      return true;
-  }
-  return false;
 }
 
 // How rough a row of hills is at x, from 0 to 1.
@@ -220,7 +161,7 @@ float land(vec2 p, float phase) {
 // The lake mirrors the land, each row pushed aside by the waves, darker toward the
 // viewer, with glints and troughs lying flat on it: small and close by the shore, long
 // and wide at the viewer's feet.
-float water(vec2 p, float phase) {
+float lake(vec2 p, float phase) {
   const float down = p.y - pass.shore;
   const float near = down / (rows - pass.shore);
   const float away = 60.0 / (down + 5.0); // how far off this row of the lake is
@@ -268,17 +209,9 @@ bool bank(vec2 p) {
                                         bank_pines_tall * side, salted(of_bank) + 4u);
 }
 
-void main() {
-  const ivec2 size = image_size(pass.canvas);
-  const float phase = loop_phase();
-  const uint invocations = gl_NumWorkGroups.x * gl_WorkGroupSize.x;
-  for (uint i = gl_GlobalInvocationID.x; i < uint(size.x * size.y); i += invocations) {
-    const ivec2 at = ivec2(i % uint(size.x), i / uint(size.x));
-    const vec2 p =
-        (vec2(at) + 0.5 - vec2(0.5 * float(size.x), 0.0)) * rows / float(size.y);
-    const float tone = bank(p)            ? 1.0
-                       : p.y < pass.shore ? land(p, phase)
-                                          : water(p, phase);
-    store(pass.canvas, at, vec4(palette(tone, at), 1.0));
-  }
+vec3 picture(vec2 p, ivec2 at, float phase) {
+  const float tone = bank(p)            ? 1.0
+                     : p.y < pass.shore ? land(p, phase)
+                                        : lake(p, phase);
+  return ramp(tone, at);
 }

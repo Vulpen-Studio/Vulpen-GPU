@@ -687,31 +687,6 @@ wave 2 node set probe log=warn: {mem} wave: keeps values and what it holds
 wave 2 node set probe log=warn: {nod} wave: stays as bound
 
 ## Schedule.cpp/every project
-projects/lake/view.vlp: a schedule, ok true, 2 nodes
-projects/lake/view.vlp: after them, node paint: cooks false, runs true
-projects/lake/view.vlp: after them, node screen: cooks false, runs true
-projects/lake/view.vlp: node paint: cooks false, runs true
-projects/lake/view.vlp: node screen: cooks false, runs true
-projects/lake/view.vlp: pass dispatch of 900 groups, reads 0, writes 0, stores
-projects/lake/view.vlp: pass draw of 3 vertices, 1 instances, into the window
-projects/lake/view.vlp: port paint.amber: value read vec3, joined
-projects/lake/view.vlp: port paint.canvas: image written Image, joined
-projects/lake/view.vlp: port paint.colors: value read uint, joined
-projects/lake/view.vlp: port paint.core: value read vec3, joined
-projects/lake/view.vlp: port paint.drift: value read float, joined
-projects/lake/view.vlp: port paint.ember: value read vec3, joined
-projects/lake/view.vlp: port paint.frames_per_loop: value read uint, joined
-projects/lake/view.vlp: port paint.hold: value read uint, joined
-projects/lake/view.vlp: port paint.ink: value read vec3, joined
-projects/lake/view.vlp: port paint.night: value read vec3, joined
-projects/lake/view.vlp: port paint.seed: value read uint, joined
-projects/lake/view.vlp: port paint.shore: value read float, joined
-projects/lake/view.vlp: port paint.sun: value read vec2, joined
-projects/lake/view.vlp: port paint.sun_radius: value read float, joined
-projects/lake/view.vlp: port paint.violet: value read vec3, joined
-projects/lake/view.vlp: port screen.picture: image read Texture, joined
-projects/lake/view.vlp: port screen.pixel: image written -
-projects/lake/view.vlp: three frames -> done
 projects/life/view.vlp: a schedule, ok true, 7 nodes
 projects/life/view.vlp: after them, node camera: cooks true, runs false
 projects/life/view.vlp: after them, node cells: cooks false, runs true
@@ -1101,24 +1076,27 @@ projects/triangles/triangle/view.vlp: port triangle.corners: buffer read Corner,
 projects/triangles/triangle/view.vlp: port triangle.frames_per_turn: value read uint, joined
 projects/triangles/triangle/view.vlp: port triangle.pixel: image written -
 projects/triangles/triangle/view.vlp: three frames -> done
-projects/wallpapers/view.vlp: a schedule, ok true, 5 nodes
+projects/wallpapers/view.vlp: a schedule, ok true, 6 nodes
 projects/wallpapers/view.vlp: after them, node aurora: cooks false, runs true
 projects/wallpapers/view.vlp: after them, node city: cooks false, runs true
 projects/wallpapers/view.vlp: after them, node falls: cooks false, runs true
+projects/wallpapers/view.vlp: after them, node lake: cooks false, runs true
 projects/wallpapers/view.vlp: after them, node screen: cooks false, runs true
 projects/wallpapers/view.vlp: after them, node torii: cooks false, runs true
 projects/wallpapers/view.vlp: node aurora: cooks false, runs true
 projects/wallpapers/view.vlp: node city: cooks false, runs true
 projects/wallpapers/view.vlp: node falls: cooks false, runs true
+projects/wallpapers/view.vlp: node lake: cooks false, runs true
 projects/wallpapers/view.vlp: node screen: cooks false, runs true
 projects/wallpapers/view.vlp: node torii: cooks false, runs true
 projects/wallpapers/view.vlp: pass dispatch of 900 groups, reads 0, writes 0, stores
 projects/wallpapers/view.vlp: pass dispatch of 900 groups, reads 0, writes 0, stores
 projects/wallpapers/view.vlp: pass dispatch of 900 groups, reads 0, writes 0, stores
 projects/wallpapers/view.vlp: pass dispatch of 900 groups, reads 0, writes 0, stores
+projects/wallpapers/view.vlp: pass dispatch of 900 groups, reads 0, writes 0, stores
 projects/wallpapers/view.vlp: pass draw of 3 vertices, 1 instances, into the window
 projects/wallpapers/view.vlp: port aurora.amber: value read vec3, joined
-projects/wallpapers/view.vlp: port aurora.canvas: image written Image, joined
+projects/wallpapers/view.vlp: port aurora.canvas: image written Image
 projects/wallpapers/view.vlp: port aurora.colors: value read uint, joined
 projects/wallpapers/view.vlp: port aurora.core: value read vec3, joined
 projects/wallpapers/view.vlp: port aurora.ember: value read vec3, joined
@@ -1153,6 +1131,21 @@ projects/wallpapers/view.vlp: port falls.night: value read vec3, joined
 projects/wallpapers/view.vlp: port falls.seed: value read uint, joined
 projects/wallpapers/view.vlp: port falls.spark: value read vec3, joined
 projects/wallpapers/view.vlp: port falls.violet: value read vec3, joined
+projects/wallpapers/view.vlp: port lake.amber: value read vec3, joined
+projects/wallpapers/view.vlp: port lake.canvas: image written Image, joined
+projects/wallpapers/view.vlp: port lake.colors: value read uint, joined
+projects/wallpapers/view.vlp: port lake.core: value read vec3, joined
+projects/wallpapers/view.vlp: port lake.drift: value read float, joined
+projects/wallpapers/view.vlp: port lake.ember: value read vec3, joined
+projects/wallpapers/view.vlp: port lake.frames_per_loop: value read uint, joined
+projects/wallpapers/view.vlp: port lake.hold: value read uint, joined
+projects/wallpapers/view.vlp: port lake.ink: value read vec3, joined
+projects/wallpapers/view.vlp: port lake.night: value read vec3, joined
+projects/wallpapers/view.vlp: port lake.seed: value read uint, joined
+projects/wallpapers/view.vlp: port lake.shore: value read float, joined
+projects/wallpapers/view.vlp: port lake.sun: value read vec2, joined
+projects/wallpapers/view.vlp: port lake.sun_radius: value read float, joined
+projects/wallpapers/view.vlp: port lake.violet: value read vec3, joined
 projects/wallpapers/view.vlp: port screen.picture: image read Texture, joined
 projects/wallpapers/view.vlp: port screen.pixel: image written -
 projects/wallpapers/view.vlp: port torii.amber: value read vec3, joined

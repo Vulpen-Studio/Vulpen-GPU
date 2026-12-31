@@ -20,7 +20,6 @@ __pycache__/
 /projects/*
 !/projects/.gitkeep
 !/projects/README.md
-!/projects/lake/
 !/projects/life/
 !/projects/logo/
 !/projects/ray-cubes/

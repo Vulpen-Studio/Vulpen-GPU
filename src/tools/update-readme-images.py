@@ -442,17 +442,18 @@ PREVIEWING = (("graph-0", 1200, None), ("graph-0", MENU_MS, TONE),
 TILES = {**PREVIEW, **CODE, **TERMINAL}
 # How a wire is moved, a run of its own, moving: wallpapers, whose scenes each fill an image
 # and whose screen shows the one wired to it, every loop held, its graph over its manifest,
-# the picture beside them, the terminal under all. The graph shows the nodes alone, with no
-# box for the manifest, its boxes placed by hand, as a box's ports show only while a wire
-# may take them, and boxes left to the graph would move as they grow. The wire is taken off
-# aurora, and the picture goes black; connect gives it to city, and its picture shows, the
-# manifest in the editor naming it; view save keeps it, which is held. Then the same lines
-# give the wire back to aurora: the loop's end is its start but for the terminal, which
-# clears. The first lines take the wire off and put it back once, so the editor has read
-# the manifest again and its caret stands where every later save leaves it.
+# the picture beside them, the terminal under all. The graph shows the two scenes the wire
+# goes between and the screen alone, so they read, its boxes placed by hand, as a box's
+# ports show only while a wire may take them, and boxes left to the graph would move as they
+# grow. The wire is taken off the lake, and the picture goes black; connect gives it to the
+# city, and its picture shows, the manifest in the editor naming it; view save keeps it,
+# which is held. Then the same lines give the wire back to the lake: the loop's end is its
+# start but for the terminal, which clears. The first lines take the wire off and put it
+# back once, so the editor has read the manifest again and its caret stands where every
+# later save leaves it.
 WP = "ide.desks.wallpapers"
 WP_GRAPH = f"{WP}.graph.graph"
-SCENES = ("aurora", "city", "torii", "falls")
+SCENES = ("lake", "aurora", "city", "torii", "falls")
 SCENES_AT_REST = [f"param set {scene} frames_per_loop 0" for scene in SCENES]
 
 
@@ -475,15 +476,15 @@ WIRE, WIRE_DELAYS = typing(
              f"ide: panel move {WP}.graph-panel {WP}.editor-panel top 0.62",
              *ratio("top", 0.36, WP), *ratio("dock", 0.74, WP), *zoom(4),
              f"ide: param set {WP_GRAPH} extras no", f"ide: param set {WP_GRAPH} relations flow",
-             f"ide: param set {WP_GRAPH} isolate {','.join(SCENES)},screen",
-             *arrange(WP_GRAPH), *home(WP), "ide: find from = aurora.canvas",
+             f"ide: param set {WP_GRAPH} isolate lake,city,screen",
+             *arrange(WP_GRAPH), *home(WP), "ide: find from = lake.canvas",
              f"ide: focus {WP_GRAPH}", "input key down control", "input key down a",
-             "input key up a", "input key up control", *dragged(150, 171, -35),
-             "input key down escape", "input key up escape", *dragged(317, 242, 35),
+             "input key up a", "input key up control", *dragged(225, 121, 10),
+             "input key down escape", "input key up escape", *dragged(225, 358, -55),
              "input key down escape", "input key up escape",
              f"ide: focus {WP}.terminal.command-line",
-             *itertools.chain(*map(typed, rewired("aurora"))), *[SHORT_WAIT] * 4],
-    [*rewired("city"), *rewired("aurora")], settle=4, held=2)
+             *itertools.chain(*map(typed, rewired("lake"))), *[SHORT_WAIT] * 4],
+    [*rewired("city"), *rewired("lake")], settle=4, held=2)
 # The command line, typed, in the sections' run: the terminal alone in the window, as
 # ./run.sh --cli gives it alone at a terminal.
 CLI, CLI_DELAYS = typing(
@@ -599,13 +600,11 @@ GRAPHS = {f"triangles-{name}": [*(["view close"] if at else []), f"view load {na
                                 *panels("maximize", "graph", desk=f"ide.desks.{name}"),
                                 *pause(3), *REST, "ide: focus"]
           for at, name in enumerate(TRIANGLES)}
-# The strip of the wallpapers: the lake and the four scenes, each held where its loop
-# starts, in perform mode in a window a fifth of the strip, which shows each scene's middle.
+# The strip of the wallpapers: the five scenes, each held where its loop starts, in
+# perform mode in a window a fifth of the strip, which shows each scene's middle.
 WALLPAPERS = {
-    "scene-lake": ["view load lake", "param set paint frames_per_loop 0",
-                   "ide: mode perform", "ide: focus"],
-    "scene-aurora": ["ide: mode edit", "view close force", "view load wallpapers",
-                     *SCENES_AT_REST, "ide: mode perform", "ide: focus"],
+    "scene-lake": ["view load wallpapers", *SCENES_AT_REST, "ide: mode perform",
+                   "ide: focus"],
     **{f"scene-{scene}": ["disconnect canvas", f"connect {scene}.canvas screen.picture",
                           "ide: focus"] for scene in SCENES[1:]}}
 # The closing band: life as it starts, in perform mode, held after a set count of

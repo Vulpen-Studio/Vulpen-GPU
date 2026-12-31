@@ -25,8 +25,6 @@ this GPU's maxUniformBufferRange -> 65536
 baseclasses/examples/triangle/Triangle draw -> made
 the device goes -> done
 the frame block after them: address set
-views/lake/paint/Paint comp -> made
-views/lake/screen/Screen draw -> made
 views/library/start/Name comp -> made
 views/library/start/Name draw -> made
 views/library/vulpen/library/ide/curves/Curves draw -> made
@@ -116,6 +114,7 @@ views/triangle/triangle/Triangle draw -> made
 views/wallpapers/aurora/Aurora comp -> made
 views/wallpapers/city/City comp -> made
 views/wallpapers/falls/Falls comp -> made
+views/wallpapers/lake/Lake comp -> made
 views/wallpapers/screen/Screen draw -> made
 views/wallpapers/torii/Torii comp -> made
 views/wave/probe/Probe comp -> made
