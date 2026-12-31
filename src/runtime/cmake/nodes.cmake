@@ -286,6 +286,11 @@ endfunction()
 function(vulpen_node view folder root)
   file(RELATIVE_PATH relative ${root} ${folder})
   string(MAKE_C_IDENTIFIER "${view}_${relative}" target)
+  # One name for a-b and for b inside a, as both a dash and a folder turn to _: the
+  # second met takes a _ more, so each node keeps targets of its own.
+  while(TARGET ${target} OR TARGET ${target}_spirv)
+    string(APPEND target _)
+  endwhile()
   set(out ${CMAKE_BINARY_DIR}/${mirror_folder}/${view})
   # Not if(relative): CMake reads a folder named n, no, off or 0 as false, which built such
   # a node's files into the top's place, and two of one name there failed every build.
