@@ -16,6 +16,7 @@
 #include <span>
 #include <stdexcept>
 #include <string>
+#include <system_error>
 #include <utility>
 
 namespace {
@@ -47,12 +48,15 @@ std::string numbered(const std::string &file, std::uint32_t number, std::uint32_
 
 // Saves its picture as a PNG file wait frames after its file param names one, so what
 // the lines sent with that param set changed has drawn by then, and a replay of them
-// saves the same file (C01). A relative path names a file in its folder (RP02). The shot
-// frame's shader writes the picture's pixels to a buffer, and the next frame's cook reads
-// them back and saves them, once each time the param names another file; then it logs
-// the file, so a script waits for it. With frames above 1 it records: it shoots that many
-// frames in a row. A frame's time counts frames, not the clock, so however slowly the
-// pictures save, they play back smoothly at the run's rate.
+// saves the same file (C01). A line that names a file asks for its picture; a name that
+// came with the view, as a load brings a saved one, takes a picture only where none lies
+// there, and one an undo names again takes none, so no picture a person kept is written
+// over with no line asking for it (A03). A relative path names a file in its folder
+// (RP02). The shot frame's shader writes the picture's pixels to a buffer, and the next
+// frame's cook reads them back and saves them, once each time the param names another
+// file; then it logs the file, so a script waits for it. With frames above 1 it records:
+// it shoots that many frames in a row. A frame's time counts frames, not the clock, so
+// however slowly the pictures save, they play back smoothly at the run's rate.
 class Snapshot final : public VP::Operator {
   void bind(VP::Bind &node) override {
     const std::uint32_t frames = node.param<std::uint32_t>("frames");
@@ -65,7 +69,11 @@ class Snapshot final : public VP::Operator {
     if (std::exchange(_file, file) != file) {
       _asked = !_file.empty();
       _due = std::nullopt;
+      // Named as the node binds first, the file came with the view.
+      _came = !_bound;
     }
+    _bound = true;
+    _name = node.name();
     _folder = node.folder();
     _wait = node.param<std::uint32_t>("wait");
     _shoot = node.value<std::uint32_t>("shoot");
@@ -73,7 +81,14 @@ class Snapshot final : public VP::Operator {
   }
 
   void cook(VP::Cook &frame) override {
-    if (std::exchange(_asked, false)) {
+    // An undo leaves one line fewer to take back in the frame it runs in, and what it
+    // changed binds before the next.
+    const std::size_t done = frame.commands().done();
+    if (_done && done < *_done)
+      _undone = frame.index();
+    _done = done;
+    const bool undone = _undone && frame.index() <= *_undone + 1;
+    if (std::exchange(_asked, false) && asks(frame, undone)) {
       _due = frame.index() + _wait;
       _taken = 0;
     }
@@ -83,6 +98,34 @@ class Snapshot final : public VP::Operator {
     frame.set(_shoot, static_cast<std::uint32_t>(shoots));
     if (shoots)
       shoot(frame);
+  }
+
+  // Whether the file named asks for its picture: not where an undo names it again, nor,
+  // where it came with the view, over a picture that lies there. Each is said once, with
+  // the lines that take the picture all the same: the same name set again is no change,
+  // so the param is unset first.
+  bool asks(VP::Cook &frame, bool undone) const {
+    const std::string first = _frames == 1 ? _file : numbered(_file, 1, _frames);
+    const std::string path = (std::filesystem::path(_folder) / first).string();
+    const std::string lines = std::format(
+        "param unset {} file, then param set {} file {} takes it", _name, _name, _file);
+    if (undone) {
+      frame.log(VP::Level::info,
+                std::format("{}: an undo names it again, which takes no picture: {}",
+                            path,
+                            lines));
+      return false;
+    }
+    std::error_code none;
+    if (_came && std::filesystem::exists(path, none)) {
+      frame.log(VP::Level::warn,
+                std::format("{} lies there already, and the view came naming it, so no "
+                            "picture is taken over it: {}",
+                            path,
+                            lines));
+      return false;
+    }
+    return true;
   }
 
   // The path is named as it shoots, so a file param set before the save names another
@@ -147,7 +190,12 @@ class Snapshot final : public VP::Operator {
 
   std::string _file; // the param's; empty for none
   std::string _folder;
+  std::string _name;
   bool _asked = false; // a file named since the last cook
+  bool _bound = false; // once it bound
+  bool _came = false;  // the file named came with the view, as its first bind had it
+  std::optional<std::size_t> _done;     // the lines an undo could take back, last frame
+  std::optional<std::uint64_t> _undone; // the frame that saw one fewer
   std::uint32_t _wait = 0;
   std::uint32_t _frames = 1;
   std::uint32_t _taken = 0;           // pictures shot since the file was named

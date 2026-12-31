@@ -62,11 +62,15 @@ std::string pictures(const std::filesystem::path &folder) {
 struct Framed {
   Running<Snapshot> node;
   std::filesystem::path folder;
+  FakeCommands commands; // its steps: the lines an undo could take back
 
-  Framed(const Rows &rows, Params params)
-      : node(std::move(params)), folder(planted(rows, {})) {
+  // In a folder of its own, or in one a node before it left, as a run after another.
+  Framed(const Rows &rows, Params params, const std::filesystem::path &left = {})
+      : node(std::move(params)), folder(left.empty() ? planted(rows, {}) : left) {
     node.bind.folder_path = folder.string();
     node.bound();
+    commands.steps = 0;
+    node.cook.command_port = &commands;
     node.cook.file_port = &node.files;
     node.cook.pass.resize(sizeof(std::uint32_t));
     node.cook.size = {2, 1};
@@ -137,6 +141,43 @@ void cases(Bench &bench) {
       rows.row("b.png named: " + frame.cooked(index, rows));
     frame.bound({{"frames", "1"}, {"wait", "2"}});
     rows.row("no file named: " + frame.cooked(20, rows));
+  });
+
+  // A file named asks for its picture where a line named it. Named as the node binds
+  // first, it came with the view, as a load brings a saved one: taken where no file lies
+  // there, and not over one that does. Named again by an undo, not taken: the undo leaves
+  // a line fewer to take back in its frame, and the file binds before the next. Unset and
+  // named again by lines, taken; and so is one named frames after an undo with no line
+  // more to take back, as a line in another view names it.
+  bench.check("Snapshot.cpp/Snapshot::asks", [](Rows &rows) {
+    Framed frame(rows, lone("a.png"));
+    for (std::uint64_t index = 10; index < 14; ++index)
+      rows.row("the view came naming a.png, none there: " + frame.cooked(index, rows));
+    Framed after(rows, lone("a.png"), frame.folder);
+    for (std::uint64_t index = 10; index < 14; ++index)
+      rows.row("a run after, the view naming a.png again: " + after.cooked(index, rows));
+    // A line's frame, with the lines to take back after it, then the bind it brought.
+    const auto line = [&](std::size_t steps, std::uint64_t index, Params params) {
+      frame.commands.steps = steps;
+      const std::string ran = frame.cooked(index, rows);
+      frame.bound(std::move(params));
+      return ran;
+    };
+    rows.row("a line names b.png: " + line(1, 14, lone("b.png")));
+    for (std::uint64_t index = 15; index < 19; ++index)
+      rows.row("b.png named by a line: " + frame.cooked(index, rows));
+    rows.row("an undo: " + line(0, 19, lone("a.png")));
+    for (std::uint64_t index = 20; index < 24; ++index)
+      rows.row("the undo named a.png again: " + frame.cooked(index, rows));
+    rows.row("a line unsets file: " + line(1, 24, {{"frames", "1"}, {"wait", "2"}}));
+    rows.row("a line names a.png: " + line(2, 25, lone("a.png")));
+    for (std::uint64_t index = 26; index < 30; ++index)
+      rows.row("a.png named by a line again: " + frame.cooked(index, rows));
+    rows.row("an undo of that: " + line(1, 30, {{"frames", "1"}, {"wait", "2"}}));
+    rows.row("frames on, a line in another view names b.png: " +
+             line(1, 40, lone("b.png")));
+    for (std::uint64_t index = 41; index < 45; ++index)
+      rows.row("b.png named frames after an undo: " + frame.cooked(index, rows));
   });
 
   // The frames' numbers passed over, as a window idles: shot at the first frame past its

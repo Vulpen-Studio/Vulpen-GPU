@@ -1,5 +1,37 @@
 # The rows of src/runtime/recipes/vulpen/library/parts/snapshot/Snapshot.cpp, a call each (src/tools/bench/bench.py).
 
+## Snapshot.cpp/Snapshot::asks
+a line names a.png: frame 25: shoots 0; logged []; files a.png 2 by 1: (255 0 0 255) (0 0 255 255); b.png 2 by 1: (255 0 0 255) (0 0 255 255)
+a line names b.png: frame 14: shoots 0; logged []; files a.png 2 by 1: (255 0 0 255) (0 0 255 255)
+a line unsets file: frame 24: shoots 0; logged []; files a.png 2 by 1: (255 0 0 255) (0 0 255 255); b.png 2 by 1: (255 0 0 255) (0 0 255 255)
+a run after, the view naming a.png again: frame 10: shoots 0; logged ["warn: <here>/a.png lies there already, and the view came naming it, so no picture is taken over it: param unset n file, then param set n file a.png takes it"]; files a.png 2 by 1: (255 0 0 255) (0 0 255 255)
+a run after, the view naming a.png again: frame 11: shoots 0; logged []; files a.png 2 by 1: (255 0 0 255) (0 0 255 255)
+a run after, the view naming a.png again: frame 12: shoots 0; logged []; files a.png 2 by 1: (255 0 0 255) (0 0 255 255)
+a run after, the view naming a.png again: frame 13: shoots 0; logged []; files a.png 2 by 1: (255 0 0 255) (0 0 255 255)
+a.png named by a line again: frame 26: shoots 0; logged []; files a.png 2 by 1: (255 0 0 255) (0 0 255 255); b.png 2 by 1: (255 0 0 255) (0 0 255 255)
+a.png named by a line again: frame 27: shoots 0; logged []; files a.png 2 by 1: (255 0 0 255) (0 0 255 255); b.png 2 by 1: (255 0 0 255) (0 0 255 255)
+a.png named by a line again: frame 28: shoots 1; logged []; files a.png 2 by 1: (255 0 0 255) (0 0 255 255); b.png 2 by 1: (255 0 0 255) (0 0 255 255)
+a.png named by a line again: frame 29: shoots 0; logged ["info: saved <here>/a.png"]; files a.png 2 by 1: (255 0 0 255) (0 0 255 255); b.png 2 by 1: (255 0 0 255) (0 0 255 255)
+an undo of that: frame 30: shoots 0; logged []; files a.png 2 by 1: (255 0 0 255) (0 0 255 255); b.png 2 by 1: (255 0 0 255) (0 0 255 255)
+an undo: frame 19: shoots 0; logged []; files a.png 2 by 1: (255 0 0 255) (0 0 255 255); b.png 2 by 1: (255 0 0 255) (0 0 255 255)
+b.png named by a line: frame 15: shoots 0; logged []; files a.png 2 by 1: (255 0 0 255) (0 0 255 255)
+b.png named by a line: frame 16: shoots 0; logged []; files a.png 2 by 1: (255 0 0 255) (0 0 255 255)
+b.png named by a line: frame 17: shoots 1; logged []; files a.png 2 by 1: (255 0 0 255) (0 0 255 255)
+b.png named by a line: frame 18: shoots 0; logged ["info: saved <here>/b.png"]; files a.png 2 by 1: (255 0 0 255) (0 0 255 255); b.png 2 by 1: (255 0 0 255) (0 0 255 255)
+b.png named frames after an undo: frame 41: shoots 0; logged []; files a.png 2 by 1: (255 0 0 255) (0 0 255 255); b.png 2 by 1: (255 0 0 255) (0 0 255 255)
+b.png named frames after an undo: frame 42: shoots 0; logged []; files a.png 2 by 1: (255 0 0 255) (0 0 255 255); b.png 2 by 1: (255 0 0 255) (0 0 255 255)
+b.png named frames after an undo: frame 43: shoots 1; logged []; files a.png 2 by 1: (255 0 0 255) (0 0 255 255); b.png 2 by 1: (255 0 0 255) (0 0 255 255)
+b.png named frames after an undo: frame 44: shoots 0; logged ["info: saved <here>/b.png"]; files a.png 2 by 1: (255 0 0 255) (0 0 255 255); b.png 2 by 1: (255 0 0 255) (0 0 255 255)
+frames on, a line in another view names b.png: frame 40: shoots 0; logged []; files a.png 2 by 1: (255 0 0 255) (0 0 255 255); b.png 2 by 1: (255 0 0 255) (0 0 255 255)
+the undo named a.png again: frame 20: shoots 0; logged ["info: <here>/a.png: an undo names it again, which takes no picture: param unset n file, then param set n file a.png takes it"]; files a.png 2 by 1: (255 0 0 255) (0 0 255 255); b.png 2 by 1: (255 0 0 255) (0 0 255 255)
+the undo named a.png again: frame 21: shoots 0; logged []; files a.png 2 by 1: (255 0 0 255) (0 0 255 255); b.png 2 by 1: (255 0 0 255) (0 0 255 255)
+the undo named a.png again: frame 22: shoots 0; logged []; files a.png 2 by 1: (255 0 0 255) (0 0 255 255); b.png 2 by 1: (255 0 0 255) (0 0 255 255)
+the undo named a.png again: frame 23: shoots 0; logged []; files a.png 2 by 1: (255 0 0 255) (0 0 255 255); b.png 2 by 1: (255 0 0 255) (0 0 255 255)
+the view came naming a.png, none there: frame 10: shoots 0; logged []; files none
+the view came naming a.png, none there: frame 11: shoots 0; logged []; files none
+the view came naming a.png, none there: frame 12: shoots 1; logged []; files none
+the view came naming a.png, none there: frame 13: shoots 0; logged ["info: saved <here>/a.png"]; files a.png 2 by 1: (255 0 0 255) (0 0 255 255)
+
 ## Snapshot.cpp/Snapshot::bind
 [("frames", "0"), ("wait", "30")] -> throws runtime_error: "param frames = 0: from 1 to 3600"
 [("frames", "1"), ("wait", "30")] -> ["param frames read as uint", "param wait read as uint", "value shoot as uint", "readback pixels of 4 bytes uint"]
