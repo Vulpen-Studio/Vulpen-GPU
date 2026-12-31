@@ -1,21 +1,24 @@
 # Wallpapers
 
-Five scenes in pixel art, each a loop of 12 seconds with no seam. The videos need no Vulpen: each is a plain MP4, 2560 by 1440. Open one and press the download button.
+Five scenes in pixel art, each a loop of 12 seconds with no seam.
+
+- [`videos/`](videos): the finished loops, for your desktop. They need no Vulpen: each is a plain MP4, 2560 by 1440. Open one and press the download button.
+- [`wallpapers/`](wallpapers): the Vulpen project that draws them.
 
 | Scene | Video | Shader |
 | --- | --- | --- |
-| a low sun over a lake | [`lake.mp4`](lake.mp4), or [`lake.gif`](lake.gif), 960 by 540 | [`Lake.comp`](lake/Lake.comp) |
-| northern lights over a cabin | [`aurora.mp4`](aurora.mp4) | [`Aurora.comp`](aurora/Aurora.comp) |
-| a neon city in the rain | [`city.mp4`](city.mp4) | [`City.comp`](city/City.comp) |
-| Mount Fuji behind a red torii | [`torii.mp4`](torii.mp4) | [`Torii.comp`](torii/Torii.comp) |
-| a waterfall under a full moon | [`falls.mp4`](falls.mp4) | [`Falls.comp`](falls/Falls.comp) |
+| a low sun over a lake | [`lake.mp4`](videos/lake.mp4), or [`lake.gif`](videos/lake.gif), 960 by 540 | [`Lake.comp`](wallpapers/lake/Lake.comp) |
+| northern lights over a cabin | [`aurora.mp4`](videos/aurora.mp4) | [`Aurora.comp`](wallpapers/aurora/Aurora.comp) |
+| a neon city in the rain | [`city.mp4`](videos/city.mp4) | [`City.comp`](wallpapers/city/City.comp) |
+| Mount Fuji behind a red torii | [`torii.mp4`](videos/torii.mp4) | [`Torii.comp`](wallpapers/torii/Torii.comp) |
+| a waterfall under a full moon | [`falls.mp4`](videos/falls.mp4) | [`Falls.comp`](wallpapers/falls/Falls.comp) |
 
-<img src="lake.gif" alt="lake: pixel art of a low sun over dark hills and pines, its light broken on the water of a lake" width="100%" />
-<img src="wallpapers.png" alt="Four scenes in pixel art: northern lights over a cabin by a lake, a neon city in the rain, Mount Fuji behind a red torii, and a waterfall under a full moon" width="100%" />
+<img src="videos/lake.gif" alt="lake: pixel art of a low sun over dark hills and pines, its light broken on the water of a lake" width="100%" />
+<img src="videos/wallpapers.png" alt="Four scenes in pixel art: northern lights over a cabin by a lake, a neon city in the rain, Mount Fuji behind a red torii, and a waterfall under a full moon" width="100%" />
 
 ## Make them your own
 
-`./run.sh --wallpapers` from the repository's top runs them, or `view load wallpapers` in the ide. A compute shader draws each scene at 320 by 180 pixels from a ramp of 16 colors, with no C++, and `screen` shows it as sharp squares. They share their look from one file, [`shared/Look.glsl`](shared/Look.glsl).
+`./run.sh --wallpapers` from the repository's top runs them, or `view load wallpapers` in the ide. A compute shader draws each scene at 320 by 180 pixels from a ramp of 16 colors, with no C++, and `screen` shows it as sharp squares. They share their look from one file, [`shared/Look.glsl`](wallpapers/shared/Look.glsl).
 
 - **Another scene:** it opens on the lake. `disconnect canvas`, then `connect canvas city.canvas screen.picture`, shows the city.
 - **Other hills and clouds:** `param set lake seed 1`.

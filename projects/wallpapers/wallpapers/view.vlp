@@ -6,10 +6,11 @@
 # All five run, small as they are. No C++. Run ./run.sh --wallpapers, then try `param set
 # lake seed 1` for other hills or `param set lake canvas 640,360` for finer dots.
 #
-# The loops as files are beside this one, an MP4 a scene and the lake as a GIF too: 120
-# pictures by the snapshot part at --size 320x180, joined by ffmpeg at 10 a second and
-# scaled by whole steps with flags=neighbor: 8 for the MP4, so a dot fills a block of its
-# codec, 3 for the GIF, whose 16 colors are the picture's own.
+# What it renders is in ../videos/, out of the project, whose every folder is a node: an
+# MP4 a scene and the lake as a GIF too, 120 pictures each by the snapshot part at --size
+# 320x180, joined by ffmpeg at 10 a second and scaled by whole steps with flags=neighbor:
+# 8 for the MP4, so a dot fills a block of its codec, 3 for the GIF, whose 16 colors are
+# the picture's own.
 
 [manifest]
 version = 1
