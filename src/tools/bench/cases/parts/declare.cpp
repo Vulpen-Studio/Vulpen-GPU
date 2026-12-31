@@ -232,7 +232,7 @@ void cases(Bench &bench) {
   });
   // A name is a field's, so one GLSL keeps passed, as shared did, and the line said it
   // declared the field the build then failed on (F-367); a word a type only starts with
-  // passes.
+  // passes. length, which GLSL reads after a dot as its own method, passed so too.
   bench.check("Class.h/check_name", [](Rows &rows) {
     for (const std::string_view name : {"speed",
                                         "shared",
@@ -262,7 +262,9 @@ void cases(Bench &bench) {
                                         "devicecoherent",
                                         "VULKAN",
                                         "GL_core_profile",
-                                        "__LINE__"}) {
+                                        "__LINE__",
+                                        "length",
+                                        "lengths"}) {
       std::string said = "passes";
       try {
         check_name(name);

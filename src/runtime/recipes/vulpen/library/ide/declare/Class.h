@@ -158,6 +158,11 @@ void check_name(std::string_view name) {
   if (glsl_keeps(name))
     throw std::runtime_error(std::format(
         "{} is no name a field takes: GLSL keeps it as a word of its own", name));
+  // No word GLSL keeps, and yet no field's: after a dot it is every type's own method,
+  // so a block's field of that name declares and then builds nowhere it is read.
+  if (name == "length")
+    throw std::runtime_error("length is no name a field takes: after a dot GLSL reads "
+                             "it as its own length(), so pass.length does not build");
 }
 
 // The files a line wrote into a node's C++, as its answer names them.

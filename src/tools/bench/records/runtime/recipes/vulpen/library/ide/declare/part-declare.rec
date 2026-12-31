@@ -14,6 +14,8 @@ iimageCube -> throws runtime_error: "iimageCube is no name a field takes: GLSL k
 image -> passes
 image2D -> throws runtime_error: "image2D is no name a field takes: GLSL keeps it as a word of its own"
 in -> throws runtime_error: "in is no name a field takes: GLSL keeps it as a word of its own"
+length -> throws runtime_error: "length is no name a field takes: after a dot GLSL reads it as its own length(), so pass.length does not build"
+lengths -> passes
 mat4x5 -> passes
 nonuniformEXT -> throws runtime_error: "nonuniformEXT is no name a field takes: GLSL keeps it as a word of its own"
 sampled -> passes
