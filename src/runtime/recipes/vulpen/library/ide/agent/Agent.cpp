@@ -1282,7 +1282,7 @@ class Agent final : public VP::Operator {
   // lists them all, as a menu scrolls none; else a row each.
   void list_changes(VP::Call &call, std::size_t only) {
     auto [number, files] = changed_by(call, only);
-    std::erase_if(files, &Changed::committed);
+    std::erase_if(files, [](const Changed &file) { return file.committed; });
     if (files.empty()) {
       call.reply(std::format("every line #{} changed is committed", number));
       return;
