@@ -776,6 +776,29 @@ void cases(Bench &bench) {
     }
   });
 
+  // A connect's first word that names a port of a node holding code, of which the running
+  // view lists no port yet, as one dropped a moment ago: a port by its shape. Taken as a
+  // connection's name it made that node's reader the writer. Not so a node the view lists
+  // ports of, a group with no code, a node that is not there, or a word with no dot.
+  bench.check("Edits.cpp/of_node_not_built", [](Rows &rows) {
+    const View view{.name = "p",
+                    .nodes = {Node{.name = "built", .files = {"Built.comp"}},
+                              Node{.name = "fresh", .files = {"Fresh.cpp"}},
+                              Node{.name = "group"},
+                              Node{.name = "group.inner", .files = {"Inner.comp"}}}};
+    const std::vector<NodePort> ports{
+        {.node = "built", .name = "out", .kind = "buffer", .writes = true}};
+    for (const std::string_view word : {"fresh.out",
+                                        "group.inner.out",
+                                        "built.out",
+                                        "built.other",
+                                        "group.wire",
+                                        "gone.out",
+                                        "fresh",
+                                        "name"})
+      rows.row(std::format("{} -> {}", word, of_node_not_built(view, ports, word)));
+  });
+
   // The lines a restart carries an app's view by, from its manifest to it as it is: from
   // each world to each, and from a world to what a session's lines make of it, there
   // are lines, and replayed a line at a time as the command port splits them, they make

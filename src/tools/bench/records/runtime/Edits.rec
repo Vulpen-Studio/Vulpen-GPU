@@ -2078,6 +2078,16 @@ holds: refused, it leaves the view as it was, over 291 rows
 ~(view "drawn" #e9c8d7b7, ".a", "instance_count=-1") -> throws runtime_error: "no node is named .a"
 ~(view "drawn" #eef33be7, "ui.panel.text", "recipe=lamp@") -> throws runtime_error: "no node is named ui.panel.text"
 
+## Edits.cpp/of_node_not_built
+built.other -> false
+built.out -> false
+fresh -> false
+fresh.out -> true
+gone.out -> false
+group.inner.out -> true
+group.wire -> false
+name -> false
+
 ## Edits.cpp/other_code
 no node of that name -> false
 probe operator=Probe -> true

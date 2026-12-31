@@ -961,6 +961,22 @@ chosen_name(Change change, const View &view, Arguments arguments, ViewLookup &vi
       return name;
 }
 
+// Whether a word names a port of a node that holds code of which the running view lists
+// no port yet, as one dropped a moment ago whose build has not ended: its ports are not
+// known, so by them the word cannot be told from a connection's name.
+bool of_node_not_built(const View &view,
+                       std::span<const NodePort> ports,
+                       std::string_view word) {
+  const std::size_t dot = word.rfind('.');
+  if (dot == std::string_view::npos)
+    return false;
+  const std::string_view node = word.substr(0, dot);
+  const auto holder = std::ranges::find(view.nodes, node, &Node::name);
+  return holder != view.nodes.end() && !holder->files.empty() &&
+         std::ranges::none_of(ports,
+                              [&](const NodePort &port) { return port.node == node; });
+}
+
 // A connect word with no dot, as a node's name alone or an arrow, names no port: refused
 // with one of that node's that the running view lists, one it writes for the first word,
 // else one it reads, and as a view's window only where a view of that name is hosted.
@@ -1448,15 +1464,21 @@ void Edits::command(Call &call) {
   // Ports alone past two, as connect lamp.light a.light b.light, the grammar takes as
   // named for the first, as a drop names its connections with dots: a first word the
   // running view lists as a port its node writes is that port, and the name left out; but
-  // the port given twice names a connection as its port.
+  // the port given twice names a connection as its port. So is a first word of a node
+  // whose code is not built yet, whose ports the view cannot list: taken as a name, it
+  // made that node's reader the writer, the graph wired backwards behind a line of
+  // success (A02).
   for (std::size_t index = 0; index < edits.size(); ++index)
     if (call.is(_commands[index]) && edits[index].change == connect_ports &&
         arguments.size() > 2 && !arguments.front().empty() &&
         arguments.front() != arguments[1] &&
-        std::ranges::any_of(_views.ports(address), [&](const NodePort &port) {
-          return port.writes && port.kind != "value" &&
-                 std::format("{}.{}", port.node, port.name) == arguments.front();
-        }))
+        (std::ranges::any_of(_views.ports(address),
+                             [&](const NodePort &port) {
+                               return port.writes && port.kind != "value" &&
+                                      std::format("{}.{}", port.node, port.name) ==
+                                          arguments.front();
+                             }) ||
+         of_node_not_built(*found, _views.ports(address), arguments.front())))
       arguments.insert(arguments.begin(), std::string_view());
   for (std::size_t index = 0; index < edits.size(); ++index)
     if (call.is(_commands[index]) && edits[index].change == connect_ports)
