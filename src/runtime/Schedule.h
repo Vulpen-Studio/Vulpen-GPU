@@ -142,7 +142,8 @@ public:
   // cook no more and their commands go at once, as each reads its own view, gone now,
   // until the rebuild before the next frame drops the schedule.
   void retire();
-  // The buffers made since the last call, which the next frame zeroes first.
+  // The buffers made since the last call, which the next frame zeroes first, and every
+  // DrawCount a shader writes, which each frame does.
   std::vector<VkBuffer> take_clears();
   // The images C++ filled since the last call, which the next frame copies in before
   // its passes; the buffers they copy from last until the call after.
@@ -346,6 +347,7 @@ private:
   // pass holds its address, which stays while the schedule does.
   std::map<std::string, std::uint32_t, std::less<>> _used;
   std::vector<const Buffer *> _fresh;
+  std::vector<VkBuffer> _counts; // each DrawCount a pass's shader writes
   std::vector<Picture> _images; // that nodes' C++ filled
   // That draws render into, its own and the windows of views it hosts; each stays where
   // it is, as the passes that draw it point to it.

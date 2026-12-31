@@ -1021,6 +1021,11 @@ void Schedule::make_passes() {
         pass.reads.push_back(buffer);
       if (writes(field.access))
         pass.writes.push_back(buffer);
+      // Zeroed before each frame's passes whoever counts by it, or none does: left to
+      // the draw that reads it, a count nothing draws by grew frame after frame, and a
+      // dispatch that places its elements by it wrote past its buffer (VK03, A02).
+      if (writes(field.access) && field.type == draw_count_type)
+        _counts.push_back(buffer);
     }
     _passes.push_back(std::move(pass));
     _passed.push_back(static_cast<std::size_t>(&bound - _bound.data()));
@@ -1106,7 +1111,7 @@ std::vector<std::string> Schedule::failings() const {
 }
 
 std::vector<VkBuffer> Schedule::take_clears() {
-  std::vector<VkBuffer> clears;
+  std::vector<VkBuffer> clears(_counts);
   for (const Buffer *const buffer : _fresh)
     clears.push_back(buffer->handle());
   _fresh.clear();

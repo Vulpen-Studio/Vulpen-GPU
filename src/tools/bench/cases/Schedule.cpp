@@ -92,7 +92,8 @@ std::string shown_port(const NodePort &port) {
 std::vector<std::string> scheduled(Stage &stage,
                                    const std::filesystem::path &mirror,
                                    const std::filesystem::path &manifest,
-                                   const std::filesystem::path &beside = {}) {
+                                   const std::filesystem::path &beside = {},
+                                   std::vector<std::size_t> *zeroed = nullptr) {
   std::vector<std::string> said;
   Session session(stage, mirror);
   std::optional<Views> &views = session.views;
@@ -145,6 +146,8 @@ std::vector<std::string> scheduled(Stage &stage,
         for (const Copy &copy : schedule->take_copies())
           copies.push_back(copy);
       }
+      if (zeroed)
+        zeroed->push_back(clears.size());
       passes.clear();
       views->gather(passes);
       stage.engine.run(clears,
@@ -349,6 +352,31 @@ void cases(Bench &bench) {
           rows.quiet([&] { return scheduled(*stage, debug_mirror(rows), manifest); });
       for (const std::string &line : said)
         rows.row(here(line, folder));
+      rows.quiet([&] {
+        stage.reset();
+        return 0;
+      });
+    });
+  });
+  // A count no draw reads is zeroed before every frame's passes all the same: fail-loud's
+  // count alone, its drawn unwired. The first frame zeroes its buffer as one new made and
+  // as a count, each frame after as a count. Left to the draw that counts by it, it grew
+  // by four a frame, and a dispatch that placed its elements by it wrote past its buffer.
+  bench.check("Schedule.cpp/a count no draw reads", [](Rows &rows) {
+    const std::filesystem::path folder = planted(rows, {});
+    const std::filesystem::path view = folder / "mistakes";
+    copy_built(rows.repo() / "src/tools/tests/mistakes/count", view / "count");
+    const std::filesystem::path manifest = view / "view.vlp";
+    Files::save(manifest, "[manifest]\nversion = 1\n[node \"count\"]\ninvocations = 4\n");
+    on_window(rows, [&](Gpu &, const Window &window) {
+      auto stage = rows.quiet([&] { return std::make_unique<Stage>(window); });
+      std::vector<std::size_t> zeroed;
+      const std::vector<std::string> said = rows.quiet(
+          [&] { return scheduled(*stage, debug_mirror(rows), manifest, {}, &zeroed); });
+      for (const std::string &line : said)
+        rows.row(here(line, folder));
+      for (std::size_t frame = 0; frame < zeroed.size(); ++frame)
+        rows.row(std::format("frame {} zeroes {} buffers first", frame, zeroed[frame]));
       rows.quiet([&] {
         stage.reset();
         return 0;
