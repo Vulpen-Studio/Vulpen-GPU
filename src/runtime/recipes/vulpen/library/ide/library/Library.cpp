@@ -1254,10 +1254,22 @@ class Library final : public VP::Operator {
                             .recipe = from,
                             .params = changed_params(files, graph, *use, from)});
     }
+    // A connection named inside a use came with the use's recipe. One named as the use
+    // itself came with it only where its ends all lie in that use: connect names a wire
+    // after its writer's port, which may be a use's name too, and one between two uses
+    // is the component's own, to keep.
+    const auto brought = [&](const VP::Connection &connection, const VP::Node *use) {
+      const std::string full = outer_name(root, connection.name);
+      if (full != use->name)
+        return VP::within(full, use->name);
+      const auto inside = [&](const VP::Endpoint &end) {
+        return VP::within(outer_name(root, end.node), use->name);
+      };
+      return inside(connection.from) && std::ranges::all_of(connection.to, inside);
+    };
     for (VP::Connection connection : copy.connections) {
-      if (std::ranges::any_of(uses, [&](const VP::Node *use) {
-            return VP::within(outer_name(root, connection.name), use->name);
-          }))
+      if (std::ranges::any_of(
+              uses, [&](const VP::Node *use) { return brought(connection, use); }))
         continue;
       // A name the recipe's reading would take for its own, empty as the node's or
       // with the recipe's name in front, keeps that name in front, which a reading

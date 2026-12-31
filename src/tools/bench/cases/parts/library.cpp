@@ -641,6 +641,17 @@ void cases(Bench &bench) {
     rows.row(
         "8 pair dropped as twin, its connection named twin, recipe make twin twin -> " +
         made_twin + " -> the load's check -> " + frame.cooked(rows));
+    // A connection named as a use inside the node, as connect names one after its
+    // writer's port where a use bears that name too, is the node's own and is kept: only
+    // one whose ends all lie in that use came with the use's recipe.
+    const std::vector<std::string_view> named_shown{"recipes/custom/nine"};
+    frame.ran(dropped, {"pair", "nine"}, named_shown, rows);
+    apply(frame.project, "disconnect nine.link");
+    apply(frame.project, "connect a nine.a.out nine.b.in");
+    const std::string made_nine = frame.ran(made, {"nine", "nine"}, named_shown, rows);
+    rows.row("9 pair dropped as nine, its connection named a as the use nine.a, recipe "
+             "make nine nine -> " +
+             made_nine + " -> the load's check -> " + frame.cooked(rows));
   });
 
   // A copy of a view's node by its folder keeps each use's recorded print inside it, as
