@@ -22,9 +22,9 @@ src/runtime/recipes/vulpen/library/parts/mesh -> false
 (path "recipes/vulpen/library/parts/p/view.vlp") -> "{view \"p\" nodes [] connections [] children []}"
 
 ## Manifest.cpp/Manifest::flatten
-projects/life/view.vlp: 7 nodes, 4 connections, words #b5b9152567d088ca; kept [], read from 0 files; 0 folders no node's
+projects/life/view.vlp: 7 nodes, 4 connections, words #7a7180d3988074ad; kept [], read from 0 files; 0 folders no node's
 projects/logo/view.vlp: 1 nodes, 0 connections, words #dcf4c564db910fa9; kept [], read from 0 files; 0 folders no node's
-projects/ray-cubes/view.vlp: 27 nodes, 24 connections, words #74331256d63ffcbb; kept [], read from 0 files; 0 folders no node's
+projects/ray-cubes/view.vlp: 27 nodes, 24 connections, words #9e9ae8fa45bd048d; kept [], read from 0 files; 0 folders no node's
 projects/triangles/triangle-compute/view.vlp: 2 nodes, 1 connections, words #c170a623a100ef55; kept [], read from 0 files; 0 folders no node's
 projects/triangles/triangle-files/view.vlp: 4 nodes, 3 connections, words #dadb6843b4ec2e90; kept [], read from 0 files; 0 folders no node's
 projects/triangles/triangle-points/view.vlp: 5 nodes, 3 connections, words #7d019ba25b24f7b0; kept [], read from 0 files; 0 folders no node's
@@ -92,7 +92,7 @@ src/runtime/recipes/vulpen/library/ide/text-area/view.vlp: 8 nodes, 8 connection
 src/runtime/recipes/vulpen/library/ide/text/view.vlp: 1 nodes, 0 connections, words #665f489adeff1211; kept [], read from 0 files; 0 folders no node's
 src/runtime/recipes/vulpen/library/ide/tooltip/view.vlp: 4 nodes, 3 connections, words #c77721cf2078d17d; kept [glyphs list rects], read from 6 files; 0 folders no node's
 src/runtime/recipes/vulpen/library/ide/viewport/view.vlp: 1 nodes, 0 connections, words #094322ee0cd1795e; kept [], read from 0 files; 0 folders no node's
-src/runtime/recipes/vulpen/library/parts/camera/view.vlp: 1 nodes, 0 connections, words #6bc3aee59180fecc; kept [], read from 0 files; 0 folders no node's
+src/runtime/recipes/vulpen/library/parts/camera/view.vlp: 1 nodes, 0 connections, words #6c607128dbc582a3; kept [], read from 0 files; 0 folders no node's
 src/runtime/recipes/vulpen/library/parts/mesh-file/view.vlp: 1 nodes, 0 connections, words #d15c7d01ed91d89d; kept [], read from 0 files; 0 folders no node's
 src/runtime/recipes/vulpen/library/parts/mesh/view.vlp: 1 nodes, 0 connections, words #d4a435c52063f89f; kept [], read from 0 files; 0 folders no node's
 src/runtime/recipes/vulpen/library/parts/picture/view.vlp: 1 nodes, 0 connections, words #4e304db1b5271eb6; kept [], read from 0 files; 0 folders no node's

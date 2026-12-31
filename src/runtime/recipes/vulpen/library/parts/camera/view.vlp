@@ -19,7 +19,7 @@ version = 1
 [node "camera"]
 param = target=0,0,0
 param = eye=0,0,-2
-param = up=0,-1,0
+param = up=0,1,0
 param = lens=2
 param = turn=ball
 param = frames_per_turn=0
