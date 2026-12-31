@@ -12,13 +12,14 @@ layout(set = 1, binding = 0) uniform Pass {
   uint seed;
   uint frames_per_loop;
   uint hold;
+  uint laps; // loops until the traffic comes again
   Image canvas;
 } pass;
 
 #include "shared/Look.glsl"
 
-// A city at night in the rain, its signs broken on the wet street, a train that crosses
-// it once a loop, and someone under an umbrella.
+// A city at night in the rain, its signs broken on the wet street, a bridge with trains
+// and cars both ways, other ones every loop, and someone under an umbrella.
 const float street = 114.0;
 const float lit = -1.0; // a tone below 0: the neon's color
 const float none = 9.0; // no tone: nothing stands here
@@ -40,18 +41,41 @@ const float sign_chance = 0.8;
 const float sign_pink = 0.15;
 const float sign_dark = 0.97;
 
-// The raised line: its beam's foot and top, its pillars, and the train, whose head runs
-// from start to end in a loop, out of sight at both.
+// The bridge: its beam's foot and top, its pillars, and its lanes, which lie a few rows
+// over each other, as the far ones are farther back on the same deck.
 const float beam_foot = 17.0;
 const float beam_top = 21.0;
 const float pillars_apart = 58.0;
-const float train_top = 32.0;
-const float train_long = 126.0;
-const float car_long = 42.0;
-const float car_window = 7.0;
-const float train_start = -175.0;
-const float train_end = 300.0;
+const float near_rail = 2.0;
+const float far_rail = 3.0;
+const float far_road = 5.0;
+const float road_tone = 0.80;
+const float rail_tone = 0.62;
+const float traffic_high = 15.0; // what the highest of it, on the far road, reaches
 const float iron = 0.98;
+
+// What drives on a road or a rail: dots a loop, slots a loop for one to set out in, and
+// the chance that one does. A slot is longer than anything that drives, so none meet.
+struct Lane {
+  bool rail;
+  float fast;
+  int slots;
+  float chance;
+};
+const Lane road = Lane(false, 600.0, 8, 0.5);
+const Lane track = Lane(true, 480.0, 1, 0.5);
+const float leaves_after = 0.12; // of its slot, and the share it may be later by
+const float leaves_within = 0.5;
+
+const float carriage_long = 42.0;
+const float carriage_window = 7.0;
+const float train_high = 11.0;
+const float car_long = 14.0;
+const float van_long = 18.0;
+const float bus_long = 30.0;
+const float van_from = 0.70; // of the numbers from 0 to 1, and the buses above
+const float bus_from = 0.88;
+const float beam_long = 8.0; // the light a car throws ahead
 
 const float mirror_deep = 1.45; // rows of town a row of the wet street mirrors
 const int smears = 4;           // places above it that pull its light down
@@ -126,6 +150,104 @@ float tower(vec2 p, int layer, float phase) {
   return b.tone + (dx == 0.0 ? 0.05 : 0.0) + 0.06 * open;
 }
 
+float length_of(bool rail, float own) {
+  if (rail)
+    return carriage_long * (2.0 + floor(3.0 * own)) - 1.0;
+  return own < van_from ? car_long : own < bus_from ? van_long : bus_long;
+}
+
+// What is at x, in dots along its way: how far behind its front, its own number, and 1,
+// or 0 for nothing. Slots are counted through all laps, so what drives as a loop ends
+// goes on in the next, after the last in the first.
+vec3 passing(float x, float phase, Lane lane, uint salt) {
+  const int laps = int(max(pass.laps, 1u));
+  const int lap = int(frame.index / max(pass.frames_per_loop, 1u) % uint(laps));
+  const float now = (phase - x / lane.fast) * float(lane.slots);
+  const int all = lane.slots * laps;
+  for (int i = 0; i < 2; ++i) {
+    const int slot = int(floor(now)) - i;
+    int id = slot + lane.slots * lap;
+    id -= all * int(floor(float(id) / float(all)));
+    // With one lap to show, its trains come for sure.
+    if (hash(ivec2(id, 0), salt) >= lane.chance && !(lane.rail && laps == 1))
+      continue;
+    const float leaves =
+        (float(slot) + leaves_after + leaves_within * hash(ivec2(id, 1), salt)) /
+        float(lane.slots);
+    const float back = round(lane.fast * (phase - leaves)) - x;
+    const float own = hash(ivec2(id, 2), salt);
+    if (back >= (lane.rail ? 0.0 : -beam_long) && back < length_of(lane.rail, own))
+      return vec3(back, own, 1.0);
+  }
+  return vec3(0.0);
+}
+
+// A train's tone, up rows over its rail, or what was there before.
+float train(vec3 it, float up, float before) {
+  if (it.z == 0.0 || up < 0.0 || up >= train_high || it.x < up - 8.0)
+    return before;
+  const float along = mod(it.x, carriage_long);
+  if (along == carriage_long - 1.0)
+    return up == 1.0 ? iron : before;
+  if (it.x < 2.0 && up == 1.0)
+    return 0.0;
+  if (up == 2.0)
+    return fract(it.y * 7.0) < 0.4 ? lit : 0.22;
+  if (up >= 4.0 && up < 8.0 && mod(along, carriage_window) >= 2.0)
+    return 0.05;
+  return up == 0.0 ? 0.92 : 0.70;
+}
+
+// The same for a car, a van or a bus, with its lights: white ahead, dim behind.
+float car(vec3 it, float up, float before) {
+  if (it.z == 0.0 || up < 0.0)
+    return before;
+  if (it.x < 0.0)
+    return (up == 1.0 || up == 2.0) && before > 0.0 ? min(before, 0.30 - 0.07 * it.x)
+                                                    : before;
+  const float left = length_of(false, it.y) - 1.0 - it.x;
+  const bool bus = it.y >= bus_from;
+  const bool van = !bus && it.y >= van_from;
+  if (up >= (bus ? 10.0 : van ? 8.0 : 6.0))
+    return before;
+  if (up < 2.0 && min(abs(it.x - 3.0), abs(left - 3.0)) < 1.5)
+    return 1.0; // the wheels
+  if (up == 0.0)
+    return before;
+  if (it.x < 1.0 && up == 2.0)
+    return 0.0;
+  if (left < 1.0 && (up == 2.0 || up == 3.0))
+    return 0.38;
+  const float paint = 0.16 + 0.15 * floor(4.0 * fract(it.y * 23.0));
+  if (bus)
+    return up >= 4.0 && up < 8.0 && mod(it.x, 5.0) >= 1.0 && left > 0.0 ? 0.04
+           : up == 9.0                                                  ? 0.60
+                                                                        : 0.46;
+  if (up < 4.0)
+    return paint;
+  if (van)
+    return it.x < up - 3.0 ? before : up < 7.0 && it.x < 6.0 ? 0.92 : paint;
+  // The cabin, narrower at the roof.
+  if (it.x < up - 1.0 || left < up - 3.0)
+    return before;
+  return up == 5.0 || it.x == 7.0 ? paint : 0.92;
+}
+
+// The deck and its lanes, up rows over the beam, from the far one to the near: a road and
+// a rail to the left, a rail and a road to the right.
+float traffic(vec2 p, float up, float phase, float tone) {
+  if (up < 0.0 || up >= traffic_high)
+    return tone;
+  const float right = floor(p.x);
+  const float left = -right - 1.0;
+  if (up < far_road)
+    tone = up == near_rail || up == far_rail ? rail_tone : road_tone;
+  tone = car(passing(left, phase, road, salted(16u)), up - far_road, tone);
+  tone = train(passing(left, phase, track, salted(17u)), up - far_rail, tone);
+  tone = train(passing(right, phase, track, salted(18u)), up - near_rail, tone);
+  return car(passing(right, phase, road, salted(19u)), up, tone);
+}
+
 float town(vec2 p, float phase) {
   const float up = street - p.y;
   const float share = clamp(up / street, 0.0, 1.0);
@@ -140,15 +262,9 @@ float town(vec2 p, float phase) {
     if (layer < 2 && tone > 0.0)
       tone = mix(tone, haze, 0.45 * (1.0 - smoothstep(0.0, haze_high, up)));
   }
-  // The raised line, and the train, out of sight as the loop closes.
+  // The bridge, and what drives on it.
   const float over = floor(up);
-  const float head = round(mix(train_start, train_end, phase));
-  const float back = head - floor(p.x);
-  if (over >= beam_top && over < train_top && back >= 0.0 && back < train_long &&
-      mod(back, car_long) > 0.0) {
-    const vec2 s = vec2(mod(mod(back, car_long), car_window), over - beam_top);
-    tone = s.y >= 4.0 && s.y < 8.0 && s.x >= 2.0 ? 0.05 : s.y == 2.0 ? 0.22 : 0.70;
-  }
+  tone = traffic(p, over - beam_top, phase, tone);
   if (over >= beam_foot && over < beam_top)
     tone = over == beam_top - 1.0 ? 0.78 : iron;
   if (over < beam_foot && mod(floor(p.x) + 200.0, pillars_apart) < 4.0)

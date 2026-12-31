@@ -1,6 +1,6 @@
 # Wallpapers
 
-Five scenes in pixel art, each a loop of 12 seconds with no seam.
+Five scenes in pixel art, each a loop of 12 seconds with no seam. The city's traffic is other in each of five loops, so its video takes a minute.
 
 - [`videos/`](videos): the finished loops, for your desktop. They need no Vulpen: each is a plain MP4, 2560 by 1440. Open one and press the download button.
 - [`wallpapers/`](wallpapers): the Vulpen project that draws them.
@@ -22,6 +22,7 @@ Five scenes in pixel art, each a loop of 12 seconds with no seam.
 
 - **Another scene:** it opens on the lake. `disconnect canvas`, then `connect canvas city.canvas screen.picture`, shows the city.
 - **Other hills and clouds:** `param set lake seed 1`.
+- **Longer city traffic:** `param set city laps 20` shows 20 loops, each with other trains and cars, before they come again.
 - **Other colors:** each scene's ramp is six params, from `core`, the lightest, to `ink`, the darkest: `param set lake amber 0.60,0.80,1.00`.
 
 The videos and the source are under the [Apache License 2.0](../../LICENSE).
