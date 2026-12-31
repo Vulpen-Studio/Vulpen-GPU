@@ -481,6 +481,28 @@ void cases(Bench &bench) {
     }
   });
 
+  // A draw's vertex_count is taken up to 16777216 an instance and refused past it, by the
+  // word and the bound: Vulkan bounds no draw, and a slip of a key asked for billions,
+  // one frame of which held every line after it.
+  bench.check("Edits.cpp/node_add, a vertex count's bound", [](Rows &rows) {
+    const View chain = worlds::first_hour()[2];
+    const std::vector<std::string> others = beside();
+    for (const std::string_view word :
+         {"vertex_count=16777216", "vertex_count=16777217", "vertex_count=3000000000"}) {
+      View copy = chain;
+      std::string said;
+      try {
+        node_add(copy,
+                 std::vector<std::string_view>{"draws", word},
+                 {.where = "case:1", .beside = others});
+        said = worlds::changes(chain, copy);
+      } catch (const std::runtime_error &refused) {
+        said = std::format("throws {}", escaped(refused.what()));
+      }
+      rows.row(std::format("chain, node add draws {} -> {}", word, said));
+    }
+  });
+
   // Readers of the frame before, on the chain a, b, c, and on it with c's out read by a
   // the frame before: one that closes a loop, a plain reader in its place, one that also
   // reads its writer this frame, directly and through b, itself, the word misplaced and

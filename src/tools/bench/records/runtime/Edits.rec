@@ -1323,6 +1323,11 @@ holds: refused, it leaves the view as it was, over 290 rows
 ~(view "drawn" #ea07aa8a, "a", "image=atlas=") -> throws runtime_error: "image atlas has no format"
 ~(view "drawn" #ea07aa8a, "zz", "instance_count=2") -> "+node zz instance_count=\"2\" at \"case:1\""
 
+## Edits.cpp/node_add, a vertex count's bound
+chain, node add draws vertex_count=16777216 -> +node draws vertex_count="16777216" at "case:1"
+chain, node add draws vertex_count=16777217 -> throws "vertex_count = 16777217: at most 16777216 vertices an instance"
+chain, node add draws vertex_count=3000000000 -> throws "vertex_count = 3000000000: at most 16777216 vertices an instance"
+
 ## Edits.cpp/node_move
 (view "chain" #756c4f17, "a", "a") -> throws runtime_error: "a is a or inside it, so it cannot go before it"
 (view "chain" #756c4f17, "a", "a.") -> throws runtime_error: "no node is named a."

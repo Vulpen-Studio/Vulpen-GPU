@@ -111,6 +111,11 @@ void set_count(std::uint32_t &slot,
     fail("{} is at least 1; leave it out {}", key, none);
 }
 
+// The most vertices an instance a draw's vertex_count takes. Vulkan bounds no draw, so
+// the number is Vulpen's own: far past what a vertex shader places by hand, and far under
+// the billions a slip of a key asks for, one frame of which holds every line after it.
+constexpr std::uint32_t most_vertices = 1u << 24;
+
 // A count's value that starts as a number with a sign does, which no port's name does: a
 // field of a pass block starts with a letter. So -1 is refused as a count at its line,
 // where it read as a port's name and erred a frame later for want of a connection.
@@ -1049,6 +1054,8 @@ void Edits::word(Node &node, std::string_view key, std::string_view value) {
     set_invocations(node, value);
   } else if (key == "vertex_count") {
     set_count(node.vertex_count, key, value, "on a node with no .vert");
+    if (node.vertex_count > most_vertices)
+      fail("vertex_count = {}: at most {} vertices an instance", value, most_vertices);
   } else if (key == "instance_count") {
     set_instances(node.instance_count, value);
   } else if (key == "param") {
