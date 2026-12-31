@@ -32,7 +32,7 @@ One light over dark water, mirrored in the waves and in the cubes afloat around 
 
 Five scenes in pixel art, each a loop of 12 seconds with no seam, drawn at 320 by 180 pixels from a ramp of 16 colors and shown as sharp squares. Compute shaders draw them, with no C++.
 
-[**The folder**](wallpapers) holds both: the five as [videos](wallpapers/videos) for your own desktop, 2560 by 1440, which need no Vulpen, and the [project](wallpapers/wallpapers) that draws them.
+[**The folder**](wallpapers) holds them all: the five as [videos](wallpapers/videos) for your own desktop, 2560 by 1440, which need no Vulpen, the [project](wallpapers/wallpapers) that draws them, and [the same for KDE Plasma](wallpapers/kde), at any resolution.
 
 <img src="wallpapers/videos/lake.gif" alt="lake: pixel art of a low sun over dark hills and pines, its light broken on the water of a lake" width="100%" />
 <img src="wallpapers/videos/wallpapers.png" alt="wallpapers: four scenes in pixel art, northern lights over a cabin by a lake, a neon city in the rain, Mount Fuji behind a red torii, and a waterfall under a full moon" width="100%" />

@@ -1,0 +1,15 @@
+{
+    "KPackageStructure": "Plasma/Wallpaper",
+    "KPlugin": {
+        "Authors": [ { "Name": "Vulpen contributors" } ],
+        "Category": "Wallpaper",
+        "Description": "Five looping scenes in pixel art, drawn live or played from a video",
+        "Icon": "preferences-desktop-wallpaper",
+        "Id": "vulpen-wallpapers",
+        "License": "Apache-2.0",
+        "Name": "Vulpen Wallpapers",
+        "Version": "1.0.0",
+        "Website": "https://github.com/Vulpen-Studio/Vulpen-GPU"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

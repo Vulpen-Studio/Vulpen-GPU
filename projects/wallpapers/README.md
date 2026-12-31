@@ -3,6 +3,7 @@
 Five scenes in pixel art, each a loop of 12 seconds with no seam. The city's traffic is other in each of five loops, so its video takes a minute.
 
 - [`videos/`](videos): the finished loops, for your desktop. They need no Vulpen: each is a plain MP4, 2560 by 1440. Open one and press the download button.
+- [`kde/`](kde): the scenes as a wallpaper of KDE Plasma, live or as a video, at any screen's resolution.
 - [`wallpapers/`](wallpapers): the Vulpen project that draws them.
 
 | Scene | Video | Shader |
