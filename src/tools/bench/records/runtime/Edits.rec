@@ -2086,6 +2086,7 @@ fresh.out -> true
 gone.out -> false
 group.inner.out -> true
 group.wire -> false
+ide.whole -> false
 name -> false
 
 ## Edits.cpp/other_code

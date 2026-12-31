@@ -963,7 +963,9 @@ chosen_name(Change change, const View &view, Arguments arguments, ViewLookup &vi
 
 // Whether a word names a port of a node that holds code of which the running view lists
 // no port yet, as one dropped a moment ago whose build has not ended: its ports are not
-// known, so by them the word cannot be told from a connection's name.
+// known, so by them the word cannot be told from a connection's name. Code is a shader
+// or C++: a node whose folder holds other files alone, as the ide's holds its desks'
+// lines, has no port to wait for, and a desk of its name names its connections by it.
 bool of_node_not_built(const View &view,
                        std::span<const NodePort> ports,
                        std::string_view word) {
@@ -972,7 +974,12 @@ bool of_node_not_built(const View &view,
     return false;
   const std::string_view node = word.substr(0, dot);
   const auto holder = std::ranges::find(view.nodes, node, &Node::name);
-  return holder != view.nodes.end() && !holder->files.empty() &&
+  const auto code = [](const std::string &file) {
+    return file.ends_with(".cpp") ||
+           std::ranges::any_of(
+               stages, [&](std::string_view stage) { return file.ends_with(stage); });
+  };
+  return holder != view.nodes.end() && std::ranges::any_of(holder->files, code) &&
          std::ranges::none_of(ports,
                               [&](const NodePort &port) { return port.node == node; });
 }
