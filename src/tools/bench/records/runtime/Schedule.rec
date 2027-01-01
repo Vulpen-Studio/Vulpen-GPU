@@ -1211,7 +1211,7 @@ mistakes: after them, node blot: left out, "a fragment node declares no pass blo
 mistakes: after them, node both: cooks true, runs true
 mistakes: after them, node brush: warns, "draws nothing yet, as its folder holds no .frag: new brush/Brush.frag writes one, or connect its outputs to the inputs of a node whose folder holds a lone .frag"
 mistakes: after them, node draw: left out, "values: a draw's shaders only read buffers; declare it readonly"
-mistakes: after them, node dyed: warns, "r8 samples no image, so it reads black: connect color draw.color dyed.r8"
+mistakes: after them, node dyed: warns, "r8 samples no image, so it reads black: connect color draw.color dyed.r8, or from paint.color, which others sample already"
 mistakes: after them, node dyes: left out, "r8 is R8G8B8A8_UNORM, but the shader stores r8 pixels: node set dyes image=r8=R8_UNORM fits it"
 mistakes: after them, node fill: cooks false, runs true
 mistakes: after them, node frame: cooks true, runs true
@@ -1243,7 +1243,7 @@ mistakes: node blot: left out, "a fragment node declares no pass block yet: the 
 mistakes: node both: cooks false, runs true
 mistakes: node brush: warns, "draws nothing yet, as its folder holds no .frag: new brush/Brush.frag writes one, or connect its outputs to the inputs of a node whose folder holds a lone .frag"
 mistakes: node draw: left out, "values: a draw's shaders only read buffers; declare it readonly"
-mistakes: node dyed: warns, "r8 samples no image, so it reads black: connect color draw.color dyed.r8"
+mistakes: node dyed: warns, "r8 samples no image, so it reads black: connect color draw.color dyed.r8, or from paint.color, which others sample already"
 mistakes: node dyes: left out, "r8 is R8G8B8A8_UNORM, but the shader stores r8 pixels: node set dyes image=r8=R8_UNORM fits it"
 mistakes: node fill: cooks false, runs true
 mistakes: node frame: cooks false, runs true
@@ -1375,7 +1375,7 @@ src/tools/tests/mistakes/view.vlp: after them, node blot: left out, "a fragment 
 src/tools/tests/mistakes/view.vlp: after them, node both: cooks true, runs true
 src/tools/tests/mistakes/view.vlp: after them, node brush: warns, "draws nothing yet, as its folder holds no .frag: new brush/Brush.frag writes one, or connect its outputs to the inputs of a node whose folder holds a lone .frag"
 src/tools/tests/mistakes/view.vlp: after them, node draw: left out, "values: a draw's shaders only read buffers; declare it readonly"
-src/tools/tests/mistakes/view.vlp: after them, node dyed: warns, "r8 samples no image, so it reads black: connect color draw.color dyed.r8"
+src/tools/tests/mistakes/view.vlp: after them, node dyed: warns, "r8 samples no image, so it reads black: connect color draw.color dyed.r8, or from paint.color, which others sample already"
 src/tools/tests/mistakes/view.vlp: after them, node dyes: left out, "r8 is R8G8B8A8_UNORM, but the shader stores r8 pixels: node set dyes image=r8=R8_UNORM fits it"
 src/tools/tests/mistakes/view.vlp: after them, node fill: cooks false, runs true
 src/tools/tests/mistakes/view.vlp: after them, node frame: cooks true, runs true
@@ -1407,7 +1407,7 @@ src/tools/tests/mistakes/view.vlp: node blot: left out, "a fragment node declare
 src/tools/tests/mistakes/view.vlp: node both: cooks false, runs true
 src/tools/tests/mistakes/view.vlp: node brush: warns, "draws nothing yet, as its folder holds no .frag: new brush/Brush.frag writes one, or connect its outputs to the inputs of a node whose folder holds a lone .frag"
 src/tools/tests/mistakes/view.vlp: node draw: left out, "values: a draw's shaders only read buffers; declare it readonly"
-src/tools/tests/mistakes/view.vlp: node dyed: warns, "r8 samples no image, so it reads black: connect color draw.color dyed.r8"
+src/tools/tests/mistakes/view.vlp: node dyed: warns, "r8 samples no image, so it reads black: connect color draw.color dyed.r8, or from paint.color, which others sample already"
 src/tools/tests/mistakes/view.vlp: node dyes: left out, "r8 is R8G8B8A8_UNORM, but the shader stores r8 pixels: node set dyes image=r8=R8_UNORM fits it"
 src/tools/tests/mistakes/view.vlp: node fill: cooks false, runs true
 src/tools/tests/mistakes/view.vlp: node frame: cooks false, runs true
@@ -1511,7 +1511,7 @@ mistakes+: after them, node blot: left out, "a fragment node declares no pass bl
 mistakes+: after them, node both: cooks true, runs true
 mistakes+: after them, node brush: warns, "draws nothing yet, as its folder holds no .frag: new brush/Brush.frag writes one, or connect its outputs to the inputs of a node whose folder holds a lone .frag"
 mistakes+: after them, node draw: left out, "values: a draw's shaders only read buffers; declare it readonly"
-mistakes+: after them, node dyed: warns, "r8 samples no image, so it reads black: connect color draw.color dyed.r8"
+mistakes+: after them, node dyed: warns, "r8 samples no image, so it reads black: connect color draw.color dyed.r8, or from paint.color, stamp.canvas, scene.color, which others sample already"
 mistakes+: after them, node dyes: left out, "r8 is R8G8B8A8_UNORM, but the shader stores r8 pixels: node set dyes image=r8=R8_UNORM fits it"
 mistakes+: after them, node fill: cooks false, runs true
 mistakes+: after them, node frame: cooks false, runs true
@@ -1542,7 +1542,7 @@ mistakes+: node blot: left out, "a fragment node declares no pass block yet: the
 mistakes+: node both: cooks false, runs true
 mistakes+: node brush: warns, "draws nothing yet, as its folder holds no .frag: new brush/Brush.frag writes one, or connect its outputs to the inputs of a node whose folder holds a lone .frag"
 mistakes+: node draw: left out, "values: a draw's shaders only read buffers; declare it readonly"
-mistakes+: node dyed: warns, "r8 samples no image, so it reads black: connect color draw.color dyed.r8"
+mistakes+: node dyed: warns, "r8 samples no image, so it reads black: connect color draw.color dyed.r8, or from paint.color, stamp.canvas, scene.color, which others sample already"
 mistakes+: node dyes: left out, "r8 is R8G8B8A8_UNORM, but the shader stores r8 pixels: node set dyes image=r8=R8_UNORM fits it"
 mistakes+: node fill: cooks false, runs true
 mistakes+: node frame: cooks false, runs true

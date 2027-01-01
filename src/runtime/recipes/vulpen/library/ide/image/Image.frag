@@ -53,14 +53,36 @@ vec4 loader(vec2 uv) {
          clamp(along + 0.5, 0.0, 1.0);
 }
 
+// The image about uv as the sampler mixes its texels, the frame held or the picture.
+vec4 mixed(vec2 uv) {
+  return pass.holds != 0u ? held_mixed(uv) : sample_linear(pass.picture, uv);
+}
+
+const int most_taps = 4; // a side, so a picture at an eighth its size still shows whole
+
+// Shown smaller than it is, a screen pixel covers several texels, and two a side, as one
+// mix takes, drop a line a pixel wide by rows: the mean of taps spread over all it
+// covers, each a mix of two a side, one tap while it covers no more.
+vec4 shrunk(vec2 uv) {
+  const uint index = pass.holds != 0u ? pass.held.index : pass.picture.index;
+  const vec2 size = vec2(textureSize(sampler2D(textures[index], samplers[linear_clamp]), 0));
+  const float covered = 1.0 / texel; // texels a screen pixel, a side
+  const int taps = clamp(int(ceil(covered * 0.5)), 1, most_taps);
+  const vec2 apart = covered / float(taps) / size;
+  vec4 sum = vec4(0.0);
+  for (int down = 0; down < taps; ++down)
+    for (int along = 0; along < taps; ++along)
+      sum += mixed(uv + (vec2(along, down) - 0.5 * float(taps - 1)) * apart);
+  return sum / float(taps * taps);
+}
+
 // Zoomed past a screen pixel a pixel of the image, each shows as a square of its own
 // color, so a deep zoom shows what the view drew rather than a blur of it.
 void main() {
   if (pass.loading != 0u)
     color = loader(uv);
-  else if (pass.holds != 0u)
-    color = texel > 1.0 ? held_at(uv) : held_mixed(uv);
+  else if (texel <= 1.0)
+    color = shrunk(uv);
   else
-    color = texel > 1.0 ? sample_nearest(pass.picture, uv)
-                        : sample_linear(pass.picture, uv);
+    color = pass.holds != 0u ? held_at(uv) : sample_nearest(pass.picture, uv);
 }

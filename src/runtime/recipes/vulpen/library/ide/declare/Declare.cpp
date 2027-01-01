@@ -276,7 +276,8 @@ void declare(Source &source,
     if (const std::optional<Declared> start =
             source.commented(hint) ? field_of(source.code(hint)) : std::nullopt;
         start && start->type == field.type) {
-      source.took = start->name;
+      if (start->name != field.name)
+        source.took = start->name;
       return take_hint(source, hint, field);
     }
   source.insert(at, row(field));

@@ -218,6 +218,30 @@ std::vector<Alike> writers_alike(std::span<const Bound> bounds,
   return found;
 }
 
+// What a reader's hint says of the writers others read already, after those no connection
+// joins: a port may have many readers, and the one meant is often read by another, as a
+// second effect on one picture, so each is named, a few of many (A02). alone: none is
+// loose, so the first gives the line, which joins the connection that is there.
+std::string read_already(std::span<const std::string> writers,
+                         std::string_view reader,
+                         std::string_view reads,
+                         bool alone) {
+  constexpr std::size_t few = 3;
+  if (writers.empty())
+    return {};
+  const std::span<const std::string> rest = writers.subspan(alone ? 1 : 0);
+  std::string names = joined(rest.first(std::min(rest.size(), few)), ", ");
+  if (rest.size() > few)
+    names += std::format(" and {} more", rest.size() - few);
+  if (!alone)
+    return std::format(", or from {}, which others {} already", names, reads);
+  return std::format("connect {} {}, which others {} already{}",
+                     writers.front(),
+                     reader,
+                     reads,
+                     rest.empty() ? std::string() : std::format(", or from {}", names));
+}
+
 // The fields no connection joins, nor their own C++ fills, that other nodes' shaders
 // read, holding what a writer writes, its shader or by_cpp its C++.
 template <class Loose>
@@ -933,20 +957,37 @@ void Schedule::check_loose_reads() {
                     writers_alike(
                         _bound, bound, field, std::bind_front(&Schedule::loose, this)));
       const std::string reader = std::format("{}.{}", bound.node->name, field.name);
-      if (!connection && !uploaded && writers.empty())
+      // The writers others read already, which no loose one stands for.
+      const std::vector<std::string> read =
+          connection || uploaded
+              ? std::vector<std::string>()
+              : offered(bound.node->name,
+                        false,
+                        writers_alike(_bound,
+                                      bound,
+                                      field,
+                                      [&](const Bound &writer, std::string_view port) {
+                                        return !loose(writer, port);
+                                      }));
+      if (!connection && !uploaded && writers.empty() && read.empty())
         bound.errors.push_back(
             std::format("{} reads nothing: connect it to a buffer another node writes, "
                         "or write it from the operator",
                         field.name));
+      else if (!connection && !uploaded && writers.empty())
+        bound.errors.push_back(std::format("{} reads nothing: {}",
+                                           field.name,
+                                           read_already(read, reader, "read", true)));
       else if (!connection && !uploaded)
-        bound.errors.push_back(std::format(
-            "{} reads nothing: {}{}",
-            field.name,
-            joining(_view, writers.front(), std::span(&reader, 1)),
-            writers.size() == 1
-                ? std::string()
-                : std::format(", or from {}, which write it alike",
-                              joined(std::span(writers).subspan(1), " and "))));
+        bound.errors.push_back(
+            std::format("{} reads nothing: {}{}{}",
+                        field.name,
+                        joining(_view, writers.front(), std::span(&reader, 1)),
+                        writers.size() == 1
+                            ? std::string()
+                            : std::format(", or from {}, which write it alike",
+                                          joined(std::span(writers).subspan(1), " and ")),
+                        read_already(read, reader, "read", false)));
       else if (connection && uploaded && connection->from.node != bound.node->name)
         bound.errors.push_back(
             std::format("{} is written both by the operator and through connection {}",
@@ -1283,14 +1324,29 @@ void Schedule::check_samples() {
         return each.node == bound.node->name && each.name == field.name;
       });
       const std::string reader = std::format("{}.{}", bound.node->name, field.name);
+      // The images others sample already, a draw's depth apart, as none samples it by
+      // mistake.
+      std::vector<Alike> sampled;
+      for (const NodePort &other : _ports)
+        if (other.kind == "image" && other.writes && other.joined &&
+            other.node != bound.node->name && other.holds != depth_test_type &&
+            other.holds != depth_write_type)
+          sampled.push_back({.node = other.node, .port = other.name});
+      const std::vector<std::string> read =
+          offered(bound.node->name, false, std::move(sampled));
+      const bool none = port == _ports.end() || port->alike.empty();
       bound.warnings.push_back(
-          port == _ports.end() || port->alike.empty()
+          none && read.empty()
               ? std::format("{} samples no image, so it reads black: connect it to an "
                             "image another node writes, or fill it from the operator",
                             field.name)
-              : std::format("{} samples no image, so it reads black: {}",
-                            field.name,
-                            joining(_view, port->alike.front(), std::span(&reader, 1))));
+          : none ? std::format("{} samples no image, so it reads black: {}",
+                               field.name,
+                               read_already(read, reader, "sample", true))
+                 : std::format("{} samples no image, so it reads black: {}{}",
+                               field.name,
+                               joining(_view, port->alike.front(), std::span(&reader, 1)),
+                               read_already(read, reader, "sample", false)));
     }
   }
 }
