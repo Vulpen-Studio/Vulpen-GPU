@@ -546,12 +546,14 @@ Log::crashed(const void *log, std::string_view what, std::span<std::string_view>
     }
   }
   put("\n");
+  const std::string_view crash{head, static_cast<std::size_t>(at - head)};
+  const char *const lead = at; // to the last lines, which the file alone holds
   put(column);
   put(error);
   put(" ");
   put(failed_line);
   put("\n");
-  const std::string_view crash{head, static_cast<std::size_t>(at - head)};
+  const std::string_view led{lead, static_cast<std::size_t>(at - lead)};
   const char *const foot = at;
   for (const std::string_view line : {rule, credit, dedication}) {
     put(column);
@@ -559,8 +561,8 @@ Log::crashed(const void *log, std::string_view what, std::span<std::string_view>
     put("\n");
   }
   const auto [older, newer] = self.last();
-  const std::array<std::string_view, 5> filled{
-      self._text, crash, older, newer, {foot, static_cast<std::size_t>(at - foot)}};
+  const std::array<std::string_view, 6> filled{
+      self._text, crash, led, older, newer, {foot, static_cast<std::size_t>(at - foot)}};
   const std::size_t count = std::min(filled.size(), parts.size());
   std::copy_n(filled.begin(), count, parts.begin());
   return count;

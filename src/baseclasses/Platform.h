@@ -137,9 +137,10 @@ public:
 // What a crash leaves (RC09). While one lives, a crash, a signal on Linux or an exception
 // nothing caught on Windows, hands last what crashed, where, and its stack's frames, each
 // as the file of code it ran in and the offset there; the parts last fills go into the
-// file whole, as a save writes (RA04). Then the crash goes on as it would have, so a
-// sanitizer, a debugger or the system's own report still meets it. They are made and go
-// in turn, as scopes nest: the newest holds the crash, then the one before it.
+// file whole, as a save writes (RA04), and the one at said to the standard error. Then
+// the crash goes on as it would have, so a sanitizer, a debugger or the system's own
+// report still meets it. They are made and go in turn, as scopes nest: the newest holds
+// the crash, then the one before it.
 class Crash {
 public:
   // Runs in the crash, so it may only read what is made already, and neither allocate nor
@@ -149,6 +150,8 @@ public:
   using Last = std::size_t (*)(const void *context,
                                std::string_view what,
                                std::span<std::string_view> parts);
+  // Which part says what crashed, after the file as it was before.
+  static constexpr std::size_t said = 1;
 
   Crash(Last last, const void *context, const std::filesystem::path &file);
   ~Crash();

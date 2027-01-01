@@ -1478,6 +1478,15 @@ void write_whole(const Crash::Held &held, std::span<const std::string_view> part
     MoveFileExW(held.temp.c_str(), held.file.c_str(), MOVEFILE_REPLACE_EXISTING);
 }
 
+void write_error(std::string_view text) {
+  DWORD written = 0;
+  WriteFile(GetStdHandle(STD_ERROR_HANDLE),
+            text.data(),
+            static_cast<DWORD>(text.size()),
+            &written,
+            nullptr);
+}
+
 std::string_view exception_named(DWORD code) {
   switch (code) {
     case EXCEPTION_ACCESS_VIOLATION:
@@ -1644,6 +1653,13 @@ void write_whole(const Crash::Held &held, std::span<const std::string_view> part
   ::close(out);
   if (whole)
     ::rename(held.temp.c_str(), held.file.c_str());
+}
+
+// What is left of a text a full pipe took in part is not waited for, as nothing may hold
+// a process that crashed.
+void write_error(std::string_view text) {
+  [[maybe_unused]] const ssize_t written =
+      ::write(STDERR_FILENO, text.data(), text.size());
 }
 
 std::string_view signal_named(int number) {
@@ -1907,13 +1923,16 @@ const Crash::Held *taken() {
   return nullptr;
 }
 
-// What crashed, to the crash's owner, whose parts go into its file whole.
+// What crashed, to the crash's owner, whose parts go into its file whole, and the one
+// that says it to the standard error too, as a terminal or a pipe shows nothing else of a
+// run a signal ended (RV10).
 void hand_on(const Crash::Held &held, std::string_view what) {
   std::array<std::string_view, crash_parts> parts{};
   const std::size_t filled = held.last(held.context, what, parts);
   write_whole(
       held,
       std::span<const std::string_view>(parts).first(std::min(filled, parts.size())));
+  write_error(parts[Crash::said]);
 }
 
 } // namespace
