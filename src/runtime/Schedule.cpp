@@ -323,7 +323,9 @@ Schedule::Schedule(const Wiring &wiring,
 // until its node changes (A02), however much else of the view did: a press in the ide,
 // whose every line changes its view, leaves a stand-in's warning said once, a project
 // loaded, which the build swaps into right after, says it once, and a mistake said
-// quietly while its node waited for that build is said loud then. The
+// quietly while its node waited for that build is said loud then. A warning is not said
+// again as its node changes either, or each of a node's many unset fields would warn at
+// every param set, over the one line that matters; an error is, as it still holds. The
 // log level that holds for a node, the loudest of its own and those of the nodes it is
 // inside, holds for these too (V09): a node at log = error says no warning, as a stage
 // that draws nothing on purpose.
@@ -341,18 +343,19 @@ void Schedule::say_messages(const Schedule *replaced) const {
            : bound.only_waits() ? Level::info
                                 : Level::error;
   };
-  // The node of that name in the schedule replaced, if it ran the node as it is.
-  const auto before = [&](const Node &node) -> const Bound * {
+  // The node of that name in the schedule replaced, if it ran the node as it is, or this
+  // one only warns.
+  const auto before = [&](const Bound &bound) -> const Bound * {
     if (!replaced)
       return nullptr;
-    const auto found = replaced->_places.find(node.name);
+    const auto found = replaced->_places.find(bound.node->name);
     if (found == replaced->_places.end())
       return nullptr;
     const Bound &was = replaced->_bound[found->second];
-    return *was.node == node ? &was : nullptr;
+    return bound.errors.empty() || *was.node == *bound.node ? &was : nullptr;
   };
   for (const Bound &bound : _bound) {
-    const Bound *const was = before(*bound.node);
+    const Bound *const was = before(bound);
     const Level level = level_of(bound);
     // Said already where the level that holds for it is as it was, or let it through: a
     // group's log word, which leaves the nodes it holds as they were, lets out a warning
@@ -1089,25 +1092,6 @@ void Schedule::cost_from(const Schedule *replaced) {
 bool Schedule::ok() const {
   return std::ranges::all_of(_bound,
                              [](const Bound &bound) { return bound.errors.empty(); });
-}
-
-std::vector<std::string> Schedule::failings() const {
-  std::vector<std::string> said;
-  const std::string view = _name.empty() ? std::string() : std::format("{}: ", _name);
-  for (const Bound &bound : _bound)
-    if (!bound.errors.empty() && bound.only_waits())
-      said.push_back(std::format("{}node {} never ran, as the build it waits for had not "
-                                 "ended",
-                                 view,
-                                 bound.node->name));
-    else if (!bound.errors.empty())
-      said.push_back(std::format("{}node {} is in error", view, bound.node->name));
-    else if (const std::string *saved = saved_after_build(bound))
-      said.push_back(std::format("{}node {} ran the code built before {} was saved",
-                                 view,
-                                 bound.node->name,
-                                 *saved));
-  return said;
 }
 
 std::vector<VkBuffer> Schedule::take_clears() {

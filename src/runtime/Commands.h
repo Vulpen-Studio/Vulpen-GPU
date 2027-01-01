@@ -73,8 +73,9 @@ public:
   virtual std::vector<std::string> beside(std::string_view name) = 0;
   // Throws naming what the running schedule's next bind would refuse of the params and
   // connections of a view, as a line names them (Schedule::check); nothing before the
-  // view runs.
-  virtual void check(std::string_view name, const View &view) = 0;
+  // view runs. What it gives is the node it could not check, as it stands in error, so
+  // its bind did not find all it reads; empty for none.
+  virtual std::string check(std::string_view name, const View &view) = 0;
   // Around a line a person runs, which undo takes back as one step: begun before the
   // line runs, with the view it names, empty for none, as the start view's, and ended
   // after it, with the groups of the session log its primitives joined, none for none.

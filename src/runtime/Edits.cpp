@@ -736,7 +736,13 @@ std::string disconnected(const View &before, const View &, Arguments arguments) 
                      joined(gone.to | std::views::transform(&Endpoint::reader_text)));
 }
 
-std::string param_was_set(const View &, const View &, Arguments arguments) {
+// A value it holds already changes nothing, so no node acts on it again, as one that
+// wrote a file as its name was set does not.
+std::string param_was_set(const View &before, const View &, Arguments arguments) {
+  const Node *const node = before.node(arguments[0]);
+  const Param *const held = node ? node->param(arguments[1]) : nullptr;
+  if (held && held->value == given_value(arguments))
+    return std::format("{}'s {} is {} already", arguments[0], arguments[1], arguments[2]);
   return std::format("set {}'s {} to {}", arguments[0], arguments[1], arguments[2]);
 }
 
@@ -1511,6 +1517,7 @@ void Edits::command(Call &call) {
       host_once(_views, arguments);
   View edited = *found;
   std::string said;
+  std::string unchecked;
   for (std::size_t index = 0; index < edits.size(); ++index)
     if (call.is(_commands[index])) {
       if (edits[index].change == node_remove)
@@ -1521,7 +1528,7 @@ void Edits::command(Call &call) {
         keep_terminal(_port, address, arguments.front());
       const bool param = edits[index].change == param_set;
       if (param || edits[index].change == connect_ports)
-        _views.check(address, named_by(param, edited, arguments));
+        unchecked = _views.check(address, named_by(param, edited, arguments));
       if (edits[index].change == view_close) {
         // Asked before let_go puts files back, as replace, which asks it too, comes
         // after.
@@ -1529,6 +1536,8 @@ void Edits::command(Call &call) {
         let_go(arguments.front(), edits[index].usage == close_force);
       }
       said = edits[index].said(*found, edited, arguments);
+      if (!unchecked.empty())
+        said += std::format(", unchecked, as {} is in error", unchecked);
     }
   _views.replace(address, std::move(edited));
   // Closing the view lines go to moves them on, which the answer names, as view switch

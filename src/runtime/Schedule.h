@@ -16,6 +16,7 @@
 #include <map>
 #include <optional>
 #include <memory>
+#include <set>
 #include <span>
 #include <string>
 #include <string_view>
@@ -49,6 +50,7 @@ struct View;
 // carries, and of each image a node's C++ filled, in runtime/Bound.h, which includes none
 // of this header, so the schedule's own header and the files holding its parts, which
 // include both, form no loop (A06), and this one includes none of what they hold (CPP13).
+struct Alike;
 struct Bound;
 struct Held;
 struct Picture;
@@ -123,7 +125,9 @@ public:
   bool ok() const;
   // What the run's end says of it, a line each: its nodes in error, and those running
   // code older than their files, as a build that failed leaves them; none for neither.
-  std::vector<std::string> failings() const;
+  // built: the build those wait for ended well as the run did, so the next run runs what
+  // it made, and neither waiting nor running older code is a failing.
+  std::vector<std::string> failings(bool built) const;
   // Before a module swap: the operators' code is about to go, so they go first, with
   // their commands and the C++ objects their modules made. modules: as "view/folder".
   void drop_operators(const std::vector<std::string> &modules);
@@ -169,8 +173,9 @@ public:
   std::span<const NodePort> ports() const;
   // Throws naming what its next bind would refuse of the params and connections of a
   // view, at nodes it bound whole: a param the node reads none of, or not as the value's
-  // type, and a connection's end naming no port of the node, or one it only reads (A02).
-  void check(const View &view) const;
+  // type, and a connection's end naming no port of the node, or one it only reads, or
+  // only writes (A02). Gives the first node it could not check, as it stands in error.
+  std::string check(const View &view) const;
   // How long each of the frame's passes took on the GPU, in milliseconds, by its place
   // among them, NaN for one not timed: read once the frame's fence passed, before
   // anything rebuilds, so the passes are the ones this schedule's work and draws gave.
@@ -244,6 +249,7 @@ private:
   const Bound *checkable(std::string_view node) const;
   void check_params(const Node &node, const Bound &bound) const;
   std::string missized(const Param &param, Fill fill) const;
+  bool reads_before(const Endpoint &from, const Bound &reader) const;
   void
   check_end(const View &view, const Connection &connection, const Endpoint &end) const;
   void pair_draws(Schedule *replaced);
@@ -262,9 +268,14 @@ private:
   void check_written(const Connection &connection, Bound &writer);
   void check_sampled(const Connection &connection, std::string_view drawn);
   void check_readers(const Connection &connection, const Field *written, bool by_cpp);
+  std::string in_error(const Bound &writer) const;
   void check_loose_reads();
   void check_loose_uploads();
   bool loose(const Bound &bound, std::string_view port) const;
+  std::set<std::string_view> chained(std::string_view node, bool after) const;
+  std::vector<std::string>
+  offered(std::string_view node, bool writes, std::vector<Alike> found) const;
+  void join_alike();
   void check_inputs(const Connection &connection);
   void check_images();
   void list_ports();

@@ -1,7 +1,8 @@
 // A schedule's checks of a view as it binds: of each node's stages and fields, of each
 // connection and of the ports none joins. They share the search for a port alike, so an
 // error names the line that fixes it (A02), and so does the list of ports a part reads; a
-// count and a connection share how a wait for the build goes down a chain.
+// count and a connection share how a wait for the build goes down a chain. So it stays
+// one file past CPP12's lines: split, each half would hold the other's search.
 #include "runtime/Schedule.h"
 
 #include "baseclasses/Fail.h"
@@ -12,6 +13,7 @@
 #include <format>
 #include <functional>
 #include <map>
+#include <set>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -53,9 +55,11 @@ void check_stores(const Bound &bound) {
          image.name,
          format_of(image)->name,
          stored,
-         fits == pixel_formats.end()
-             ? std::string()
-             : std::format(": image = {}={} fits it", image.name, fits->name));
+         fits == pixel_formats.end() ? std::string()
+                                     : std::format(": node set {} image={}={} fits it",
+                                                   bound.node->name,
+                                                   image.name,
+                                                   fits->name));
   }
 }
 
@@ -138,24 +142,24 @@ void reads(const Shader &writer,
   for (const Varying &input : reader.inputs()) {
     const auto output = std::ranges::find(outputs, input.location, &Varying::location);
     if (output == outputs.end())
-      fail("{}: its {} reads a {} at location {}, which "
+      fail("{}: its {} reads {} at location {}, which "
            "its {} writes nothing to",
            input.name,
            reading,
-           input.type,
+           with_article(input.type),
            input.location,
            written);
     if (per_corner(*output, written, false) != per_corner(input, reading, true))
-      fail("{}: its {} reads a {} at location {}, but "
-           "its {} writes {} there as a {}; a varying's "
+      fail("{}: its {} reads {} at location {}, but "
+           "its {} writes {} there as {}; a varying's "
            "ends share both",
            input.name,
            reading,
-           input.type,
+           with_article(input.type),
            input.location,
            written,
            output->name,
-           output->type);
+           with_article(output->type));
   }
 }
 
@@ -188,44 +192,47 @@ std::vector<std::string> unlike(const Field &written,
 }
 
 // The buffers no connection joins that other nodes write, holding what a loose field
-// reads, each as node.port: a shader's, and one C++ fills at a port no shader of its node
-// holds.
+// reads: a shader's, and one C++ fills at a port no shader of its node holds.
 template <class Loose>
-std::vector<std::string> writers_alike(std::span<const Bound> bounds,
-                                       const Bound &reader,
-                                       const Field &in,
-                                       const Loose &loose) {
-  std::vector<std::string> found;
+std::vector<Alike> writers_alike(std::span<const Bound> bounds,
+                                 const Bound &reader,
+                                 const Field &in,
+                                 const Loose &loose) {
+  std::vector<Alike> found;
   for (const Bound &writer : bounds) {
     if (&writer == &reader || writer.unbuilt)
       continue;
     for (const Field &out : writer.fields)
       if (out.buffer() && writes(out.access) && loose(writer, out.name) &&
           holds_alike(out, false, in))
-        found.push_back(std::format("{}.{}", writer.node->name, out.name));
+        found.push_back({.node = writer.node->name,
+                         .port = out.name,
+                         .last = out.access == Access::read_write ||
+                                 std::ranges::find(writer.readbacks, out.name) !=
+                                     writer.readbacks.end()});
     for (const Bound::Written &filled : writer.uploads)
       if (filled.count != 0 && !writer.field(filled.port) && loose(writer, filled.port) &&
           holds_alike(filled.element, true, in))
-        found.push_back(std::format("{}.{}", writer.node->name, filled.port));
+        found.push_back({.node = writer.node->name, .port = filled.port});
   }
   return found;
 }
 
 // The fields no connection joins, nor their own C++ fills, that other nodes' shaders
-// read, holding what a writer writes, its shader or by_cpp its C++, each as node.port.
+// read, holding what a writer writes, its shader or by_cpp its C++.
 template <class Loose>
-std::vector<std::string> readers_alike(std::span<const Bound> bounds,
-                                       const Bound &writer,
-                                       const Field &written,
-                                       bool by_cpp,
-                                       const Loose &loose) {
-  std::vector<std::string> found;
+std::vector<Alike> readers_alike(std::span<const Bound> bounds,
+                                 const Bound &writer,
+                                 const Field &written,
+                                 bool by_cpp,
+                                 const Loose &loose) {
+  std::vector<Alike> found;
   for (const Bound &reader : bounds)
     for (const Field &in : reader.fields)
       if (&reader != &writer && in.buffer() && in.access == Access::read &&
           !reader.uploads_to(in.name) && loose(reader, in.name) &&
           holds_alike(written, by_cpp, in))
-        found.push_back(std::format("{}.{}", reader.node->name, in.name));
+        found.push_back({.node = reader.node->name, .port = in.name});
   return found;
 }
 
@@ -233,41 +240,6 @@ std::vector<std::string> readers_alike(std::span<const Bound> bounds,
 // alike holds, whatever each end names it.
 std::string varying_type(const Varying &varying) {
   return std::format("{} at {}", varying.type, varying.location);
-}
-
-// An image written, an object or a varying, loose, and the loose ports of other nodes
-// holding it the other way round: an image reaches a Texture, whatever its format, and an
-// object one of its type, as a connection checks them.
-void join_alike(std::vector<NodePort> &ports) {
-  // A port that may join one alike: a buffer's are found as its fields are weighed, and
-  // nothing but an image joins what holds no name.
-  const auto joins = [](const NodePort &port) {
-    return !port.joined && port.kind != "buffer" &&
-           (port.kind == "image" || !port.holds.empty());
-  };
-  // What both ends of a join share: their kind, and what the reader holds.
-  using Shared = std::pair<std::string_view, std::string_view>;
-  const auto shared = [](const NodePort &port) {
-    return Shared(port.kind,
-                  port.writes && port.kind == "image" ? texture_type
-                                                      : std::string_view(port.holds));
-  };
-  // The loose ports by what they share, in the ports' order, so each looks among those
-  // alike alone, however many ports the view holds.
-  std::map<Shared, std::vector<const NodePort *>> written;
-  std::map<Shared, std::vector<const NodePort *>> read;
-  for (const NodePort &port : ports)
-    if (joins(port))
-      (port.writes ? written : read)[shared(port)].push_back(&port);
-  for (NodePort &port : ports) {
-    if (!joins(port))
-      continue;
-    const auto &others = port.writes ? read : written;
-    if (const auto found = others.find(shared(port)); found != others.end())
-      for (const NodePort *const other : found->second)
-        if (other->node != port.node)
-          port.alike.push_back(std::format("{}.{}", other->node, other->name));
-  }
 }
 
 // After the ports, of a kind of their own, so a part listing ports leaves them out by it:
@@ -667,15 +639,15 @@ void Schedule::check_varyings(const Bound &vertex,
         fragment.errors.push_back(std::format(
             "connection {}: {} is no input of its .frag", connection->name, to.port));
       else if (in->location != out.location || in->type != out.type)
-        fragment.errors.push_back(std::format("connection {}: {} is a {} at location {}, "
-                                              "but {} is a {} at location {}; a "
+        fragment.errors.push_back(std::format("connection {}: {} is {} at location {}, "
+                                              "but {} is {} at location {}; a "
                                               "varying's ends share both",
                                               connection->name,
                                               connection->from.text(),
-                                              out.type,
+                                              with_article(out.type),
                                               out.location,
                                               to.text(),
-                                              in->type,
+                                              with_article(in->type),
                                               in->location));
     }
   }
@@ -722,8 +694,10 @@ void Schedule::check_fields(Bound &bound) const {
         bound.errors.push_back(
             std::format("{} is set both by a param and by the operator", param.key));
       else if (!write_value(param.value, field->type, nullptr))
-        bound.errors.push_back(std::format(
-            "param {} = {} is not a {}", param.key, param.value, field->type));
+        bound.errors.push_back(std::format("param {} = {} is not {}",
+                                           param.key,
+                                           param.value,
+                                           with_article(field->type)));
     } else if (!bound.read_by_operator.contains(param.key) && !colors(bound, param.key)) {
       bound.errors.push_back(std::format(
           "param {}: nothing reads it{}", param.key, as_word(bound.node->name, param)));
@@ -837,7 +811,7 @@ void Schedule::check_written(const Connection &connection, Bound &writer) {
   }
   const bool written = out && out->buffer() &&
                        (writes(out->access) || writer.uploads_to(connection.from.port));
-  if (writer.loaded() && !written)
+  if (writer.whole() && !written)
     writer.errors.push_back(
         std::format("connection {}: {} is not a buffer its shader or operator writes",
                     connection.name,
@@ -891,9 +865,10 @@ void Schedule::check_sampled(const Connection &connection, std::string_view draw
 }
 
 // A buffer reaches only buffers a shader reads, which hold what its writer writes, by
-// its C++ or by its shader, as holds_alike weighs them; none written, nothing writes it.
-// A reader whose shaders did not load, or are not built yet, says why on its own, and one
-// with none is a reader only of what C++ fills.
+// its C++ or by its shader, as holds_alike weighs them; none written, nothing writes it,
+// as a writer in error does not, which its reader then names. A reader whose shaders did
+// not load, or are not built yet, says why on its own, and one with none is a reader only
+// of what C++ fills.
 void Schedule::check_readers(const Connection &connection,
                              const Field *written,
                              bool by_cpp) {
@@ -903,8 +878,9 @@ void Schedule::check_readers(const Connection &connection,
     if (!reader.loaded() && (!by_cpp || has_shaders(*reader.node)))
       continue;
     if (!written)
-      reader.errors.push_back(
-          std::format("connection {}: nothing writes it", connection.name));
+      reader.errors.push_back(std::format("connection {}: nothing writes it{}",
+                                          connection.name,
+                                          in_error(*find(connection.from.node))));
     else if (!in || !in->buffer() || !reads(in->access))
       reader.errors.push_back(
           std::format("connection {}: {} is not a buffer its shader reads",
@@ -917,20 +893,31 @@ void Schedule::check_readers(const Connection &connection,
   }
 }
 
+// Why nothing comes from a node in error, as what reads it says after its own words, so
+// a fault of one node is not read as one of the wire (A02); empty for a node that runs.
+std::string Schedule::in_error(const Bound &writer) const {
+  return writer.errors.empty() ? std::string()
+                               : std::format(", as {} is in error", writer.node->name);
+}
+
 // Each buffer a shader reads is joined by a connection or filled by its C++, and not by
-// both, unless the connection is from itself.
+// both, unless the connection is from itself. What the C++ of a node whose bind was cut
+// short would have filled is unknown, and its error says what cut it.
 void Schedule::check_loose_reads() {
   for (Bound &bound : _bound)
     for (const Field &field : bound.fields) {
-      if (!field.buffer() || field.access != Access::read)
+      if (!field.buffer() || field.access != Access::read || !bound.whole())
         continue;
       const Connection *const connection = connection_of(bound.node->name, field.name);
       const bool uploaded = bound.uploads_to(field.name);
       const std::vector<std::string> writers =
           connection || uploaded
               ? std::vector<std::string>()
-              : writers_alike(
-                    _bound, bound, field, std::bind_front(&Schedule::loose, this));
+              : offered(
+                    bound.node->name,
+                    false,
+                    writers_alike(
+                        _bound, bound, field, std::bind_front(&Schedule::loose, this)));
       const std::string reader = std::format("{}.{}", bound.node->name, field.name);
       if (!connection && !uploaded && writers.empty())
         bound.errors.push_back(
@@ -955,14 +942,21 @@ void Schedule::check_loose_reads() {
 }
 
 // Each buffer C++ fills at a port no shader of its node holds is joined by a connection.
+// Shaders that did not load hold what nobody knows, so nothing is said of theirs.
 void Schedule::check_loose_uploads() {
   for (Bound &bound : _bound)
     for (const Bound::Written &written : bound.uploads) {
-      if (bound.field(written.port) || written.count == 0 ||
+      if (bound.field(written.port) || written.count == 0 || bound.shaders_unread() ||
           connection_of(bound.node->name, written.port))
         continue;
-      const std::vector<std::string> readers = readers_alike(
-          _bound, bound, written.element, true, std::bind_front(&Schedule::loose, this));
+      const std::vector<std::string> readers =
+          offered(bound.node->name,
+                  true,
+                  readers_alike(_bound,
+                                bound,
+                                written.element,
+                                true,
+                                std::bind_front(&Schedule::loose, this)));
       bound.errors.push_back(
           readers.empty()
               ? std::format("the operator writes {}, which nothing reads: connect it to "
@@ -1034,16 +1028,19 @@ void Schedule::check_images() {
                         connection->name));
     }
     for (const Bound::Filled &filled : bound.textures) {
-      if (bound.field(filled.port) || connection_of(bound.node->name, filled.port))
+      if (bound.field(filled.port) || bound.shaders_unread() ||
+          connection_of(bound.node->name, filled.port))
         continue;
       // The Textures of other nodes that sample nothing yet, each as node.port: the
       // first is the line's reader, as a Texture takes one image, and the rest follow.
-      std::vector<std::string> readers;
+      std::vector<Alike> sampling;
       for (const Bound &reader : _bound)
         for (const Field &in : reader.fields)
           if (&reader != &bound && in.texture() && !reader.fills(in.name) &&
               loose(reader, in.name))
-            readers.push_back(std::format("{}.{}", reader.node->name, in.name));
+            sampling.push_back({.node = reader.node->name, .port = in.name});
+      const std::vector<std::string> readers =
+          offered(bound.node->name, true, std::move(sampling));
       bound.errors.push_back(
           readers.empty()
               ? std::format("the operator fills image {}, which nothing samples: connect "
@@ -1075,7 +1072,8 @@ void Schedule::check_images() {
                         image.port,
                         image.format,
                         format_names(true)));
-      else if (!bound.fills(image.port) && image.port != bound.output && !stored)
+      else if (bound.whole() && !bound.fills(image.port) && image.port != bound.output &&
+               !stored)
         bound.errors.push_back(std::format("image {}={}: neither its operator fills, "
                                            "its draw renders nor its dispatch stores an "
                                            "image {}",
@@ -1099,6 +1097,96 @@ void Schedule::check_inputs(const Connection &connection) {
                       connection.name,
                       connection.from.node,
                       to.port));
+  }
+}
+
+// The nodes that run after this one, or before it, over the connections, itself among
+// them: a wire back from one of them would close a cycle, which order refuses.
+std::set<std::string_view> Schedule::chained(std::string_view node, bool after) const {
+  std::set<std::string_view> found{node};
+  for (std::vector<std::string_view> next{node}; !next.empty();) {
+    const std::string_view at = next.back();
+    next.pop_back();
+    for (auto port = _joined.lower_bound({at, {}});
+         port != _joined.end() && port->first.first == at;
+         ++port) {
+      const Connection &wire = *port->second;
+      if (wire.from.view())
+        continue;
+      for (const Endpoint &to : wire.to) {
+        // A reader of the frame before runs before its writer.
+        const std::string_view first = to.before ? to.node : wire.from.node;
+        const std::string_view then = to.before ? wire.from.node : to.node;
+        if ((after ? first : then) == at && found.insert(after ? then : first).second)
+          next.push_back(after ? then : first);
+      }
+    }
+  }
+  return found;
+}
+
+// The ports found alike as a line may name them to join a port of the node, which it
+// writes or reads, each as node.port: none that would close a cycle, which the line would
+// be refused for (A02), and those likely not meant last.
+std::vector<std::string>
+Schedule::offered(std::string_view node, bool writes, std::vector<Alike> found) const {
+  if (found.empty())
+    return {};
+  const std::set<std::string_view> wrong_way = chained(node, !writes);
+  std::erase_if(found, [&](const Alike &each) { return wrong_way.contains(each.node); });
+  std::ranges::stable_partition(found, [](const Alike &each) { return !each.last; });
+  std::vector<std::string> named;
+  for (const Alike &each : found)
+    named.push_back(std::format("{}.{}", each.node, each.port));
+  return named;
+}
+
+// An image written, an object or a varying, loose, and the loose ports of other nodes
+// holding it the other way round: an image reaches a Texture, whatever its format, and an
+// object one of its type, as a connection checks them. A draw's depth is an image only
+// while the draw goes into one, and its color is the one likely meant.
+void Schedule::join_alike() {
+  const auto depth = [](const NodePort &port) {
+    return port.holds == depth_test_type || port.holds == depth_write_type;
+  };
+  const auto into_image = [&](const NodePort &port) {
+    const Bound &draw = *find(port.node);
+    return draw.drawn || (draw.fragment && draw.fragment->drawn);
+  };
+  // A port that may join one alike: a buffer's are found as its fields are weighed, and
+  // nothing but an image joins what holds no name.
+  const auto joins = [&](const NodePort &port) {
+    return !port.joined && port.kind != "buffer" &&
+           (port.kind == "image" || !port.holds.empty()) &&
+           (!depth(port) || into_image(port));
+  };
+  // What both ends of a join share: their kind, and what the reader holds.
+  using Shared = std::pair<std::string_view, std::string_view>;
+  const auto shared = [](const NodePort &port) {
+    return Shared(port.kind,
+                  port.writes && port.kind == "image" ? texture_type
+                                                      : std::string_view(port.holds));
+  };
+  // The loose ports by what they share, in the ports' order, so each looks among those
+  // alike alone, however many ports the view holds.
+  std::map<Shared, std::vector<const NodePort *>> written;
+  std::map<Shared, std::vector<const NodePort *>> read;
+  for (const NodePort &port : _ports)
+    if (joins(port))
+      (port.writes ? written : read)[shared(port)].push_back(&port);
+  for (NodePort &port : _ports) {
+    if (!joins(port))
+      continue;
+    const auto &others = port.writes ? read : written;
+    const auto found = others.find(shared(port));
+    if (found == others.end())
+      continue;
+    std::vector<Alike> alike;
+    for (const NodePort *const other : found->second)
+      if (other->node != port.node)
+        alike.push_back(
+            {.node = other->node, .port = other->name, .last = depth(*other)});
+    port.alike = offered(port.node, port.writes, std::move(alike));
   }
 }
 
@@ -1127,8 +1215,11 @@ void Schedule::list_ports() {
         NodePort &port = add(field.name, "buffer", writes(field.access), field.type);
         port.joined = port.joined || (!port.writes && bound.uploads_to(field.name));
         if (!port.joined)
-          port.alike = port.writes ? readers_alike(_bound, bound, field, false, loose)
-                                   : writers_alike(_bound, bound, field, loose);
+          port.alike =
+              offered(bound.node->name,
+                      port.writes,
+                      port.writes ? readers_alike(_bound, bound, field, false, loose)
+                                  : writers_alike(_bound, bound, field, loose));
       } else if (field.texture() || field.image() || field.depth()) {
         // An Image is what the dispatch stores into, as make_targets has it: its field
         // holds the image's handle, which the block only reads. A depth is the draw's.
@@ -1138,7 +1229,9 @@ void Schedule::list_ports() {
       if (!bound.field(filled.port) && filled.count != 0)
         if (NodePort &port = add(filled.port, "buffer", true, filled.element.type);
             !port.joined)
-          port.alike = readers_alike(_bound, bound, filled.element, true, loose);
+          port.alike = offered(bound.node->name,
+                               true,
+                               readers_alike(_bound, bound, filled.element, true, loose));
     for (const Bound::Filled &filled : bound.textures)
       if (!bound.field(filled.port))
         add(filled.port, "image", true, filled.format ? filled.format->name : "");
@@ -1155,7 +1248,7 @@ void Schedule::list_ports() {
       for (const Varying &varying : bound.stage(fragment_stage).inputs())
         add(varying.name, "varying", false, varying_type(varying));
   }
-  join_alike(_ports);
+  join_alike();
   list_values(_bound, _ports);
 }
 

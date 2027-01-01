@@ -382,7 +382,7 @@ void cases(Bench &bench) {
     constexpr std::size_t copies = 30;
     constexpr std::size_t shown_failures = 12;
     const std::filesystem::path build = build_folder(rows);
-    const std::filesystem::path file = rows.root() / "damaged.spv";
+    const std::filesystem::path file = rows.root() / "Copy.comp.spv";
     std::size_t failed = 0;
     std::size_t tried = 0;
     for (const std::filesystem::path &shader : shaders(rows, false)) {
@@ -401,7 +401,7 @@ void cases(Bench &bench) {
           rows.skip();
         } catch (const std::runtime_error &refused) {
           rows.skip();
-          if (std::string_view(refused.what()).find(file.string()) !=
+          if (std::string_view(refused.what()).find(file.stem().string()) !=
               std::string_view::npos)
             continue;
           if (++failed <= shown_failures)

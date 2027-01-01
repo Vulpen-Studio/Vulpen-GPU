@@ -370,16 +370,9 @@ public:
   }
 
 private:
-  // Its shaders named but not read, as when one failed to load, which the node's error
-  // says: what they hold is unknown, so no port is said to be missing from them, as that
-  // would ask for a change to code that may be right (A02).
-  bool shaders_unread() const {
-    return !_bound.shaders_named.empty() && !_bound.loaded();
-  }
-
   std::uint32_t value_offset(std::string_view name, std::string_view type) override {
     const Field *const field = _bound.field(name);
-    if (!field && shaders_unread())
+    if (!field && _bound.shaders_unread())
       return 0;
     if (!field || field->buffer()) {
       _bound.errors.push_back(std::format(
@@ -389,10 +382,10 @@ private:
     }
     if (field->type != type) {
       _bound.errors.push_back(
-          std::format("the operator sets {} as a {}, but the shader declares a {}",
+          std::format("the operator sets {} as {}, but the shader declares {}",
                       name,
-                      type,
-                      field->type));
+                      with_article(type),
+                      with_article(field->type)));
       return 0;
     }
     _bound.set_by_operator.emplace(name);
@@ -403,7 +396,7 @@ private:
     const Field *const field = _bound.field(name);
     if (field && field->buffer())
       check_element(*field, "reads", element);
-    else if (field || !shaders_unread())
+    else if (field || !_bound.shaders_unread())
       _bound.errors.push_back(std::format(
           "the operator reads back {}, which is not a buffer of its shader", name));
     _bound.readbacks.emplace_back(name);
@@ -418,7 +411,7 @@ private:
                              std::uint32_t count) override {
     const Field *const field = _bound.field(name);
     Field written = written_field(name, element);
-    if (!field && count == 0 && !shaders_unread())
+    if (!field && count == 0 && !_bound.shaders_unread())
       _bound.errors.push_back(
           std::format("the operator writes {}, which no shader of its node holds; give "
                       "it room, node.upload<T>(\"{}\", count), for a connection to take "
@@ -482,6 +475,7 @@ private:
     _bound.read_by_operator.try_emplace(std::string(name));
     if (const Param *const param = _bound.param(name))
       return param->value;
+    _bound.misread = true;
     _bound.errors.push_back(
         std::format("the operator reads param {}, which the node does not set", name));
     return {};
@@ -489,9 +483,11 @@ private:
 
   void param_read_as(std::string_view name, std::string_view type, bool valid) override {
     _bound.read_by_operator.insert_or_assign(std::string(name), std::string(type));
-    if (const Param *const param = _bound.param(name); param && !valid)
+    if (const Param *const param = _bound.param(name); param && !valid) {
+      _bound.misread = true;
       _bound.errors.push_back(
-          std::format("param {} = {} is not a {}", name, param->value, type));
+          std::format("param {} = {} is not {}", name, param->value, with_article(type)));
+    }
   }
 
   // The writer binds before its readers, so the object exists before any reads it. One
@@ -571,10 +567,12 @@ private:
     else if (!held && writer && writer->unbuilt) // check_connections says it waits
       return stand_in(kind);
     else if (!held)
-      _bound.errors.push_back(std::format("connection {}: {} gives no C++ output {}",
-                                          connection->name,
-                                          connection->from.node,
-                                          connection->from.port));
+      _bound.errors.push_back(
+          std::format("connection {}: {} gives no C++ output {}{}",
+                      connection->name,
+                      connection->from.node,
+                      connection->from.port,
+                      writer ? _schedule.in_error(*writer) : std::string()));
     else if (!held->holds(kind))
       _bound.errors.push_back(
           std::format("input {} is a {} of {} bytes, but {} writes a {} of {} bytes",
@@ -909,16 +907,20 @@ Bound Schedule::bind(const Node &node,
   const std::string *const saved = replaced ? nullptr : saved_after_build(bound);
   if (saved)
     bound.warnings.push_back(
-        std::format("runs the code built before {} was saved: its build failed, or has "
-                    "not run since",
-                    *saved));
+        std::format("runs the code built before {} was saved: {}",
+                    *saved,
+                    waits ? "the live build builds it again, and says why if it cannot"
+                          : "its build failed, or has not run since"));
   if (bound.op) {
     Binder binder(*this, bound, replaced);
     try {
       const Log::Speaking speaking(_wiring.log, {_name, bound.node->name, bound.log});
       bound.op->bind(binder);
     } catch (const std::exception &failure) {
-      bound.errors.emplace_back(failure.what());
+      // Of a param refused before it, its error says the cause, and this may be of the
+      // zeros handed in its place (A02).
+      if (!bound.misread)
+        bound.errors.emplace_back(failure.what());
       bound.cut_short = true;
     }
   }
@@ -1122,16 +1124,31 @@ void Schedule::end_operator(Bound &bound) {
 // param of a node inside it, as `command-line.host`, that node's; and a connection's end
 // at a node whose operator read the view as it bound, as it may ask for that port once a
 // connection names it, but not one that asked after single ports alone. A buffer its
-// shader only reads, its C++ may fill, and so write.
-void Schedule::check(const View &view) const {
-  for (const Node &node : view.nodes)
+// shader only reads, its C++ may fill, and so write. What it gives is the first node
+// named that it could not check for an error of its own, which the line's answer names,
+// as any word goes into such a node (A02, RV10); empty for none.
+std::string Schedule::check(const View &view) const {
+  std::string unchecked;
+  const auto stands = [&](std::string_view node) {
+    const auto found = _places.find(node);
+    if (unchecked.empty() && found != _places.end() && !checkable(node) &&
+        !_bound[found->second].errors.empty() && !_bound[found->second].only_waits())
+      unchecked = node;
+  };
+  for (const Node &node : view.nodes) {
     if (const Bound *const bound = checkable(node.name))
       check_params(node, *bound);
+    stands(node.name);
+  }
   for (const Connection &connection : view.connections) {
     check_end(view, connection, connection.from);
-    for (const Endpoint &end : connection.to)
+    stands(connection.from.node);
+    for (const Endpoint &end : connection.to) {
       check_end(view, connection, end);
+      stands(end.node);
+    }
   }
+  return unchecked;
 }
 
 // The node bound whole and not saved since it was built, so its bind listed every port
@@ -1155,7 +1172,7 @@ void Schedule::check_params(const Node &node, const Bound &bound) const {
     if (stored || (param.key == bound.output && connection_of(node.name, param.key))) {
       const std::string wrong = missized(param, stored ? Fill::store : Fill::draw);
       if (!wrong.empty())
-        fail("{}", wrong);
+        fail("node {}: {}", node.name, wrong);
       continue;
     }
     const auto value = std::ranges::find_if(
@@ -1168,12 +1185,31 @@ void Schedule::check_params(const Node &node, const Bound &bound) const {
            port_names(values),
            as_word(node.name, param));
     if (!(*value)->holds.empty() && !write_value(param.value, (*value)->holds, nullptr))
-      fail("param {} = {} is not a {}", param.key, param.value, (*value)->holds);
+      fail("node {}: param {} = {} is not {}",
+           node.name,
+           param.key,
+           param.value,
+           with_article((*value)->holds));
   }
 }
 
+// Whether the reader may take what a port holds the frame before; so too where the
+// writer is not bound whole, as its next bind says.
+bool Schedule::reads_before(const Endpoint &from, const Bound &reader) const {
+  if (from.view() || !holds_stage(*reader.node, compute_stage))
+    return false;
+  const Bound *const writer = checkable(from.node);
+  if (!writer)
+    return true;
+  const Field *const field = writer->field(from.port);
+  return field && field->buffer() && writes(field->access) &&
+         field->type != draw_count_type;
+}
+
 // One end of a connection: a port its node writes, or C++ fills, for the writer, and one
-// it has at all for a reader.
+// its shader or C++ reads for a reader, which a buffer a shader changes in place is too.
+// A reader of the frame before is a dispatch, and what it reads a buffer a shader writes,
+// as check_before says why.
 void Schedule::check_end(const View &view,
                          const Connection &connection,
                          const Endpoint &end) const {
@@ -1191,8 +1227,19 @@ void Schedule::check_end(const View &view,
     ports.push_back(&each);
   const auto port = std::ranges::find_if(
       ports, [&](const NodePort *each) { return each->name == end.port; });
-  if (port != ports.end() && (!writes || (*port)->writes || node->uploads_to(end.port)))
+  const Field *const field = node->field(end.port);
+  const bool read =
+      port != ports.end() &&
+      (!(*port)->writes || (field && field->buffer() && reads(field->access)));
+  if (port != ports.end() &&
+      (writes ? (*port)->writes || node->uploads_to(end.port) : read)) {
+    if (end.before && !reads_before(connection.from, *node))
+      fail("connection {}: {} would read the frame before, which only a dispatch does, "
+           "from a buffer a shader writes",
+           connection.name,
+           end.text());
     return;
+  }
   const std::vector<const NodePort *> values = listed_ports(_ports, end.node, true);
   const auto param = std::ranges::find(values, end.port, &NodePort::name);
   if (param == values.end())
@@ -1205,7 +1252,8 @@ void Schedule::check_end(const View &view,
                         end.node,
                         end.port)
       : port == ports.end() ? "names no port of its node"
-                            : "is a port its node reads, not one it writes";
+      : writes              ? "is a port its node reads, not one it writes"
+                            : "is a port its node writes, not one it reads";
   std::erase_if(ports, [&](const NodePort *each) { return each->writes != writes; });
   fail("connection {}: {} {}; the ports {} {} are {}",
        connection.name,
@@ -1214,6 +1262,29 @@ void Schedule::check_end(const View &view,
        end.node,
        writes ? "writes" : "reads",
        port_names(ports));
+}
+
+// What its nodes' code had of a build, as bind found it, which the run's last line says.
+std::vector<std::string> Schedule::failings(bool built) const {
+  std::vector<std::string> said;
+  const std::string view = _name.empty() ? std::string() : std::format("{}: ", _name);
+  for (const Bound &bound : _bound)
+    if (built && (bound.only_waits() || saved_since_built(bound)))
+      continue;
+    else if (!bound.errors.empty() && bound.only_waits())
+      said.push_back(std::format(
+          "{}node {} never ran, as the build it waits for {}",
+          view,
+          bound.node->name,
+          _wiring.modules.build_failed(_view.name) ? "failed" : "had not ended"));
+    else if (!bound.errors.empty())
+      said.push_back(std::format("{}node {} is in error", view, bound.node->name));
+    else if (const std::string *saved = saved_after_build(bound))
+      said.push_back(std::format("{}node {} ran the code built before {} was saved",
+                                 view,
+                                 bound.node->name,
+                                 *saved));
+  return said;
 }
 
 bool Schedule::pressed() const {

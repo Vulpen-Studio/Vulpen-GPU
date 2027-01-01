@@ -836,7 +836,9 @@ public:
   std::vector<std::string> beside(std::string_view) override {
     return {};
   }
-  void check(std::string_view, const View &) override {}
+  std::string check(std::string_view, const View &) override {
+    return {};
+  }
   void begin_step(std::string_view, std::string_view) override {}
   std::string end_step(std::optional<Groups>) override {
     return {};

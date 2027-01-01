@@ -1357,9 +1357,9 @@ bool Views::previewed(std::string_view name) const {
                              [&](const auto &pair) { return pair.second == name; });
 }
 
-void Views::check(std::string_view name, const View &view) {
-  if (const Hosted *const found = hosted(name); found && found->schedule)
-    found->schedule->check(view);
+std::string Views::check(std::string_view name, const View &view) {
+  const Hosted *const found = hosted(name);
+  return found && found->schedule ? found->schedule->check(view) : std::string();
 }
 
 // An edit that leaves the view unable to unfold, or naming a view that cannot be hosted,

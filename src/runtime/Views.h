@@ -173,7 +173,7 @@ private:
   bool needs(const Hosted &then, const Hosted &first);
   // Said once as it begins: an ask refused the frame before too was said then.
   void refusing(std::string_view from, std::string_view name);
-  void check(std::string_view name, const View &view) override;
+  std::string check(std::string_view name, const View &view) override;
   void write(std::string_view name) override;
   bool unread(std::string_view name) override;
   std::vector<std::string> names() override;

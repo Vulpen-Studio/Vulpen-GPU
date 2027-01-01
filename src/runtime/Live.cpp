@@ -175,6 +175,7 @@ public:
     _started = Clocks::steady();
     _failure.clear();
     _failed.clear();
+    _said.clear();
     _thread =
         std::jthread([this, targets = std::move(targets), roots = std::move(roots)] {
           // A build that cannot take the lock fails, naming why, rather than ending the
@@ -196,6 +197,10 @@ public:
               if (Shell::run(command(target, std::exchange(first, false))) != 0)
                 _failed.push_back(target);
             }
+            // Under the lock still, as the next build in this tree, another run's, writes
+            // its own lines over these once it is let go (A02).
+            if (!first)
+              _said = Files::text(_log_file);
           } catch (const std::exception &failure) {
             _failure = failure.what();
             _failed = targets;
@@ -224,7 +229,7 @@ public:
     return _failed;
   }
   std::string said() const {
-    return _failure.empty() ? Files::text(_log_file) : _failure;
+    return _failure.empty() ? _said : _failure;
   }
   std::chrono::duration<double> took() const {
     return Clocks::steady() - _started;
@@ -327,6 +332,7 @@ private:
   // The thread's, read once _finished says it is done.
   std::vector<std::string> _failed;
   std::string _failure;
+  std::string _said; // what the targets printed, as the log file held it then
   std::jthread _thread;
 };
 

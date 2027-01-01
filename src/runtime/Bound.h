@@ -262,12 +262,12 @@ disagreements(const Field &cpp, const Field &glsl, std::string_view verb) {
           member.name));
     else if (named->type != member.type || named->offset != member.offset)
       found.push_back(std::format(
-          "{}: member {} is a {} at byte {} in C++, but a {} at byte {} in the shader",
+          "{}: member {} is {} at byte {} in C++, but {} at byte {} in the shader",
           glsl.name,
           member.name,
-          named->type,
+          with_article(named->type),
           named->offset,
-          member.type,
+          with_article(member.type),
           member.offset));
   }
   for (const Field &member : cpp.members)
@@ -291,6 +291,15 @@ inline void smooth(float &smoothed, float &last, bool &known, float took) {
   smoothed = known ? smoothed + (took - smoothed) * smoothing : took;
   known = true;
 }
+
+// A loose port that holds what another reads or writes, which a line joining the two
+// would name. last: one a wire may start at, but not what a person likely means: a buffer
+// its node changes in place or reads back for itself, or a draw's depth beside its color.
+struct Alike {
+  std::string_view node;
+  std::string_view port;
+  bool last = false;
+};
 
 struct Runs; // baseclasses/Passes.h
 
@@ -393,6 +402,9 @@ struct Bound {
   // Its operator's bind ended in a throw, so what it would have asked for after is
   // unknown.
   bool cut_short = false;
+  // A param its operator read was refused, unset or not of the type it asked for, so what
+  // its bind threw after may be of the zeros it was handed, which nobody typed.
+  bool misread = false;
   // Its operator read the view as it bound, or asked what a connection joins, so it binds
   // again at every edit of the view.
   bool asked_view = false;
@@ -445,6 +457,12 @@ struct Bound {
 
   bool loaded() const {
     return !shaders.empty();
+  }
+  // Its shaders named but not read, as when one failed to load, which its error says:
+  // what they hold is unknown, so no port is said to be missing from them, as that would
+  // ask for a change to code that may be right (A02).
+  bool shaders_unread() const {
+    return !shaders_named.empty() && !loaded();
   }
   // Whether its errors only wait for a build, its own or a writer's, so it says them
   // quietly, as the build says why if it cannot.

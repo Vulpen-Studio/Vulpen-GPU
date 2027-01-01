@@ -676,6 +676,10 @@ private:
   // Why the run ends with 1, said as it ends: work an ending nobody answered set aside,
   // or lost.
   std::vector<std::string> _failing;
+  // A quit ended the run while the live build ran, and that build ended well: what waited
+  // for it is no failing, as the person went on and the next run runs it. A run that
+  // ended its --frames gave them on the old code, which is one.
+  bool _built_at_quit = false;
   // Every view's, in the order a frame runs them; the passes are gathered only when a
   // schedule changed, so a frame allocates nothing for them (CPP10).
   std::vector<Pass> _passes;
@@ -865,7 +869,7 @@ int Runtime::ended() {
   if (const std::optional<std::string> &line = _commands.refused_piped())
     why.push_back(std::format("a piped line was refused: {}", *line));
   for (const Schedule *const schedule : _views->schedules())
-    std::ranges::move(schedule->failings(), std::back_inserter(why));
+    std::ranges::move(schedule->failings(_built_at_quit), std::back_inserter(why));
   return why.empty() ? 0 : failed(1, joined(why, "; "));
 }
 
@@ -1159,12 +1163,19 @@ void Runtime::loop() {
 // With no window, the live build the run ended in is waited for here, so a short run, as
 // a script's, says why the code it ran was old, as a long one says it live; a window
 // goes at once instead, as it would hang. A failure while files moved, as the first
-// build of a view run.sh failed on, ran the old code all the same.
+// build of a view run.sh failed on, ran the old code all the same. The modules hear how
+// it ended, so the run's last line says of a node that waited whether it failed.
 void Runtime::ended_build() {
   _log.write(Level::warn, Tag::mod, "a build runs: vulpen ends once it does");
   while (_live->building())
     std::this_thread::sleep_for(build_poll);
   const Live::Build build = _live->poll();
+  _modules.building(false);
+  _modules.builds_ended(_live->built(),
+                        _live->failed(),
+                        build == Live::Build::unsettled,
+                        Modules::builds_loadable());
+  _built_at_quit = build == Live::Build::succeeded && _commands.quitting();
   if (build == Live::Build::failed || build == Live::Build::unsettled)
     _log.write(Level::error,
                Tag::mod,

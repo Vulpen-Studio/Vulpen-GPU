@@ -300,7 +300,7 @@ a build found the headers its own again; wave: cooks false, runs true; probe: co
 bound, as a build writes it; wave: cooks false, runs true; probe: cooks false, runs true; views that waited [wave]
 bound, as a build wrote it against other engine headers; wave: cooks false, runs true; probe: cooks false, runs true; views that waited [wave]
 not bound yet, as a build writes it; wave: waits, "waits for its view's build to end, which writes its shaders"; probe: waits, "connection values: waits for wave, which the live build builds"; views that waited [wave]
-not bound yet, as a build wrote it against other engine headers; wave: left out, "its shaders were built against other engine headers than this vulpen's: quit restart builds the engine and runs it"; probe: left out, "connection values: nothing writes it"; views that waited [wave]
+not bound yet, as a build wrote it against other engine headers; wave: left out, "its shaders were built against other engine headers than this vulpen's: quit restart builds the engine and runs it"; probe: left out, "connection values: nothing writes it, as wave is in error"; views that waited [wave]
 that build ended; wave: cooks false, runs true; probe: cooks false, runs true; views that waited []
 the build ended; wave: cooks false, runs true; probe: cooks false, runs true; views that waited []
 the device goes -> done
@@ -327,18 +327,18 @@ what it includes gone: node wave: cooks false, runs true
 
 ## Schedule.cpp/a param that sizes an image
 mistakes 1 param set paint color abc -> ""
-mistakes 1 param set paint color abc: said {!!!} param color = abc: a draw's image's size is its width and height in pixels, as 256,256
+mistakes 1 param set paint color abc: said {!!!} node paint: param color = abc: a draw's image's size is its width and height in pixels, as 256,256
 mistakes 2 param set paint color 100000,16 -> ""
-mistakes 2 param set paint color 100000,16: said {!!!} param color = 100000,16: past the 16384 by 16384 pixels this GPU makes an image of
+mistakes 2 param set paint color 100000,16: said {!!!} node paint: param color = 100000,16: past the 16384 by 16384 pixels this GPU makes an image of
 mistakes 3 param set paint color 32,16 -> "set paint's color to 32,16\n"
 mistakes 3 param set paint color 32,16: said {mem} paint: paint.color: 32 by 16 pixels of R8G8B8A8_UNORM, which it draws
 the device goes -> done
 triangle-compute 1 param set raster canvas abc -> ""
-triangle-compute 1 param set raster canvas abc: said {!!!} param canvas = abc: an Image's size is its width and height in pixels, as 256,256
+triangle-compute 1 param set raster canvas abc: said {!!!} node raster: param canvas = abc: an Image's size is its width and height in pixels, as 256,256
 triangle-compute 2 param set raster canvas 100000,16 -> ""
-triangle-compute 2 param set raster canvas 100000,16: said {!!!} param canvas = 100000,16: past the 16384 by 16384 pixels this GPU makes an image of
+triangle-compute 2 param set raster canvas 100000,16: said {!!!} node raster: param canvas = 100000,16: past the 16384 by 16384 pixels this GPU makes an image of
 triangle-compute 3 param set raster canvas 16,100000 -> ""
-triangle-compute 3 param set raster canvas 16,100000: said {!!!} param canvas = 16,100000: past the 16384 by 16384 pixels this GPU makes an image of
+triangle-compute 3 param set raster canvas 16,100000: said {!!!} node raster: param canvas = 16,100000: past the 16384 by 16384 pixels this GPU makes an image of
 triangle-compute 4 param set raster canvas 16384,16 -> "set raster's canvas to 16384,16\n"
 triangle-compute 4 param set raster canvas 16384,16: said {mem} raster: raster.canvas: 16384 by 16 pixels of R8G8B8A8_UNORM, which it stores into
 triangle-compute 5 param set raster canvas 16,16384 -> "set raster's canvas to 16,16384\n"
@@ -1201,7 +1201,7 @@ mistakes: after them, node both: cooks true, runs true
 mistakes: after them, node brush: warns, "draws nothing yet, as its folder holds no .frag: new brush/Brush.frag writes one, or connect its outputs to the inputs of a node whose folder holds a lone .frag"
 mistakes: after them, node draw: left out, "values: a draw's shaders only read buffers; declare it readonly"
 mistakes: after them, node dyed: warns, "r8 samples no image, so it reads black: connect color draw.color dyed.r8"
-mistakes: after them, node dyes: left out, "r8 is R8G8B8A8_UNORM, but the shader stores r8 pixels: image = r8=R8_UNORM fits it"
+mistakes: after them, node dyes: left out, "r8 is R8G8B8A8_UNORM, but the shader stores r8 pixels: node set dyes image=r8=R8_UNORM fits it"
 mistakes: after them, node fill: cooks false, runs true
 mistakes: after them, node frame: cooks true, runs true
 mistakes: after them, node give: cooks true, runs false
@@ -1233,7 +1233,7 @@ mistakes: node both: cooks false, runs true
 mistakes: node brush: warns, "draws nothing yet, as its folder holds no .frag: new brush/Brush.frag writes one, or connect its outputs to the inputs of a node whose folder holds a lone .frag"
 mistakes: node draw: left out, "values: a draw's shaders only read buffers; declare it readonly"
 mistakes: node dyed: warns, "r8 samples no image, so it reads black: connect color draw.color dyed.r8"
-mistakes: node dyes: left out, "r8 is R8G8B8A8_UNORM, but the shader stores r8 pixels: image = r8=R8_UNORM fits it"
+mistakes: node dyes: left out, "r8 is R8G8B8A8_UNORM, but the shader stores r8 pixels: node set dyes image=r8=R8_UNORM fits it"
 mistakes: node fill: cooks false, runs true
 mistakes: node frame: cooks false, runs true
 mistakes: node give: cooks false, runs false
@@ -1365,7 +1365,7 @@ src/tools/tests/mistakes/view.vlp: after them, node both: cooks true, runs true
 src/tools/tests/mistakes/view.vlp: after them, node brush: warns, "draws nothing yet, as its folder holds no .frag: new brush/Brush.frag writes one, or connect its outputs to the inputs of a node whose folder holds a lone .frag"
 src/tools/tests/mistakes/view.vlp: after them, node draw: left out, "values: a draw's shaders only read buffers; declare it readonly"
 src/tools/tests/mistakes/view.vlp: after them, node dyed: warns, "r8 samples no image, so it reads black: connect color draw.color dyed.r8"
-src/tools/tests/mistakes/view.vlp: after them, node dyes: left out, "r8 is R8G8B8A8_UNORM, but the shader stores r8 pixels: image = r8=R8_UNORM fits it"
+src/tools/tests/mistakes/view.vlp: after them, node dyes: left out, "r8 is R8G8B8A8_UNORM, but the shader stores r8 pixels: node set dyes image=r8=R8_UNORM fits it"
 src/tools/tests/mistakes/view.vlp: after them, node fill: cooks false, runs true
 src/tools/tests/mistakes/view.vlp: after them, node frame: cooks true, runs true
 src/tools/tests/mistakes/view.vlp: after them, node give: cooks true, runs false
@@ -1397,7 +1397,7 @@ src/tools/tests/mistakes/view.vlp: node both: cooks false, runs true
 src/tools/tests/mistakes/view.vlp: node brush: warns, "draws nothing yet, as its folder holds no .frag: new brush/Brush.frag writes one, or connect its outputs to the inputs of a node whose folder holds a lone .frag"
 src/tools/tests/mistakes/view.vlp: node draw: left out, "values: a draw's shaders only read buffers; declare it readonly"
 src/tools/tests/mistakes/view.vlp: node dyed: warns, "r8 samples no image, so it reads black: connect color draw.color dyed.r8"
-src/tools/tests/mistakes/view.vlp: node dyes: left out, "r8 is R8G8B8A8_UNORM, but the shader stores r8 pixels: image = r8=R8_UNORM fits it"
+src/tools/tests/mistakes/view.vlp: node dyes: left out, "r8 is R8G8B8A8_UNORM, but the shader stores r8 pixels: node set dyes image=r8=R8_UNORM fits it"
 src/tools/tests/mistakes/view.vlp: node fill: cooks false, runs true
 src/tools/tests/mistakes/view.vlp: node frame: cooks false, runs true
 src/tools/tests/mistakes/view.vlp: node give: cooks false, runs false
@@ -1501,7 +1501,7 @@ mistakes+: after them, node both: cooks true, runs true
 mistakes+: after them, node brush: warns, "draws nothing yet, as its folder holds no .frag: new brush/Brush.frag writes one, or connect its outputs to the inputs of a node whose folder holds a lone .frag"
 mistakes+: after them, node draw: left out, "values: a draw's shaders only read buffers; declare it readonly"
 mistakes+: after them, node dyed: warns, "r8 samples no image, so it reads black: connect color draw.color dyed.r8"
-mistakes+: after them, node dyes: left out, "r8 is R8G8B8A8_UNORM, but the shader stores r8 pixels: image = r8=R8_UNORM fits it"
+mistakes+: after them, node dyes: left out, "r8 is R8G8B8A8_UNORM, but the shader stores r8 pixels: node set dyes image=r8=R8_UNORM fits it"
 mistakes+: after them, node fill: cooks false, runs true
 mistakes+: after them, node frame: cooks false, runs true
 mistakes+: after them, node give: cooks true, runs false
@@ -1532,7 +1532,7 @@ mistakes+: node both: cooks false, runs true
 mistakes+: node brush: warns, "draws nothing yet, as its folder holds no .frag: new brush/Brush.frag writes one, or connect its outputs to the inputs of a node whose folder holds a lone .frag"
 mistakes+: node draw: left out, "values: a draw's shaders only read buffers; declare it readonly"
 mistakes+: node dyed: warns, "r8 samples no image, so it reads black: connect color draw.color dyed.r8"
-mistakes+: node dyes: left out, "r8 is R8G8B8A8_UNORM, but the shader stores r8 pixels: image = r8=R8_UNORM fits it"
+mistakes+: node dyes: left out, "r8 is R8G8B8A8_UNORM, but the shader stores r8 pixels: node set dyes image=r8=R8_UNORM fits it"
 mistakes+: node fill: cooks false, runs true
 mistakes+: node frame: cooks false, runs true
 mistakes+: node give: cooks false, runs false

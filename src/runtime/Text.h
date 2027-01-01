@@ -66,6 +66,12 @@ inline std::vector<std::string_view> words_in(std::string_view line) {
   return words;
 }
 
+// A type's name after its article, as an error says what a value is none of: an int, an
+// Image, and a uint, as it is read aloud.
+inline std::string with_article(std::string_view name) {
+  return std::string(name.find_first_of("aeioAEIO") == 0 ? "an " : "a ").append(name);
+}
+
 // A word without the quotes around it, as a path in quotes holds them; any other as it
 // is.
 inline std::string_view unquoted(std::string_view word) {

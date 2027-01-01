@@ -420,6 +420,11 @@ Field describe_buffer(const Module &module, Field field, std::uint32_t block) {
   return field;
 }
 
+// A field of a type no pass block holds: the shader's own mistake, not its file's.
+struct Untaken : std::runtime_error {
+  using std::runtime_error::runtime_error;
+};
+
 Field describe(const Module &module, const Member &member, std::uint32_t type_id) {
   const std::vector<std::uint32_t> &type = module.types.at(type_id);
   if (type[0] == spirv::op_type_pointer &&
@@ -431,10 +436,11 @@ Field describe(const Module &module, const Member &member, std::uint32_t type_id
       name == depth_write_type)
     return {.name = member.name, .type = name, .offset = member.offset};
   if (value_bytes(module, type_id) == 0)
-    fail("pass block field {} has a type this build cannot set yet: use "
-         "float, int, uint, a vector of them, a buffer, a Texture, an Image, "
-         "a DepthTest or a DepthWrite",
-         member.name);
+    throw Untaken(std::format(
+        "its pass block's field {} is of a type none takes, as an array, a matrix and a "
+        "struct are: use float, int, uint, a vector of them, a buffer, a Texture, an "
+        "Image, a DepthTest or a DepthWrite",
+        member.name));
   return {
       .name = member.name, .type = glsl_name(module, type_id), .offset = member.offset};
 }
@@ -552,11 +558,15 @@ std::vector<std::uint32_t> read_words(const std::filesystem::path &spirv) {
 }
 
 // What reflection refuses names no file, as only a damaged file gets there; the file is
-// named here, as the refusals of its words name it (A02).
+// named here, as the refusals of its words name it (A02). A field no pass block takes is
+// a person's to change, so it names the shader they wrote, the SPIR-V's name without its
+// last extension.
 template <class Reflect>
 void naming(const std::filesystem::path &spirv, const Reflect &reflect) {
   try {
     reflect();
+  } catch (const Untaken &refused) {
+    fail("{}: {}", spirv.stem().string(), refused.what());
   } catch (const std::exception &refused) {
     fail("{} is damaged: {}", spirv.string(), refused.what());
   }
