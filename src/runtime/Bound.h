@@ -582,6 +582,14 @@ joining(const View &view, std::string_view writer, std::span<const std::string> 
   return line;
 }
 
+// What a refusal of a param's value adds where a later line of a file moved its node's
+// place on, which the refusal starts with: the line that gave the value.
+inline std::string set_at(const Node &node, const Param &param) {
+  return param.where.empty() || param.where == node.where
+             ? std::string()
+             : std::format(", as {} set it", param.where);
+}
+
 // A param named as a node word, as param set shape vertex_count 6 sets: the line that
 // gives the word it likely meant; empty for any other.
 inline std::string as_word(std::string_view node, const Param &param) {

@@ -277,12 +277,13 @@ user_param(View &view, std::string_view node, std::string_view key) {
   return {*user, std::format("{}.{}", node.substr(user->name.size() + 1), key)};
 }
 
-void set_param(std::vector<Param> &params, std::string_view key, std::string_view value) {
+void set_param(std::vector<Param> &params,
+               std::string_view key,
+               std::string_view value,
+               std::string_view where) {
   const auto found = std::ranges::find(params, key, &Param::key);
-  if (found != params.end())
-    found->value = value;
-  else
-    params.push_back({std::string(key), std::string(value)});
+  Param &param = found != params.end() ? *found : params.emplace_back();
+  param = {std::string(key), std::string(value), std::string(where)};
 }
 
 bool same(const Endpoint &one, const Endpoint &other) {
@@ -587,12 +588,23 @@ void erase_named(std::vector<Entry> &entries,
     fail(none, std::forward<Words>(words)...);
 }
 
+// A connection goes by its own name; a line naming a port of one instead, as a box shows
+// it, is told the name.
 void disconnect(View &view, Arguments arguments, const Around &) {
+  const std::string_view name = arguments.front();
+  const auto joins = [&](const Endpoint &end) { return end.text() == name; };
+  const auto held =
+      std::ranges::find_if(view.connections, [&](const Connection &connection) {
+        return joins(connection.from) || std::ranges::any_of(connection.to, joins);
+      });
   erase_named(view.connections,
               &Connection::name,
-              arguments.front(),
-              "no connection is named {}",
-              arguments.front());
+              name,
+              "no connection is named {}{}",
+              name,
+              held == view.connections.end()
+                  ? std::string()
+                  : std::format("; disconnect {} parts the one it joins", held->name));
 }
 
 // A param set line's value: one in quotes, as one holding a blank, is what they hold, as
@@ -614,12 +626,12 @@ void param_set(View &view, Arguments arguments, const Around &around) {
          arguments[1]);
   if (!view.node(arguments[0]) && user_of(view, arguments[0])) {
     auto [user, key] = user_param(view, arguments[0], arguments[1]);
-    set_param(user.params, key, value);
+    set_param(user.params, key, value, around.where);
     user.where = around.where;
     return;
   }
   Node &node = existing(view, arguments[0]);
-  set_param(node.params, arguments[1], value);
+  set_param(node.params, arguments[1], value, around.where);
   node.where = around.where;
 }
 
@@ -1157,7 +1169,10 @@ void Edits::connect(View &view,
                           "window of no other view"
                         : ", nor is one beside it");
   if (!from.view() && !has_node(view, from.node))
-    fail("connection {} is from {}, which is no node", connection.name, from.node);
+    fail("connection {} is from {}, and {} is no node",
+         connection.name,
+         from.text(),
+         from.node);
   for (const Endpoint &to : connection.to)
     if (to.view())
       fail("connection {} is to {}, but a view's window only leaves it, for "
@@ -1165,7 +1180,10 @@ void Edits::connect(View &view,
            connection.name,
            to.text());
     else if (!has_node(view, to.node))
-      fail("connection {} is to {}, which is no node", connection.name, to.node);
+      fail("connection {} is to {}, and {} is no node",
+           connection.name,
+           to.text(),
+           to.node);
   check_ports(view, connection);
   for (const Endpoint &to : connection.to)
     check_order(view, connection, to);

@@ -166,8 +166,13 @@ used_name(std::string_view use, std::string_view recipe, std::string_view name) 
 struct Param {
   std::string key;
   std::string value;
+  // The file and line that set it, where a file of lines did, which a refusal of its
+  // value names: a later line to its node moves the node's own on. A save leaves it out.
+  std::string where = {};
 
-  bool operator==(const Param &) const = default;
+  bool operator==(const Param &other) const {
+    return key == other.key && value == other.value;
+  }
 };
 
 // The format of an image its C++ fills, as Vulkan names it (VK04): an image word.

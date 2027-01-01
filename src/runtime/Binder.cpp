@@ -485,8 +485,11 @@ private:
     _bound.read_by_operator.insert_or_assign(std::string(name), std::string(type));
     if (const Param *const param = _bound.param(name); param && !valid) {
       _bound.misread = true;
-      _bound.errors.push_back(
-          std::format("param {} = {} is not {}", name, param->value, with_article(type)));
+      _bound.errors.push_back(std::format("param {} = {} is not {}{}",
+                                          name,
+                                          param->value,
+                                          with_article(type),
+                                          set_at(*_bound.node, *param)));
     }
   }
 

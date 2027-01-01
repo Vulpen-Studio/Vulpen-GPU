@@ -694,13 +694,16 @@ void Schedule::check_fields(Bound &bound) const {
         bound.errors.push_back(
             std::format("{} is set both by a param and by the operator", param.key));
       else if (!write_value(param.value, field->type, nullptr))
-        bound.errors.push_back(std::format("param {} = {} is not {}",
+        bound.errors.push_back(std::format("param {} = {} is not {}{}",
                                            param.key,
                                            param.value,
-                                           with_article(field->type)));
+                                           with_article(field->type),
+                                           set_at(*bound.node, param)));
     } else if (!bound.read_by_operator.contains(param.key) && !colors(bound, param.key)) {
-      bound.errors.push_back(std::format(
-          "param {}: nothing reads it{}", param.key, as_word(bound.node->name, param)));
+      bound.errors.push_back(std::format("param {}: nothing reads it{}{}",
+                                         param.key,
+                                         as_word(bound.node->name, param),
+                                         set_at(*bound.node, param)));
     }
   }
   for (const Field &field : bound.fields)
