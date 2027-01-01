@@ -33,6 +33,11 @@ namespace {
 // "For now we see through a glass, darkly; but then face to face: now I know in part; but
 // then shall I know even as also I am known." 1 Corinthians 13:12
 
+// Whether a port makes an image a box can show; a depth is none, as it is no picture.
+bool pictured(const VP::NodePort &port) {
+  return port.kind == "image" && port.writes && port.holds != "DepthWrite";
+}
+
 // The node a previews entry is of: an image's, before its port; a file's, by its folder.
 std::string entry_node(std::string_view entry) {
   return entry.find('/') == std::string_view::npos
@@ -264,7 +269,7 @@ public:
     _made_from = ports.data();
     _made.clear();
     for (const VP::NodePort &port : ports)
-      if (port.kind == "image" && port.writes)
+      if (pictured(port))
         _made.push_back(std::format("{}.{}", port.node, port.name));
     return true;
   }

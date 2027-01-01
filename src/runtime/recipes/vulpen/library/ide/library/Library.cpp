@@ -914,6 +914,10 @@ class Library final : public VP::Operator {
       made += std::format("; a comment at the top of its {} says what it does, and it "
                           "has none yet",
                           VP::manifest_file);
+    // A re-make takes the params as they stand, as it takes the code, which the change of
+    // a defect alone may not have meant (V03).
+    if (again && !node->params.empty())
+      made += "; its params are the node's as they stand";
     made += left_beside(files, *node, target);
     if (part)
       make_part(files, copy, target, view);

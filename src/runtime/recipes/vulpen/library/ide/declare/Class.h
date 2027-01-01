@@ -772,7 +772,8 @@ Binding input_binding(VP::Call &call,
       continue;
     if (each.kind != "object")
       throw std::runtime_error(std::format(
-          "{} is {} a shader reads, not C++: connect declare {} <shader> {} declares it",
+          "{} is {}, which a shader reads and no C++ does: connect declare {} <a .comp, "
+          ".vert or .frag> {} declares it there",
           port,
           each.kind == "image" ? "an image" : "a buffer",
           port,

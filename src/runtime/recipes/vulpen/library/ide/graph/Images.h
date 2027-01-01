@@ -78,7 +78,7 @@ bool makes(VP::Call &call,
   const std::string_view node = VP::port_node(image);
   return node.size() < image.size() &&
          std::ranges::any_of(call.ports(), [&](const VP::NodePort &port) {
-           return port.kind == "image" && port.writes && port.node == node &&
+           return pictured(port) && port.node == node &&
                   port.name == image.substr(node.size() + 1);
          });
 }
@@ -285,7 +285,8 @@ void preview_image(VP::Call &call, const Own &graph) {
         named));
   if (!makes(call, graph.panes, shown, image))
     throw std::runtime_error(
-        std::format("{} is no image a node of {} makes; info <node> lists a node's ports",
+        std::format("{} is no picture a node of {} makes, as a depth is none; info "
+                    "<node> lists a node's ports",
                     image,
                     named));
   // One a box at a time: the box of the level shown holding the node, or the node's own,

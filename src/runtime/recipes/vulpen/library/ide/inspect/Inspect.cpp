@@ -410,6 +410,37 @@ class Inspect final : public VP::Operator {
                                  connection.from.text(),
                                  end.before ? ", the frame before" : ""));
     }
+    info_loose(call, name);
+    std::string inner;
+    for (const VP::Node &each : view.nodes)
+      if (each.name.starts_with(std::format("{}.", name)))
+        inner.append(inner.empty() ? "" : ", ").append(each.name);
+    if (!inner.empty())
+      call.reply(std::format("holds nodes {}", inner));
+  }
+
+  // The ports of a node no connection joins and the values nothing sets, each with what
+  // it holds, which its words do not show: what a connect or a param set names next.
+  static void info_loose(VP::Call &call, std::string_view name) {
+    for (const VP::NodePort &port : call.ports()) {
+      if (port.node != name || port.joined)
+        continue;
+      const std::string held =
+          port.holds.empty() ? std::string() : std::format(" of {}", port.holds);
+      if (port.kind == "value")
+        call.reply(std::format("takes {}, which nothing sets{}{}",
+                               port.name,
+                               port.holds.empty() ? "" : ": a ",
+                               port.holds));
+      else
+        call.reply(std::format("{} {}, which no connection {}: {} {}{}",
+                               port.writes ? "writes" : "reads",
+                               port.name,
+                               port.writes ? "reads" : "gives",
+                               port.kind == "image" || port.kind == "object" ? "an" : "a",
+                               port.kind,
+                               held));
+    }
   }
 
   // A connection in the manifest's words, as its section holds them: what it joins, the
