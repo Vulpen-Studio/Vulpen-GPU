@@ -15,6 +15,10 @@ recipe = command-line
 param  = sticky=ai
 param  = starts=/new
 param  = fixes=fix
+# A first word no command starts is refused with the words commands start with here; these
+# words follow it, as a command of the ide's, typed at the command line alone, is no
+# mistake of spelling.
+param  = apart=the ide has more commands, as graph, panel and mode: ./run.sh starts the ide, and ide: before a line reaches it
 
 # ls lists where the ide's graph is, while the ide runs, as cd answers it: the folder it
 # shows, or the inside of the node it shows.

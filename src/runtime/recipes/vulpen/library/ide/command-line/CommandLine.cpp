@@ -925,6 +925,10 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     _greeting =
         node.sets("greeting") ? node.param<std::string>("greeting") : std::string();
     _greets = true;
+    // The app's words for a first word no command starts, none without them: where a
+    // command of another app of it runs, as the ide's graph does in the ide, which the
+    // refusal, listing the commands there are, cannot know (apart).
+    _apart = node.sets("apart") ? node.param<std::string>("apart") : std::string();
     // A line sent before shows its rest as a ghost only with ghost=yes, none unless set.
     const std::string ghosts =
         node.sets("ghost") ? node.param<std::string>("ghost") : "no";
@@ -2129,10 +2133,18 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
         settle_sent_none();
         return {};
       }
-    } else
+    } else {
+      // Asked before the line runs, as it may register commands or end its view; said
+      // once a run, as a warning is, so a slip of a key is not answered with it each
+      // time.
+      const bool apart = !_apart.empty() && !_apart_said && starts_none(frame, line);
+      _apart_said = _apart_said || apart;
       answer = piped     ? frame.commands().send_piped(address(line), _folder)
                : _window ? frame.commands().send_typed(address(line), _folder)
                          : frame.commands().send_at_terminal(address(line), _folder);
+      if (apart)
+        frame.log(VP::Level::warn, _apart);
+    }
     _followed = false;
     follow(frame);
     // As the port answers it, a line, with the line break a reply ends with.
@@ -2141,6 +2153,23 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
       return {};
     }
     return answer;
+  }
+
+  // Whether a line's first word, past a view it addresses, is no command's first word nor
+  // a sticky one: what is refused as an unknown command, which the app's words follow
+  // (apart). A word=value is refused for what it is, and says so itself.
+  bool starts_none(VP::Cook &frame, std::string_view line) const {
+    if (line_head(line) > 0)
+      return false;
+    std::vector<std::string_view> each = VP::words_in(line);
+    if (!each.empty() && each.front().ends_with(':'))
+      each.erase(each.begin());
+    if (each.empty() || each.front().find('=') != std::string_view::npos)
+      return false;
+    const std::vector<VP::Usage> usages = frame.commands().usages();
+    return std::ranges::none_of(usages, [&](const VP::Usage &usage) {
+      return VP::words_in(usage.usage).front() == each.front();
+    });
   }
 
   // A line naming no view goes to the one lines go to now; a conversation's, as ai #3 a
@@ -5462,7 +5491,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
 
   void command(VP::Call &call) override {
     if (call.is(_help))
-      help(call);
+      help(call, _apart);
     else if (call.is(_complete))
       complete(call);
     else if (call.is(_clear))
@@ -5959,7 +5988,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // second word, as input key; a command named as its group, as quit beside quit force,
   // is the group's row. In the order of their words, so a group reads in one place, and
   // what each does in one column. Words given keep the commands they start, as help view.
-  static void help(VP::Call &call) {
+  static void help(VP::Call &call, std::string_view apart) {
     std::vector<VP::Usage> usages = call.commands().usages();
     const std::span<const std::string_view> given = call.arguments();
     std::erase_if(usages, [&](const VP::Usage &usage) {
@@ -5972,7 +6001,10 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
       for (const std::string_view word : given)
         named.append(named.empty() ? "" : " ").append(word);
       throw std::runtime_error(
-          std::format("no command starts with {}; help alone lists them all", named));
+          std::format("no command starts with {}; help alone lists them all{}{}",
+                      named,
+                      apart.empty() ? "" : ". ",
+                      apart));
     }
     std::ranges::sort(usages, {}, &VP::Usage::usage);
     std::map<std::string_view, std::size_t> begun; // usages a head starts, by its words
@@ -6230,6 +6262,8 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // lines go to, whether it is open, what the last find answered, and the Rect it leaves
   // the host.
   std::string _greeting;  // the app's words for what to type first
+  std::string _apart;     // and for a first word no command starts, its apart param
+  bool _apart_said = false; // they followed such a word this run
   bool _greets = false;   // bound since greet looked whether they show
   bool _greeted = false;  // they had their turn this run
   bool _finder = false;

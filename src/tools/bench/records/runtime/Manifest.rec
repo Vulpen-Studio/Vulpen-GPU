@@ -34,7 +34,7 @@ projects/triangles/triangle-wire/view.vlp: 2 nodes, 1 connections, words #2d9102
 projects/triangles/triangle/view.vlp: 1 nodes, 0 connections, words #65cffc28a26c8a5d; kept [], read from 0 files; 0 folders no node's
 projects/wallpapers/wallpapers/view.vlp: 6 nodes, 1 connections, words #9f99313f04650bf4; kept [], read from 0 files; 0 folders no node's
 projects/wave/view.vlp: 2 nodes, 1 connections, words #9f7751dcb66012ca; kept [], read from 0 files; 0 folders no node's
-src/runtime/recipes/vulpen/cli/view.vlp: 12 nodes, 0 connections, words #a80a650917b55017; kept [agent changes command-line declare editor files inspect library projects search], read from 21 files; 0 folders no node's
+src/runtime/recipes/vulpen/cli/view.vlp: 12 nodes, 0 connections, words #c7bea494524e53bc; kept [agent changes command-line declare editor files inspect library projects search], read from 21 files; 0 folders no node's
 src/runtime/recipes/vulpen/ide/view.vlp: 63 nodes, 70 connections, words #25b09f29b8045b32; kept [bar desks docking docking-marks docking-pointer fill font git-status glyphs hit image join keys list menu menus modes palette panel panes rects stand-ins tooltip viewport], read from 74 files; 0 folders no node's
 src/runtime/recipes/vulpen/library/components/stack/view.vlp: 3 nodes, 0 connections, words #5f64f961654d4bd3; kept [switch switch-tabs], read from 4 files; 0 folders no node's
 src/runtime/recipes/vulpen/library/components/still-image/view.vlp: 3 nodes, 2 connections, words #d1674753a5f18834; kept [image still], read from 4 files; 0 folders no node's
