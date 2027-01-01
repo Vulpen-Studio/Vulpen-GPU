@@ -569,7 +569,8 @@ std::optional<std::uint32_t> state_role(const Weight &weight) {
 // Whether a box's tip has anything to tell of it: a node it holds runs or is left out,
 // or the table holds a row of it.
 bool told(const Weight &weight) {
-  return weight.cooks || weight.runs || !weight.problem.empty() || weight.rows != 0;
+  return weight.cooks || weight.runs || !weight.problem.empty() || weight.rows != 0 ||
+         weight.left_out;
 }
 
 // Text cut at its blanks into rows of the tip, none past width columns, so it shows whole
@@ -624,6 +625,9 @@ void tell_cost(VP_VIEW::Items &tip,
     tip.push_back({.label = std::format("gpu {:.3f} ms a frame, {:.3f} the last frame",
                                         weight.gpu,
                                         weight.gpu_last)});
+  if (weight.left_out && !weight.cooks && !weight.runs)
+    tell_wrapped(
+        tip, "does not run: what view show shows needs it not", width, std::nullopt);
 }
 
 // Under a box's costs, which step of the frame its passes run in, of how many, a row

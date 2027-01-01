@@ -26,6 +26,37 @@ namespace {
 // written every one, I suppose that even the world itself could not contain the books
 // that should be written. Amen." John 21:25
 
+// A header's rows as the compilers read them: no comment, no blank at a row's end and no
+// empty row, so two copies that differ in what people read alone are one contract.
+std::string code_in(std::string_view text) {
+  std::string code;
+  std::string row;
+  const auto end_row = [&] {
+    row.erase(row.find_last_not_of(" \t\r") + 1);
+    if (!row.empty())
+      code.append(row).append("\n");
+    row.clear();
+  };
+  bool quoted = false;
+  for (std::size_t at = 0; at < text.size(); ++at) {
+    if (!quoted && text.substr(at).starts_with("//"))
+      at = std::min(text.find('\n', at), text.size()) - 1;
+    else if (!quoted && text.substr(at).starts_with("/*")) {
+      at = std::min(text.find("*/", at + 2), text.size() - 2) + 1;
+      row.push_back(' ');
+    } else if (text[at] == '\n') {
+      quoted = false;
+      end_row();
+    } else {
+      if (text[at] == '"' && (at == 0 || text[at - 1] != '\\'))
+        quoted = !quoted;
+      row.push_back(text[at]);
+    }
+  }
+  end_row();
+  return code;
+}
+
 // Works on recipe and view folders through the file port: lists recipes, and drops and
 // syncs them. A drop copies files, and then adds nodes, so the view owns its copy from
 // the first edit on (V03).
@@ -1194,7 +1225,8 @@ class Library final : public VP::Operator {
                 shown(view / file),
                 shown(there.parent_path() / *as),
                 *as));
-          if (files.read(there.string()) != files.read((view / file).string()))
+          if (code_in(files.read(there.string())) !=
+              code_in(files.read((view / file).string())))
             throw std::runtime_error(
                 std::format("{} differs from {}, which recipes include: name it apart",
                             shown(view / file),

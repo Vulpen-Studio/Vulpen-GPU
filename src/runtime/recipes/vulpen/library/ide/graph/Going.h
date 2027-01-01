@@ -48,10 +48,13 @@ struct Going {
   std::filesystem::path went{}; // the folder a line took the graph to; empty for none
   std::string into{};           // the node whose inside that is; empty for none
 
-  // The view again, in place of the folder the relations part reads.
-  void show_view(VP::CommandPort &commands) const {
-    commands.send(
-        std::format("{}: param unset {} folder", relations.view, relations.node));
+  // The view again, in place of the folder the relations part reads, where its param
+  // names one still: what it read lags a line that unset it already.
+  template <class Port> void show_view(Port &port) const {
+    if (const VP::View *const own = port.view(relations.view);
+        own && !held_param(*own, relations.node, "folder").empty())
+      port.commands().send(
+          std::format("{}: param unset {} folder", relations.view, relations.node));
   }
 
   // A folder's inside, which the relations part reads, in place of what shows.
@@ -72,7 +75,7 @@ struct Going {
         !view || *view != level.shown())
       show_folder(port.commands(), folder);
     else if (!asked.empty())
-      show_view(port.commands());
+      show_view(port);
     else if (!inside.empty())
       port.commands().send(std::format("{}: param unset {} inside", own_view, own_name));
   }

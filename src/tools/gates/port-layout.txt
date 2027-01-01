@@ -29,6 +29,7 @@ VP::Bind
   virtual void * output_object(std::string_view, const Kind &)
   virtual const void * input_object(std::string_view, const Kind &)
   virtual const View & view() const
+  virtual bool connected(std::string_view)
 
 VP::Call
   size 8 align 8
@@ -67,6 +68,9 @@ VP::CommandPort
   virtual std::size_t done() const
   virtual std::string send_piped(std::string_view, std::string_view)
   virtual std::string send_answering(const Asked &, std::span<const std::string>)
+  virtual bool asks_again() const
+  virtual std::string send_unkept(std::string_view)
+  virtual std::string send_at_terminal(std::string_view, std::string_view)
 
 VP::Cook
   size 8 align 8
@@ -99,6 +103,8 @@ VP::Cook
   virtual Alone preview_alone(std::string_view, std::string_view, glm::uvec2, std::string_view)
   virtual File file(std::string_view)
   virtual void dispatch(std::uint32_t)
+  virtual const CrashBefore * crash_before() const
+  virtual std::uint64_t image_asks(std::string_view) const
 
 VP::Cost
   size 64 align 8
@@ -114,6 +120,14 @@ VP::Cost
   field std::string_view problem at 40
   field bool waits at 56
   field bool warns at 57
+  field bool left_out at 58
+
+VP::CrashBefore
+  size 128 align 8
+  field std::string what at 0
+  field std::string node at 32
+  field std::string view at 64
+  field std::string log at 96
 
 VP::Element
   size 48 align 8

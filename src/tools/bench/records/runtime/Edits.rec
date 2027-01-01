@@ -299,16 +299,16 @@ y set again, x as it was -> [param set screen y 3]
 ("vertex_count", "1") -> "n vertex_count=\"1\""
 ("vertex_count", "4x") -> throws runtime_error: "4x is not a whole number"
 ("vertex_count", "99999999999") -> throws runtime_error: "99999999999 is more than the largest count, 4294967295"
-("vertex_count", "=") -> throws runtime_error: "= is not a whole number"
+("vertex_count", "=") -> throws runtime_error: "vertex_count: = is not a whole number; of the counts only invocations and instance_count take a port too"
 ("vertex_count", "a\nb") -> throws runtime_error: "vertex_count a\nb: a value holds no # and no line break, which a manifest reads as a comment and a new line"
-("vertex_count", "atlas=R8_UNORM") -> throws runtime_error: "atlas=R8_UNORM is not a whole number"
-("vertex_count", "info") -> throws runtime_error: "info is not a whole number"
-("vertex_count", "lamp") -> throws runtime_error: "lamp is not a whole number"
-("vertex_count", "lamp@3f2a") -> throws runtime_error: "lamp@3f2a is not a whole number"
-("vertex_count", "port") -> throws runtime_error: "port is not a whole number"
-("vertex_count", "x") -> throws runtime_error: "x is not a whole number"
-("vertex_count", "x=") -> throws runtime_error: "x= is not a whole number"
-("vertex_count", "x=1") -> throws runtime_error: "x=1 is not a whole number"
+("vertex_count", "atlas=R8_UNORM") -> throws runtime_error: "vertex_count: atlas=R8_UNORM is not a whole number; of the counts only invocations and instance_count take a port too"
+("vertex_count", "info") -> throws runtime_error: "vertex_count: info is not a whole number; of the counts only invocations and instance_count take a port too"
+("vertex_count", "lamp") -> throws runtime_error: "vertex_count: lamp is not a whole number; of the counts only invocations and instance_count take a port too"
+("vertex_count", "lamp@3f2a") -> throws runtime_error: "vertex_count: lamp@3f2a is not a whole number; of the counts only invocations and instance_count take a port too"
+("vertex_count", "port") -> throws runtime_error: "vertex_count: port is not a whole number; of the counts only invocations and instance_count take a port too"
+("vertex_count", "x") -> throws runtime_error: "vertex_count: x is not a whole number; of the counts only invocations and instance_count take a port too"
+("vertex_count", "x=") -> throws runtime_error: "vertex_count: x= is not a whole number; of the counts only invocations and instance_count take a port too"
+("vertex_count", "x=1") -> throws runtime_error: "vertex_count: x=1 is not a whole number; of the counts only invocations and instance_count take a port too"
 ("x", "") -> throws runtime_error: "x has no value"
 ("x", "#x") -> throws runtime_error: "x #x: a value holds no # and no line break, which a manifest reads as a comment and a new line"
 ("x", "0") -> throws runtime_error: "unknown word x in a node; its words are recipe, operator, invocations, vertex_count, instance_count, param, image and log"
@@ -410,13 +410,13 @@ y set again, x as it was -> [param set screen y 3]
 ## Edits.cpp/connect_ports
 (view "chain" #756c4f17, "a b", "a.out", "a.out") -> throws runtime_error: "connection a b is not a name, or names joined by dots: a name holds letters, digits, _ and -"
 (view "chain" #756c4f17, "a", "a.out", "a.") -> throws runtime_error: "a. is not node.port, or view: for a hosted view's window"
-(view "chain" #756c4f17, "a", "a.out", "a.in") -> throws runtime_error: "a.out joins two connections, ab and a"
-(view "chain" #756c4f17, "a", "a.out", "a.out") -> throws runtime_error: "a.out joins two connections, ab and a"
-(view "chain" #756c4f17, "a", "a.out", "b.in") -> throws runtime_error: "a.out joins two connections, ab and a"
+(view "chain" #756c4f17, "a", "a.out", "a.in") -> throws runtime_error: "a.out joins two connections, ab and a, and a port joins one: connect ab a.out <reader> gives it another reader"
+(view "chain" #756c4f17, "a", "a.out", "a.out") -> throws runtime_error: "a.out joins two connections, ab and a, and a port joins one: connect ab a.out <reader> gives it another reader"
+(view "chain" #756c4f17, "a", "a.out", "b.in") -> throws runtime_error: "a.out joins two connections, ab and a, and a port joins one: connect ab a.out <reader> gives it another reader"
 (view "chain" #756c4f17, "a", "tool.light.out", "a.out") -> throws runtime_error: "connection a is from tool.light, which is no node"
 (view "chain" #756c4f17, "a", "ui.panel.rects", "a.out") -> throws runtime_error: "connection a is from ui.panel, which is no node"
-(view "chain" #756c4f17, "rects", "a.out", "a.out") -> throws runtime_error: "a.out joins two connections, ab and rects"
-(view "chain" #756c4f17, "ui.panel.text", "a.out", "a.out") -> throws runtime_error: "a.out joins two connections, ab and ui.panel.text"
+(view "chain" #756c4f17, "rects", "a.out", "a.out") -> throws runtime_error: "a.out joins two connections, ab and rects, and a port joins one: connect ab a.out <reader> gives it another reader"
+(view "chain" #756c4f17, "ui.panel.text", "a.out", "a.out") -> throws runtime_error: "a.out joins two connections, ab and ui.panel.text, and a port joins one: connect ab a.out <reader> gives it another reader"
 (view "empty" #983bd7a3, "a", "a", "a.out") -> throws runtime_error: "a is not node.port, or view: for a hosted view's window"
 (view "empty" #983bd7a3, "a", "a.out", ".in") -> throws runtime_error: ".in is not node.port, or view: for a hosted view's window"
 (view "empty" #983bd7a3, "a", "a.out", "a.out") -> throws runtime_error: "connection a is from a, which is no node"
@@ -695,7 +695,7 @@ holds: refused, it leaves the view as it was, over 123 rows
 ## Edits.cpp/connect_ports again
 chain, connect ab a.out a.in -> ~connection ab: a.out -> [b.in, a.in]
 chain, connect ab a.out b.in -> unchanged
-chain, connect ab a.out c.in -> throws "c.in joins two connections, bc and ab"; the view after: unchanged
+chain, connect ab a.out c.in -> throws "c.in joins two connections, bc and ab, and a port joins one: disconnect bc first"; the view after: unchanged
 chain, connect ab a.out game: -> throws "connection ab is to game:, but a view's window only leaves it, for the view that hosts it"; the view after: unchanged
 chain, connect ab a.out zz.in -> throws "connection ab is to zz, which is no node"; the view after: unchanged
 

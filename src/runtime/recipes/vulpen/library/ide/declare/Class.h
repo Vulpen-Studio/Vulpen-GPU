@@ -165,6 +165,17 @@ void check_name(std::string_view name) {
                              "it as its own length(), so pass.length does not build");
 }
 
+// What a refusal of a port adds while its node waits for the live build: the port comes
+// with the build, so the same line works then.
+std::string still_builds(const VP::Call &call, std::string_view port) {
+  const std::string_view node = port.substr(0, port.rfind('.'));
+  const std::span<const VP::Cost> costs = call.costs();
+  const auto found = std::ranges::find(costs, node, &VP::Cost::node);
+  if (found == costs.end() || !found->waits)
+    return {};
+  return std::format("; {} still builds, so type the line again once it has", node);
+}
+
 // The files a line wrote into a node's C++, as its answer names them.
 std::string named(std::span<const Code> written) {
   std::string text;
@@ -782,10 +793,11 @@ Binding input_binding(VP::Call &call,
                                          each.holds));
   }
   throw std::runtime_error(
-      std::format("{} is no C++ output a node of view {} writes; they are {}",
+      std::format("{} is no C++ output a node of view {} writes; they are {}{}",
                   port,
                   call.view().name,
-                  outputs.empty() ? std::string("none") : VP::joined(outputs)));
+                  outputs.empty() ? std::string("none") : VP::joined(outputs),
+                  still_builds(call, port)));
 }
 
 // What uses a binding next, which no line writes, as cook() is the person's own: the line

@@ -722,10 +722,11 @@ class Declare final : public VP::Operator {
               : ""));
     }
     throw std::runtime_error(
-        std::format("{} is no image or buffer a node of view {} writes; they are {}",
+        std::format("{} is no image or buffer a node of view {} writes; they are {}{}",
                     port,
                     call.view().name,
-                    writers.empty() ? std::string("none") : VP::joined(writers)));
+                    writers.empty() ? std::string("none") : VP::joined(writers),
+                    still_builds(call, port)));
   }
 
   // A writer a connection joins already takes the reader into it by its name, as a port

@@ -233,6 +233,18 @@ def heavy_headers(inside: dict[str, set[str]]) -> list[str]:
     return problems
 
 
+def brought(name: str) -> str:
+    """The recipe of the library whose drop brings a contract's or a shared header's copy
+    into a view, as a refusal names it; empty for a header no recipe includes."""
+    quoted = f'"{name}"'
+    for folder in sorted(LIBRARY.glob("*/*/")):
+        for file in sorted(folder.iterdir()):
+            if (file.suffix in SUFFIXES
+                    and quoted in file.read_text(encoding="utf-8", errors="replace")):
+                return folder.name
+    return ""
+
+
 def node_rule(code: dict[str, set[str]], reach: set[str]) -> list[str]:
     """Node code reaches only its own folder, the contracts, shared code and what the map
     lists for it (RV00, RV05, RV08, RV09); engine code never reaches node code (RA00)."""
@@ -261,11 +273,16 @@ def node_rule(code: dict[str, set[str]], reach: set[str]) -> list[str]:
                           and any(fnmatchcase(name, pattern) for pattern in reach))):
                 # A name with no dot or folder is a standard header's, written in quotes.
                 standard = "." not in name and "/" not in name
+                # A header of the library's the view has no copy of yet.
+                recipe = (brought(name) if root != LIBRARY
+                          and name.split("/")[0] in (CONTRACTS, SHARED) else "")
                 problems.append(f"{file} -> {name}: node code includes only its own folder, a "
                                 "contract, shared code's header, and what the map lists for "
                                 "node code (RV00, RV05, RV09)"
                                 + (f"; a standard header goes in <>, as #include <{name}>"
-                                   if standard else ""))
+                                   if standard else "")
+                                + (f"; the view has no {name} yet: recipe drop {recipe} "
+                                   "brings it" if recipe else ""))
     return problems
 
 

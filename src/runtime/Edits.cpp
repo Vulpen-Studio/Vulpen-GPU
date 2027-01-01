@@ -106,6 +106,11 @@ void set_count(std::uint32_t &slot,
                std::string_view none) {
   if (slot != 0)
     fail("{} is set twice", key);
+  if (value.front() < '0' || value.front() > '9')
+    fail("{}: {} is not a whole number; of the counts only invocations and "
+         "instance_count take a port too",
+         key,
+         value);
   slot = whole_number(value);
   if (slot == 0)
     fail("{} is at least 1; leave it out {}", key, none);
@@ -296,8 +301,14 @@ void check_ports(const View &view, const Connection &connection) {
           return at(other.from) || std::ranges::any_of(other.to, at);
         });
     if (held != view.connections.end())
-      fail(
-          "{} joins two connections, {} and {}", end.text(), held->name, connection.name);
+      fail("{} joins two connections, {} and {}, and a port joins one: {}",
+           end.text(),
+           held->name,
+           connection.name,
+           at(held->from) ? std::format("connect {} {} <reader> gives it another reader",
+                                        held->name,
+                                        end.text())
+                          : std::format("disconnect {} first", held->name));
     checked.push_back(&end);
   };
   check(connection.from);

@@ -26,6 +26,7 @@ struct Weight {
   std::string_view problem; // as its bind's first error names it; empty for none
   bool waits = false;
   bool warns = false;
+  bool left_out = false; // a node view show left out is among them
   // What a table's rows of the files it shows sum to, in the column shown, and how many.
   float listed = 0.0f;
   std::uint32_t rows = 0;
@@ -41,20 +42,23 @@ int weight_of(std::string_view problem, bool waits, bool warns) {
   return problem.empty() ? 0 : waits ? 1 : warns ? 2 : 3;
 }
 
-// A node's time counts on the CPU while it cooks and on the GPU while its pass was timed.
+// A node's time counts on the CPU while it cooks and on the GPU while its pass was timed;
+// one view show left out costs nothing, whatever it cost before.
 void add(Weight &weight, const VP::Cost &cost) {
-  if (cost.cooks) {
+  if (cost.cooks && !cost.left_out) {
     weight.cpu += cost.cpu;
     weight.cpu_last += cost.cpu_last;
   }
-  if (cost.timed) {
+  if (cost.timed && !cost.left_out) {
     weight.gpu += cost.gpu;
     weight.gpu_last += cost.gpu_last;
   }
-  weight.cooks = weight.cooks || cost.cooks;
-  weight.runs = weight.runs || cost.runs;
-  weight.untimed = weight.untimed || (cost.runs && !cost.timed);
-  weight.barriers += cost.barriers;
+  const bool runs = cost.runs && !cost.left_out;
+  weight.cooks = weight.cooks || (cost.cooks && !cost.left_out);
+  weight.runs = weight.runs || runs;
+  weight.untimed = weight.untimed || (runs && !cost.timed);
+  weight.barriers += cost.left_out ? 0 : cost.barriers;
+  weight.left_out = weight.left_out || cost.left_out;
   if (weight_of(cost.problem, cost.waits, cost.warns) >
       weight_of(weight.problem, weight.waits, weight.warns)) {
     weight.problem = cost.problem;

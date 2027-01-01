@@ -622,6 +622,9 @@ struct Cost {
   std::string_view problem;
   bool waits = false;
   bool warns = false;
+  // What view show shows needs it not, so it neither cooks nor runs, and its times and
+  // barriers are those of the last frame it did.
+  bool left_out = false;
 };
 
 // A port of a node, as its files declare it and its bind found it, where a connection

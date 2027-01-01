@@ -140,7 +140,7 @@ void Graph::cook(VP::Cook &frame) {
     // While the param names a folder, which the folder read lags as a reading comes after
     // the line unsetting it.
     if (!_tab.unnamed() && !_relations->asked.empty())
-      going().show_view(frame.commands());
+      going().show_view(frame);
     show(shown);
   }
   if (_panes.show(entries_view(_project, shown)))

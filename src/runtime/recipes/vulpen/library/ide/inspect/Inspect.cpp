@@ -558,6 +558,14 @@ class Inspect final : public VP::Operator {
                                              frame.barriers == 1 ? "barrier" : "barriers")
                                : std::string(),
                     frame.untimed ? ", a ? marking a pass the GPU did not time" : ""));
+    std::vector<std::string_view> left_out;
+    for (const VP::Cost &cost : costs)
+      if (cost.left_out && (under.empty() || cost.node == under ||
+                            cost.node.starts_with(std::format("{}.", under))))
+        left_out.push_back(cost.node);
+    if (!left_out.empty())
+      call.reply(std::format("not running, as what view show shows needs them not: {}",
+                             VP::joined(left_out)));
   }
 
   // A node's row, then the rows of the nodes inside it, each bar to the costliest of

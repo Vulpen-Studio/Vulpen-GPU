@@ -1220,6 +1220,8 @@ bool Schedule::pull(std::string_view image) {
     return false;
   _pulled_for.assign(image);
   _pulled.clear();
+  for (Cost &cost : _costs)
+    cost.left_out = false;
   if (image.empty())
     return true;
   _pulled.assign(_bound.size(), false);
@@ -1243,6 +1245,8 @@ bool Schedule::pull(std::string_view image) {
           wanted.push_back(connection.from.node);
     }
   }
+  for (std::size_t at = 0; at < _costs.size(); ++at)
+    _costs[at].left_out = !_pulled[at];
   return true;
 }
 
