@@ -923,7 +923,8 @@ def snapshot(start: str) -> tuple[str, str] | None:
         with tempfile.TemporaryDirectory() as folder:
             copy = Path(folder) / "index"
             if index.is_file():
-                shutil.copyfile(index, copy)
+                # With its time, by which git finds an edit made in the same second.
+                shutil.copy2(index, copy)
             environment = {**os.environ, "GIT_INDEX_FILE": str(copy)}
             git(top, "add", "-A", "--", ".", SNAPSHOT_LEFT_OUT, environment=environment)
             return top, git(top, "write-tree", environment=environment).strip()

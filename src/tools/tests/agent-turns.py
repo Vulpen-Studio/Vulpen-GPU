@@ -313,6 +313,23 @@ def history_chain(scratch: Scratch) -> None:
            git(scratch.top, "rev-parse", f"{ref}~1").strip())
 
 
+def edit_within_a_second(scratch: Scratch) -> None:
+    """A snapshot holds an edit as long as what it replaced, made in the second git last
+    wrote its index, which git finds by the index's time alone."""
+    at = time.time() // 1 - 60
+
+    def write(text: str) -> None:
+        scratch.write("a.txt", text)
+        os.utime(scratch.top / "a.txt", (at, at))
+    write(numbered("a.txt"))
+    git(scratch.top, "add", "-A")
+    os.utime(scratch.top / ".git" / "index", (at, at))
+    _, before = agent.snapshot(str(scratch.top))
+    write(numbered("a.txt", {1: "the person's"}))
+    _, after = agent.snapshot(str(scratch.top))
+    expect("the edit seen", git(scratch.top, "diff", "--name-only", before, after), "a.txt\n")
+
+
 def old_rows_read(scratch: Scratch) -> None:
     """A row kept before turns had commits, three fields, still takes back, and a
     revert that finds a file changed since keeps that as a commit of its own first."""
@@ -784,7 +801,7 @@ CASES = [works_in_the_repository, fence_refuses, different_lines_both_go,
          same_lines_wait_then_refused, crlf_lines_wait, bash_puts_back,
          stale_whole_file, person_not_checked, ownership_ends, revert_held_by_running,
          revert_merges, revert_refused_on_conflict, revert_added_and_deleted, history_chain,
-         old_rows_read, reused_number_pruned, save_while_asked, refused_line_takes_nothing,
+         edit_within_a_second, old_rows_read, reused_number_pruned, save_while_asked, refused_line_takes_nothing,
          failed_line_ends, unclosed_line_takes_nothing, edit_while_line_runs, save_while_line_runs,
          save_before_line_counts, adjacent_lines_kept_apart, adjacent_to_person_kept,
          own_settings_asked_once, own_files_read]
