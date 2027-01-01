@@ -23,7 +23,7 @@ frame 0 of nothing -> done
 frame 1 of nothing -> done
 frame 2 of nothing -> done
 the device goes -> done
-the same buffer cleared twice in a frame -> done; printed "SYNC-HAZARD-WRITE-AFTER-WRITE(ERROR / SPEC): msgNum: 1544472022 ... 9, name: NULL\n" (506 characters, hash 78261f71f7b71a15)
+the same buffer cleared twice in a frame -> done; printed "SYNC-HAZARD-WRITE-AFTER-WRITE(ERROR / SPEC): msgNum: 1544472022 ...reset_no: 10).\n" (910 characters, hash debdb8bc51961e1d)
 
 ## Engine.cpp/Engine::run copies
 frame 0: a copy and a zeroing -> done

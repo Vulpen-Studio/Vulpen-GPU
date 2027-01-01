@@ -68,6 +68,11 @@ VkRenderPass make_render_pass(VkDevice device,
                               VkImageLayout ends,
                               VkPipelineStageFlags sampled_in);
 
+// By the instance's own call, as the loader exports none of an extension's.
+void destroy_messenger(VkInstance instance,
+                       VkDebugUtilsMessengerEXT messenger,
+                       const VkAllocationCallbacks *allocator);
+
 // The GPU machine: instance, device and queues. It needs no window to start (V07), yet a
 // window can open at any time: the instance takes every surface extension the loader
 // offers, and the device its swapchain where it has one. A window at start steers the
@@ -128,6 +133,7 @@ private:
   // In the order they are made, so they go the other way round: the fence and the
   // command pool before the device, and the device before the instance.
   const Owned<VkInstance, vkDestroyInstance> _instance;
+  const Owned<VkDebugUtilsMessengerEXT, destroy_messenger, VkInstance> _messenger;
   const Choice _choice;
   const Owned<VkDevice, vkDestroyDevice> _device;
   VkQueue _queue = VK_NULL_HANDLE;

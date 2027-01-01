@@ -11,13 +11,13 @@ the device goes -> done
 
 ## Pipelines.cpp/PassBlock
 PassBlock of 0 bytes -> throws runtime_error: "vmaCreateBuffer failed: VkResult -3"
-PassBlock of 1048576 bytes -> set #1, 1048576 bytes mapped; printed "VUID-VkWriteDescriptorSet-descriptorType-00332(ERROR / SPEC): ms... 9, name: NULL\n" (980 characters, hash 14870ddfe404284a)
+PassBlock of 1048576 bytes -> set #1, 1048576 bytes mapped; printed "VUID-VkWriteDescriptorSet-descriptorType-00332(ERROR / SPEC): ms...torType-00332)\n" (1840 characters, hash d14cfdafeb2eb30a)
 PassBlock of 16 bytes -> set #1, 16 bytes mapped
 PassBlock of 16384 bytes -> set #1, 16384 bytes mapped
 PassBlock of 256 bytes -> set #1, 256 bytes mapped
 PassBlock of 4 bytes -> set #1, 4 bytes mapped
 PassBlock of 65536 bytes -> set #1, 65536 bytes mapped
-PassBlock of 65537 bytes -> set #1, 65537 bytes mapped; printed "VUID-VkWriteDescriptorSet-descriptorType-00332(ERROR / SPEC): ms... 9, name: NULL\n" (976 characters, hash 4a49fd5250fe238a)
+PassBlock of 65537 bytes -> set #1, 65537 bytes mapped; printed "VUID-VkWriteDescriptorSet-descriptorType-00332(ERROR / SPEC): ms...torType-00332)\n" (1832 characters, hash 53e6718fca46b24a)
 the device goes -> done
 this GPU's maxUniformBufferRange -> 65536
 
@@ -64,14 +64,14 @@ views/mistakes/look/Look comp -> made
 views/mistakes/paint/Paint draw -> made
 views/mistakes/pairs/Pairs comp -> made
 views/mistakes/picture/Picture comp -> made
-views/mistakes/rub/Rub draw -> made; printed "VUID-RuntimeSpirv-OpEntryPoint-08743(ERROR / SPEC): msgNum: -198...15, name: NULL\n" (1039 characters, hash de5841df06f0b435)
+views/mistakes/rub/Rub draw -> made; printed "VUID-RuntimeSpirv-OpEntryPoint-08743(ERROR / SPEC): msgNum: -198...ryPoint-08743)\n" (1921 characters, hash 5ac591a98f475702)
 views/mistakes/runs/Runs comp -> made
 views/mistakes/scene/Scene draw -> made
 views/mistakes/scribble/Scribble comp -> throws runtime_error: "Scribble.comp writes a FloatsIn, a buffer VP_READS declares read...it, or VP_WRITES" (164 characters, hash e180e10bc4a56789)
 views/mistakes/seen/Seen comp -> made
 views/mistakes/shape/Shape comp -> made
 views/mistakes/skew/Skew comp -> made
-views/mistakes/smear/Smear draw -> made; printed "VUID-RuntimeSpirv-NonWritable-06340(ERROR / SPEC): msgNum: 26994...15, name: NULL\n" (716 characters, hash d446c6aebd1bfc28)
+views/mistakes/smear/Smear draw -> made; printed "VUID-RuntimeSpirv-NonWritable-06340(ERROR / SPEC): msgNum: 26994...ritable-06340)\n" (1324 characters, hash 0007ec827e7ff9d4)
 views/mistakes/stamp/Stamp comp -> made
 views/mistakes/sum/Sum comp -> made
 views/mistakes/tally/Tally draw -> made
@@ -139,8 +139,8 @@ the device goes -> done
 (A2B10G10R10_UNORM_PACK32) -> "#1; asked again, the same: true"
 (B10G11R11_UFLOAT_PACK32) -> "#1; asked again, the same: true"
 (B8G8R8A8_SRGB) -> "#1; asked again, the same: true"
-(BC1_RGB_UNORM_BLOCK) -> "#1; asked again, the same: true"; printed "VUID-VkSubpassDescription-pColorAttachments-02648(ERROR / SPEC):...    Objects: 0\n" (949 characters, hash 03b9ac818b04ae1d)
-(D32_SFLOAT) -> "#1; asked again, the same: true"; printed "VUID-VkSubpassDescription-pColorAttachments-02648(ERROR / SPEC):...    Objects: 0\n" (1081 characters, hash 24c13998cb92d26d)
+(BC1_RGB_UNORM_BLOCK) -> "#1; asked again, the same: true"; printed "VUID-VkSubpassDescription-pColorAttachments-02648(ERROR / SPEC):...chments-02648)\n" (1822 characters, hash 07800c7e61018051)
+(D32_SFLOAT) -> "#1; asked again, the same: true"; printed "VUID-VkSubpassDescription-pColorAttachments-02648(ERROR / SPEC):...chments-02648)\n" (2086 characters, hash d8bb51236146ce11)
 (R16G16B16A16_SFLOAT) -> "#1; asked again, the same: true"
 (R16G16B16A16_UNORM) -> "#1; asked again, the same: true"
 (R16G16_SFLOAT) -> "#1; asked again, the same: true"
@@ -153,7 +153,7 @@ the device goes -> done
 (R8G8B8A8_UNORM) -> "#1; asked again, the same: true"
 (R8G8_UNORM) -> "#1; asked again, the same: true"
 (R8_UNORM) -> "#1; asked again, the same: true"
-(UNDEFINED) -> "#1; asked again, the same: true"; printed "VUID-VkAttachmentDescription-format-06698(ERROR / SPEC): msgNum:...    Objects: 0\n" (454 characters, hash 5cb0c55790e747e3)
+(UNDEFINED) -> "#1; asked again, the same: true"; printed "VUID-VkAttachmentDescription-format-06698(ERROR / SPEC): msgNum:...-format-06698)\n" (838 characters, hash adf6aea0c54f3c39)
 the device goes -> done
 
 ## Pipelines.cpp/Pipelines::render_pass, no depth format

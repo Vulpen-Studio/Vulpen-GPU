@@ -324,9 +324,15 @@ void Engine::run(std::span<const VkBuffer> clears,
   for (const VkBuffer buffer : clears)
     vkCmdFillBuffer(commands, buffer, 0, VK_WHOLE_SIZE, 0);
   const bool counts = std::ranges::any_of(passes, &Pass::count);
-  for (const Pass &pass : passes)
-    if (pass.count)
-      vkCmdFillBuffer(commands, pass.count, 0, sizeof(std::uint32_t), 0);
+  // Each count once, and none the clears zeroed whole, as nothing parts one fill of a
+  // buffer from the next (RVK00): draws may share a count.
+  for (std::size_t at = 0; at < passes.size(); ++at) {
+    const VkBuffer count = passes[at].count;
+    if (count && std::ranges::find(clears, count) == clears.end() &&
+        std::ranges::find(passes.first(at), count, &Pass::count) ==
+            passes.first(at).end())
+      vkCmdFillBuffer(commands, count, 0, sizeof(std::uint32_t), 0);
+  }
   if (!clears.empty() || counts)
     barrier(commands,
             VK_PIPELINE_STAGE_TRANSFER_BIT,

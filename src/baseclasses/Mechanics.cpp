@@ -55,6 +55,54 @@ bool layer_installed(const char *name) {
   });
 }
 
+// What Vulkan's validation says goes to the log, so the run's file and a GUI hold it as
+// the terminal does; the layer prints it itself only for a program that takes none. It
+// keeps the words a check looks for, Validation Error, which not every layer's text has.
+// Nothing may throw through the driver that calls it.
+VKAPI_ATTR VkBool32 VKAPI_CALL
+validation_said(VkDebugUtilsMessageSeverityFlagBitsEXT severity,
+                VkDebugUtilsMessageTypeFlagsEXT,
+                const VkDebugUtilsMessengerCallbackDataEXT *said,
+                void *log) noexcept {
+  try {
+    const bool error = severity >= VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT;
+    const std::string_view text = said->pMessage ? said->pMessage : "";
+    static_cast<const Log *>(log)->write(
+        error ? Level::error : Level::warn,
+        Tag::gpu,
+        text.starts_with("Validation ")
+            ? std::string(text)
+            : std::format("Validation {}: [ {} ] {}",
+                          error ? "Error" : "Warning",
+                          said->pMessageIdName ? said->pMessageIdName : "",
+                          text));
+  } catch (const std::exception &) {
+  }
+  return VK_FALSE;
+}
+
+// The log outlives the device and the instance, as the run's own.
+VkDebugUtilsMessengerCreateInfoEXT messenger_info(const Log &log) {
+  return {.sType = VK_STRUCTURE_TYPE_DEBUG_UTILS_MESSENGER_CREATE_INFO_EXT,
+          .messageSeverity = VK_DEBUG_UTILS_MESSAGE_SEVERITY_WARNING_BIT_EXT |
+                             VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT,
+          .messageType = VK_DEBUG_UTILS_MESSAGE_TYPE_VALIDATION_BIT_EXT,
+          .pfnUserCallback = validation_said,
+          .pUserData = const_cast<Log *>(&log)};
+}
+
+// None where the run is not checked, as the instance then has no such call.
+VkDebugUtilsMessengerEXT create_messenger(VkInstance instance, const Log &log) {
+  VkDebugUtilsMessengerEXT messenger = VK_NULL_HANDLE;
+  const auto create = reinterpret_cast<PFN_vkCreateDebugUtilsMessengerEXT>(
+      vkGetInstanceProcAddr(instance, "vkCreateDebugUtilsMessengerEXT"));
+  if (!validate || !create || !layer_installed(validation_layer))
+    return messenger;
+  const VkDebugUtilsMessengerCreateInfoEXT info = messenger_info(log);
+  check(create(instance, &info, nullptr, &messenger), "vkCreateDebugUtilsMessengerEXT");
+  return messenger;
+}
+
 // Every surface extension the loader offers, so a window can open whenever a draw
 // appears, while starting needs no display (V07).
 VkInstance create_instance(const Log &log) {
@@ -66,10 +114,18 @@ VkInstance create_instance(const Log &log) {
                                   vkEnumerateInstanceExtensionProperties,
                                   nullptr);
   std::vector<const char *> extensions;
-  for (const VkExtensionProperties &extension : offered)
-    if (std::string_view(extension.extensionName).ends_with(surface_extension))
+  bool messages = false;
+  for (const VkExtensionProperties &extension : offered) {
+    const std::string_view name(extension.extensionName);
+    const bool takes = validated && name == VK_EXT_DEBUG_UTILS_EXTENSION_NAME;
+    messages = messages || takes;
+    if (takes || name.ends_with(surface_extension))
       extensions.push_back(extension.extensionName);
+  }
+  // In the chain it hears the making and the destroying of the instance too.
+  const VkDebugUtilsMessengerCreateInfoEXT messenger = messenger_info(log);
   const VkInstanceCreateInfo info{.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO,
+                                  .pNext = messages ? &messenger : nullptr,
                                   .pApplicationInfo = &application,
                                   .enabledLayerCount = validated ? 1u : 0u,
                                   .ppEnabledLayerNames = &validation_layer,
@@ -550,7 +606,9 @@ VkRenderPass make_render_pass(VkDevice device,
 }
 
 Mechanics::Mechanics(const Log &log, const Window *window, std::string_view prefer)
-    : _instance(create_instance(log)), _choice(choose(_instance, window, log, prefer)),
+    : _instance(create_instance(log)),
+      _messenger(_instance, create_messenger(_instance, log)),
+      _choice(choose(_instance, window, log, prefer)),
       _device(create_device(_choice.device, _choice.family)) {
   vkGetDeviceQueue(_device, _choice.family, 0, &_queue);
   const VkCommandPoolCreateInfo pool{.sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO,
@@ -578,6 +636,14 @@ Mechanics::Mechanics(const Log &log, const Window *window, std::string_view pref
 // The GPU is done with everything before the members go.
 Mechanics::~Mechanics() {
   vkDeviceWaitIdle(_device);
+}
+
+void destroy_messenger(VkInstance instance,
+                       VkDebugUtilsMessengerEXT messenger,
+                       const VkAllocationCallbacks *allocator) {
+  if (const auto destroy = reinterpret_cast<PFN_vkDestroyDebugUtilsMessengerEXT>(
+          vkGetInstanceProcAddr(instance, "vkDestroyDebugUtilsMessengerEXT")))
+    destroy(instance, messenger, allocator);
 }
 
 VkInstance Mechanics::instance() const {

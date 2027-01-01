@@ -16,9 +16,9 @@ the device goes -> done
 frame 0: record, submit, wait -> done
 frame 1: record, submit, wait -> done
 frame 2: record, submit, wait -> done
-record while the last frame is in flight -> done; printed "VUID-vkResetCommandBuffer-commandBuffer-00045(ERROR / SPEC): msg... 6, name: NULL\n" (1346 characters, hash 885b001c88a40fe1)
-submit again with nothing recorded -> done; printed "VUID-vkEndCommandBuffer-commandBuffer-00059(ERROR / SPEC): msgNu... 6, name: NULL\n" (1132 characters, hash d4d03e6b6d22bcd3)
-submit what is recorded, wait -> done; printed "VUID-vkResetFences-pFences-01123(ERROR / SPEC): msgNum: 17556457...    Objects: 0\n" (1246 characters, hash cba442499940878a)
+record while the last frame is in flight -> done; printed "VUID-vkResetCommandBuffer-commandBuffer-00045(ERROR / SPEC): msg...dBuffer-00049)\n" (2410 characters, hash 5b274b29b1482f35)
+submit again with nothing recorded -> done; printed "VUID-vkEndCommandBuffer-commandBuffer-00059(ERROR / SPEC): msgNu...itted 2 times.\n" (2020 characters, hash 7de395d1f7534a2a)
+submit what is recorded, wait -> done; printed "VUID-vkResetFences-pFences-01123(ERROR / SPEC): msgNum: 17556457...Buffers-00071)\n" (2320 characters, hash 31386c1b50dbb88b)
 the device goes -> done
 wait with nothing in flight -> done
 

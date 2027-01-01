@@ -1099,9 +1099,12 @@ bool Schedule::ok() const {
 }
 
 std::vector<VkBuffer> Schedule::take_clears() {
+  // Each once, as a count no frame has zeroed yet is in both: nothing parts one fill of
+  // a buffer from the next (RVK00).
   std::vector<VkBuffer> clears(_counts);
   for (const Buffer *const buffer : _fresh)
-    clears.push_back(buffer->handle());
+    if (std::ranges::find(_counts, buffer->handle()) == _counts.end())
+      clears.push_back(buffer->handle());
   _fresh.clear();
   return clears;
 }
