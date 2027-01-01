@@ -14,7 +14,7 @@ We confirm that we received your report within a week and keep you informed ther
 
 ## Supported versions
 
-Security fixes go into the latest [release](https://github.com/Vulpen-Studio/Vulpen-GPU/releases). Older releases do not receive them.
+Security fixes go into the latest [release](https://github.com/Vulpen-Studio/Vulpen-GPU/releases). An older version may receive a patch release as well, such as 0.3.1 for 0.3, but this is not guaranteed.
 
 ## Projects are programs
 
