@@ -1,0 +1,18 @@
+#include "baseclasses/GpuLayout.glsl"
+
+layout(local_size_x = 64) in;
+
+layout(set = 1, binding = 0) uniform Pass {
+  float before; // a param, which stays as set beside what connections bring
+  float amount; // a connection ends here: the first float of a buffer a shader writes
+  vec3 tint;    // and here: three floats in a row, which the node's C++ writes
+  float after;  // a param past them
+  FloatsOut seen; // the six, one after another, read back by the operator
+} pass;
+
+void main() {
+  const uint i = gl_GlobalInvocationID.x;
+  const float values[6] = float[6](
+      pass.before, pass.amount, pass.tint.x, pass.tint.y, pass.tint.z, pass.after);
+  pass.seen.at[i] = values[i % 6u];
+}

@@ -4,9 +4,9 @@
 holds: a damaged shader is refused naming its file, or read
 
 ## Shader.cpp/Shader::Shader a local size zeroed
-views/library/start/Name.comp.spv, its local size's x zeroed -> throws runtime_error: "<root>/zeroed.spv is damaged: its local size 0 by 1 by 1 holds no invocation"
-views/library/start/Name.comp.spv, its local size's y zeroed -> throws runtime_error: "<root>/zeroed.spv is damaged: its local size 64 by 0 by 1 holds no invocation"
-views/library/start/Name.comp.spv, its local size's z zeroed -> throws runtime_error: "<root>/zeroed.spv is damaged: its local size 64 by 1 by 0 holds no invocation"
+runtime/Driven.comp.spv, its local size's x zeroed -> throws runtime_error: "<root>/zeroed.spv is damaged: its local size 0 by 1 by 1 holds no invocation"
+runtime/Driven.comp.spv, its local size's y zeroed -> throws runtime_error: "<root>/zeroed.spv is damaged: its local size 1 by 0 by 1 holds no invocation"
+runtime/Driven.comp.spv, its local size's z zeroed -> throws runtime_error: "<root>/zeroed.spv is damaged: its local size 1 by 1 by 0 holds no invocation"
 
 ## Shader.cpp/Shader::Shader every shader of the build
 every shader of the build but the mistakes' reflects
@@ -21,6 +21,7 @@ views/mistakes/crowd/Crowd.vert.spv -> fields [DrawCount drawn at 0 stride 4 rea
 views/mistakes/deep/Deep.comp.spv -> fields [DepthWrite depth at 0] block 16 frame [uvec2 resolution at 0, vec2 cursor at 8, float time at 16, uint index at 20, uint seconds at 24, float fraction at 28] frame_size 32 workgroup [64, 1, 1] outputs [] inputs []
 views/mistakes/draw/Draw.frag.spv -> fields [float values at 0 stride 4 read_write] block 16 frame [uvec2 resolution at 0, vec2 cursor at 8, float time at 16, uint index at 20, uint seconds at 24, float fraction at 28] frame_size 32 workgroup [0, 0, 0] outputs [vec4 color at 0] inputs []
 views/mistakes/draw/Draw.vert.spv -> fields [float values at 0 stride 4 read_write] block 16 frame [uvec2 resolution at 0, vec2 cursor at 8, float time at 16, uint index at 20, uint seconds at 24, float fraction at 28] frame_size 32 workgroup [0, 0, 0] outputs [] inputs []
+views/mistakes/driven/Driven.comp.spv -> fields [float before at 0, float amount at 4, vec3 tint at 16, float after at 28, float seen at 32 stride 4 write] block 48 frame [uvec2 resolution at 0, vec2 cursor at 8, float time at 16, uint index at 20, uint seconds at 24, float fraction at 28] frame_size 32 workgroup [64, 1, 1] outputs [] inputs []
 views/mistakes/dyed/Dyed.comp.spv -> fields [Texture r8 at 0, Texture rg8 at 16, Texture rgba8 at 32, Texture rgb10_a2 at 48, Texture r16 at 64, Texture rgba16 at 80, Texture r16f at 96, Texture rg16f at 112, ..., Texture r32f at 160, Texture rg32f at 176, Texture rgba32f at 192, vec4 colors at 208 stride 16 write] (14 items, those between #863329e97001c7c0) block 224 frame [uvec2 resolution at 0, vec2 cursor at 8, float time at 16, uint index at 20, uint seconds at 24, float fraction at 28] frame_size 32 workgroup [64, 1, 1] outputs [] inputs []
 views/mistakes/dyes/Dyes.comp.spv -> fields [Image r8 at 0, Image rg8 at 16, Image rgba8 at 32, Image rgb10_a2 at 48, Image r16 at 64, Image rgba16 at 80, Image r16f at 96, Image rg16f at 112, ..., Image r11f_g11f_b10f at 144, Image r32f at 160, Image rg32f at 176, Image rgba32f at 192] (13 items, those between #7f5c298f2fa7b6d5) block 208 frame [uvec2 resolution at 0, vec2 cursor at 8, float time at 16, uint index at 20, uint seconds at 24, float fraction at 28] frame_size 32 workgroup [64, 1, 1] outputs [] inputs [] stores ["rgba8", "r8", "rg8", "rgb10_a2", "r16", "rgba16", "r16f", "rg16f", ..., "r11f_g11f_b10f", "r32f", "rg32f", "rgba32f"] (13 items, those between #2ded505e57e0b14a)
 views/mistakes/fill/Fill.comp.spv -> fields [float amount at 0, float values at 8 stride 4 write] block 16 frame [uvec2 resolution at 0, vec2 cursor at 8, float time at 16, uint index at 20, uint seconds at 24, float fraction at 28] frame_size 32 workgroup [64, 1, 1] outputs [] inputs []

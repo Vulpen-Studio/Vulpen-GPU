@@ -760,22 +760,39 @@ std::string disconnected(const View &before, const View &, Arguments arguments) 
 }
 
 // A value it holds already changes nothing, so no node acts on it again, as one that
-// wrote a file as its name was set does not.
-std::string param_was_set(const View &before, const View &, Arguments arguments) {
+// wrote a file as its name was set does not. One a connection ends at is kept, and the
+// answer says what the node reads meanwhile and the line that ends it (A02).
+std::string param_was_set(const View &before, const View &after, Arguments arguments) {
   const Node *const node = before.node(arguments[0]);
   const Param *const held = node ? node->param(arguments[1]) : nullptr;
   const std::string_view value = given_value(arguments);
   if (held && held->value == value)
     return std::format("{}'s {} is {} already", arguments[0], arguments[1], arguments[2]);
+  const auto ends = [&](const Endpoint &to) {
+    return to.node == arguments[0] && to.port == arguments[1];
+  };
+  const auto driven =
+      std::ranges::find_if(after.connections, [&](const Connection &connection) {
+        return std::ranges::any_of(connection.to, ends);
+      });
+  const std::string brought =
+      driven == after.connections.end()
+          ? std::string()
+          : std::format(", which it reads once disconnect {} ends what {} brings it each "
+                        "frame",
+                        driven->name,
+                        driven->from.text());
   // The value kept, where it is not the one the quotes held: a manifest trims a value, so
   // the blanks at its ends went, and the answer would say they stayed (A02).
   if (value != unquoted(arguments[2]))
     return std::format("set {}'s {} to {}, without the blanks at its ends, as a manifest "
-                       "keeps none there",
+                       "keeps none there{}",
                        arguments[0],
                        arguments[1],
-                       quoted(value));
-  return std::format("set {}'s {} to {}", arguments[0], arguments[1], arguments[2]);
+                       quoted(value),
+                       brought);
+  return std::format(
+      "set {}'s {} to {}{}", arguments[0], arguments[1], arguments[2], brought);
 }
 
 std::string param_was_unset(const View &, const View &, Arguments arguments) {

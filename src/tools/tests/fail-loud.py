@@ -107,6 +107,9 @@ TALLY = '[node "tally"]\noperator = Tally\nvertex_count = 3\ninstance_count = dr
 BOTH = '[node "both"]\noperator = Both\ninvocations = 4\n'
 SKEW = '[node "skew"]\ninvocations = 4\n'
 RUNS = '[node "runs"]\noperator = Runs\ninvocations = 64\n'
+# Its shader's amount and tint are values connections end at, between two params.
+DRIVEN = ('[node "driven"]\noperator = Driven\ninvocations = 64\n'
+          'param = before=0.25\nparam = amount=9\nparam = after=0.75\n')
 
 
 def split(fragment: str, *varyings: str) -> str:
@@ -172,6 +175,27 @@ CASES = {
                  "pairs writes 8-byte vec2, values reads 4-byte float"),
     "not-read": (HEAD + PAIRS + SUM + connection("a", "pairs.pairs", "sum.sums"),
                  "sums is not a buffer its shader reads"),
+    "driven-type": (HEAD + PAIRS + DRIVEN + connection("a", "pairs.pairs", "driven.amount")
+                    + connection("ramp", "driven.ramp", "driven.tint"),
+                    "connection a: it holds vec2, and driven.amount is a float, which "
+                    "takes one float"),
+    "driven-short": (HEAD + DRIVEN.replace("Driven", "Short")
+                     + connection("ramp", "driven.ramp", "driven.tint"),
+                     "connection ramp: driven.ramp holds 2 floats, and tint is a vec3, "
+                     "which takes 3"),
+    "driven-set": (HEAD + FILL + DRIVEN.replace("Driven", "Sets").replace(
+                       "param = amount=9\n", "")
+                   + connection("values", "fill.values", "driven.amount"),
+                   "connection values: driven.amount is a value driven's C++ sets each "
+                   "frame, so no connection ends at it"),
+    "driven-read": (HEAD + FILL + DRIVEN.replace("Driven", "Reads")
+                    + connection("values", "fill.values", "driven.amount"),
+                    "connection values: driven.amount is a param driven's C++ reads as it "
+                    "binds, which a connection's value never reaches"),
+    "driven-from": (HEAD + FILL + DRIVEN.replace("Driven", "Reads"),
+                    "driven.before is a param, which a connection may end at, and none "
+                    "starts from",
+                    "connect driven.before fill.amount\n"),
     "workgroups": (HEAD + FILL.replace("= 64", "= 100"),
                    "invocations = 100 is not a multiple of local_size_x = 64"),
     "dispatch-counts": (HEAD + FILL.replace("invocations", "vertex_count"),
@@ -502,6 +526,22 @@ def dispatches(vulpen: str, folder: Path) -> str | None:
         code, output = run(vulpen, [view, "--frames", 5, "--fps", 0])
         if code != 0 or problems(output):
             return f"{name}: expected the runs its C++ asked for, got exit {code}:\n{output}"
+    return None
+
+
+def driven(vulpen: str, folder: Path) -> str | None:
+    """Why a value of a pass block did not hold what a connection ending at it brought,
+    or None: a float from the buffer another node's shader writes, whatever its own param
+    says, and a vec3 from three floats its node's C++ writes, each in the frame it was
+    written, with the params beside them as set; the fixture's operator stops when the
+    shader saw otherwise."""
+    view = view_in(folder, "driven",
+                   HEAD + FILL.replace("amount=1", "amount=3") + DRIVEN
+                   + connection("values", "fill.values", "driven.amount")
+                   + connection("ramp", "driven.ramp", "driven.tint"))
+    code, output = run(vulpen, [view, "--frames", 6, "--fps", 0])
+    if code != 0 or problems(output):
+        return f"driven: expected the values its connections bring, got exit {code}:\n{output}"
     return None
 
 
@@ -917,6 +957,7 @@ def main() -> None:
             for problem in (no_limit(vulpen, folder), terminal(vulpen, folder),
                             frame_block(vulpen, folder), cpp(vulpen, folder),
                             dispatches(vulpen, folder),
+                            driven(vulpen, folder),
                             images(vulpen, folder), sound(vulpen, folder),
                             text(vulpen, folder),
                             offscreen(vulpen, folder),

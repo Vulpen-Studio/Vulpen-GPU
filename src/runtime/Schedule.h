@@ -28,6 +28,7 @@ namespace VP {
 class Commands;
 class Engine;
 class Modules;
+class PassBlock;
 class Pipelines;
 enum class Depth; // in baseclasses/Pipelines.h
 class Ports;
@@ -224,6 +225,7 @@ private:
   struct Rendered; // in runtime/Schedule.cpp, the one file that reaches its parts
   struct Stored;   // so is this
   struct Lone;     // and this
+  struct Carrier;  // and this
   class Binder;
   class Cooker;
   // Each port a connection joins, by its node and port: the first connection naming it.
@@ -320,6 +322,10 @@ private:
   Bound *find(std::string_view node);
   const Held *held(std::string_view name) const;
   const Connection *connection_of(std::string_view node, std::string_view port) const;
+  const Connection *driven_by(const Bound &bound, const Field &field) const;
+  std::string short_of(const Connection &driven, const Field &value) const;
+  bool carries(Bound &reader);
+  void carry(const Connection &driven, const Bound &reader, const Field &value);
   std::string buffer_name(std::string_view node, std::string_view port) const;
   std::optional<std::string> name_before(const Schedule &replaced,
                                          std::string_view node,
@@ -368,8 +374,15 @@ private:
   // What the copies read: this frame's, and those of the frame the GPU may still run.
   std::vector<Buffer> _staged;
   std::vector<Buffer> _in_flight;
+  // The engine's shader that copies a value a connection ends at into its reader's pass
+  // block, made with the first such value and handed on to the schedule after this one;
+  // and each such value's dispatch's own block.
+  std::unique_ptr<const Carrier> _carrier;
+  std::vector<std::unique_ptr<PassBlock>> _carried;
   std::vector<Pass> _passes;
-  std::vector<std::size_t> _passed; // by _passes, its node's place in _bound
+  // By _passes, its node's place in _bound; the dispatches that carry a node's values
+  // come before its pass, under its place.
+  std::vector<std::size_t> _passed;
   std::vector<std::size_t> _landed; // by _passes, its place among the frame's
   // What each dispatch's C++ asks it to run in a frame, which its bound and its pass
   // point at; its room is kept between frames, so a frame allocates nothing (CPP10).

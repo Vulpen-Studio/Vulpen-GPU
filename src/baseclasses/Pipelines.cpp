@@ -540,6 +540,14 @@ void PassBlock::flush() const {
   _buffer.flush();
 }
 
+VkBuffer PassBlock::buffer() const {
+  return _buffer.handle();
+}
+
+VkDeviceAddress PassBlock::address() const {
+  return _buffer.address();
+}
+
 Sampled::Sampled(const Pipelines &pipelines, Image image)
     : _pipelines(&pipelines), _image(std::move(image)),
       _slot(pipelines.take_slot(_image)) {}

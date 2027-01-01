@@ -159,6 +159,29 @@ struct Schedule::Stored {
 // work, and dropped once a frame asks for it no more. A rebuild keeps it, its image and
 // its pipeline while its stages stay the same, so a box shows what it drew till it draws
 // again.
+// The engine's own shader, runtime/Driven.comp, which copies a value a connection ends
+// at into its reader's pass block, with its pipeline and where its block holds what, as
+// its SPIR-V says (RA03).
+struct Schedule::Carrier {
+  explicit Carrier(const Wiring &wiring)
+      : shader(wiring.views.parent_path() / "runtime" / "Driven.comp.spv"),
+        pipeline(wiring.pipelines, shader), from(offset("from")), to(offset("to")),
+        count(offset("count")) {}
+
+  std::uint32_t offset(std::string_view name) const {
+    const auto field = std::ranges::find(shader.fields(), name, &Field::name);
+    if (field == shader.fields().end())
+      throw std::runtime_error(std::format("Driven.comp's pass block holds no {}", name));
+    return field->offset;
+  }
+
+  Shader shader;
+  Pipeline pipeline;
+  std::uint32_t from;
+  std::uint32_t to;
+  std::uint32_t count;
+};
+
 struct Schedule::Lone {
   std::string from;   // the view asking, which holds the lender
   std::string by;     // the node asking
@@ -284,6 +307,9 @@ Schedule::Schedule(const Wiring &wiring,
   if (replaced)
     for (Bound &bound : replaced->_bound)
       replaced->drop_commands(bound);
+  // Its passes are gathered no more, so what carried its values carries this one's.
+  if (replaced)
+    _carrier = std::move(replaced->_carrier);
   for (const Node &node : view.nodes)
     if (level_named(node.log))
       _leveled.push_back(&node);
@@ -713,6 +739,15 @@ void Schedule::make_blocks() {
         std::memcpy(
             bytes + field.offset, &bound.invocations, sizeof bound.invocations);
       }
+      // A value a connection ends at keeps its param's until a dispatch of the engine's
+      // copies it in, before the node's pass, which takes as many bytes of the writer's
+      // buffer as the value holds.
+      if (const Connection *const driven = driven_by(bound, field)) {
+        if (std::string wrong = short_of(*driven, field); !wrong.empty())
+          bound.errors.push_back(std::move(wrong));
+        if (!bound.errors.empty() || !carries(bound))
+          break;
+      }
     }
     if (!bound.errors.empty())
       bound.block.reset();
@@ -1052,6 +1087,13 @@ void Schedule::make_passes() {
       if (rendered->writer == &bound)
         pass.offscreen = &rendered->offscreen;
     for (const Field &field : bound.fields) {
+      // A dispatch writes the value into this pass's block first, so the pass waits for
+      // it as for any buffer it reads (V10).
+      if (const Connection *const driven = driven_by(bound, field)) {
+        carry(*driven, bound, field);
+        if (std::ranges::find(pass.reads, bound.block->buffer()) == pass.reads.end())
+          pass.reads.push_back(bound.block->buffer());
+      }
       if (!field.buffer())
         continue;
       const VkBuffer buffer =
@@ -1230,15 +1272,27 @@ std::span<const NodePort> Schedule::ports() const {
 // does not show the time it took last as its time now.
 void Schedule::time(std::span<const float> took,
                     std::span<const std::uint32_t> barriers) {
+  // The dispatches that carry a node's values come before its pass, under its place, and
+  // what they took and waited for counts with it, as its connections cost it.
+  float carried = 0.0f;
+  std::uint32_t waited = 0;
   for (std::size_t at = 0; at < _landed.size(); ++at) {
-    Cost &cost = _costs[_passed[at]];
-    cost.barriers = _landed[at] < barriers.size() ? barriers[_landed[at]] : 0;
-    if (_landed[at] >= took.size())
+    const std::size_t landed = _landed[at];
+    if (at + 1 < _passed.size() && _passed[at + 1] == _passed[at]) {
+      waited += landed < barriers.size() ? barriers[landed] : 0;
+      carried += landed < took.size() && !std::isnan(took[landed]) ? took[landed] : 0.0f;
       continue;
-    if (std::isnan(took[_landed[at]]))
+    }
+    Cost &cost = _costs[_passed[at]];
+    cost.barriers =
+        (landed < barriers.size() ? barriers[landed] : 0) + std::exchange(waited, 0);
+    const float before = std::exchange(carried, 0.0f);
+    if (landed >= took.size())
+      continue;
+    if (std::isnan(took[landed]))
       cost.timed = false;
     else
-      smooth(cost.gpu, cost.gpu_last, cost.timed, took[_landed[at]]);
+      smooth(cost.gpu, cost.gpu_last, cost.timed, took[landed] + before);
   }
 }
 
@@ -1635,6 +1689,83 @@ Schedule::Joined Schedule::joined_of(const View &view) {
       joined.try_emplace({to.node, to.port}, &connection);
   }
   return joined;
+}
+
+// The connection that ends at a value of the node's pass block, which the frame copies
+// in before the node's pass; null for a field none ends at, or no value.
+const Connection *Schedule::driven_by(const Bound &bound, const Field &field) const {
+  if (!holds_value(field))
+    return nullptr;
+  const Connection *const connection = connection_of(bound.node->name, field.name);
+  return connection && (connection->from.node != bound.node->name ||
+                        connection->from.port != field.name)
+             ? connection
+             : nullptr;
+}
+
+// What is wrong with a value a connection ends at whose writer's buffer holds fewer
+// bytes than it takes, as one float for a vec3, or is not there, which its writer says;
+// empty where the buffer fills it.
+std::string Schedule::short_of(const Connection &driven, const Field &value) const {
+  const auto made = _buffers.find(driven.name);
+  if (made == _buffers.end())
+    return std::format("{} has no buffer, which the GPU could not hold for its writer",
+                       value.name);
+  if (made->second.size() >= value_bytes(value))
+    return {};
+  const Scalars scalars = scalars_of(value.type);
+  const VkDeviceSize held = made->second.size() / scalar_bytes;
+  return std::format("connection {}: {} holds {} {}{}, and {} is {}, which takes {}",
+                     driven.name,
+                     driven.from.text(),
+                     held,
+                     scalars.of,
+                     held == 1 ? "" : "s",
+                     value.name,
+                     with_article(value.type),
+                     scalars.count);
+}
+
+// Whether the engine's shader that carries values is there, made with the first value
+// that needs it; where its SPIR-V is gone or not the build's, the reader says so and is
+// left out (A02).
+bool Schedule::carries(Bound &reader) {
+  if (_carrier)
+    return true;
+  try {
+    _carrier = std::make_unique<const Carrier>(_wiring);
+  } catch (const std::exception &failure) {
+    reader.errors.push_back(
+        std::format("a connection ends at a value of its pass block, and the engine's "
+                    "shader that brings it did not load: {}",
+                    failure.what()));
+  }
+  return _carrier != nullptr;
+}
+
+// The dispatch that brings a value a connection ends at, before its reader's pass and
+// under its place: one thread copies the value's words from the writer's buffer into the
+// reader's pass block, which it names as written, so the barriers fall as between any
+// writer and reader.
+void Schedule::carry(const Connection &driven, const Bound &reader, const Field &value) {
+  const Buffer &from = _buffers.at(driven.name);
+  PassBlock &block = *_carried.emplace_back(
+      std::make_unique<PassBlock>(_wiring.pipelines, _carrier->shader.block_size()));
+  std::ranges::fill(block.bytes(), std::byte{});
+  const VkDeviceAddress source = from.address();
+  const VkDeviceAddress target = reader.block->address() + value.offset;
+  const std::uint32_t words = scalars_of(value.type).count;
+  std::byte *const bytes = block.bytes().data();
+  std::memcpy(bytes + _carrier->from, &source, sizeof source);
+  std::memcpy(bytes + _carrier->to, &target, sizeof target);
+  std::memcpy(bytes + _carrier->count, &words, sizeof words);
+  block.flush();
+  _passes.push_back({.pipeline = _carrier->pipeline.handle(),
+                     .block = block.set(),
+                     .groups = 1,
+                     .reads = {from.handle()},
+                     .writes = {reader.block->buffer()}});
+  _passed.push_back(static_cast<std::size_t>(&reader - _bound.data()));
 }
 
 // A node binding finds those bound before it.

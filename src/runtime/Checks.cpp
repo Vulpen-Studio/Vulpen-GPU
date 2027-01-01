@@ -267,9 +267,13 @@ std::string varying_type(const Varying &varying) {
 }
 
 // After the ports, of a kind of their own, so a part listing ports leaves them out by it:
-// each value a param may set, joined while the node sets it. A node's values follow one
-// another, so a name is looked for among them alone, whatever the view's size.
-void list_values(std::span<const Bound> bounds, std::vector<NodePort> &ports) {
+// each value a param may set, joined while the node sets it or a connection ends at it,
+// as driven says. A node's values follow one another, so a name is looked for among them
+// alone, whatever the view's size.
+template <class Driven>
+void list_values(std::span<const Bound> bounds,
+                 std::vector<NodePort> &ports,
+                 const Driven &driven) {
   for (const Bound &bound : bounds) {
     const std::size_t first = ports.size();
     const auto add = [&](std::string_view name, std::string_view holds) {
@@ -279,11 +283,12 @@ void list_values(std::span<const Bound> bounds, std::vector<NodePort> &ports) {
                                  .name = name,
                                  .kind = "value",
                                  .holds = std::string(holds),
-                                 .joined = bound.param(name) != nullptr});
+                                 .joined = bound.param(name) != nullptr ||
+                                           driven(bound.node->name, name)});
     };
     for (const Field &field : bound.fields)
-      if (!field.buffer() && !field.texture() && !field.image() && !field.depth() &&
-          !bound.set_by_operator.contains(field.name) && &field != told_count(bound))
+      if (holds_value(field) && !bound.set_by_operator.contains(field.name) &&
+          &field != told_count(bound))
         add(field.name, field.type);
     for (const auto &[read, type] : bound.read_by_operator)
       add(read, type);
@@ -732,9 +737,9 @@ void Schedule::check_fields(Bound &bound) const {
     }
   }
   for (const Field &field : bound.fields)
-    if (!field.buffer() && !field.texture() && !field.image() && !field.depth() &&
-        !bound.param(field.name) && !bound.set_by_operator.contains(field.name) &&
-        &field != told_count(bound))
+    if (holds_value(field) && !bound.param(field.name) &&
+        !bound.set_by_operator.contains(field.name) && &field != told_count(bound) &&
+        !connection_of(bound.node->name, field.name))
       bound.warnings.push_back(
           std::format("{} in the pass block: nothing sets it, so it reads 0: param set "
                       "{} {} <{}>{}",
@@ -894,10 +899,11 @@ void Schedule::check_sampled(const Connection &connection, std::string_view draw
 }
 
 // A buffer reaches only buffers a shader reads, which hold what its writer writes, by
-// its C++ or by its shader, as holds_alike weighs them; none written, nothing writes it,
-// as a writer in error does not, which its reader then names. A reader whose shaders did
-// not load, or are not built yet, says why on its own, and one with none is a reader only
-// of what C++ fills.
+// its C++ or by its shader, as holds_alike weighs them, and values of a pass block that
+// its first element fits, which the frame copies in before the reader's pass; none
+// written, nothing writes it, as a writer in error does not, which its reader then
+// names. A reader whose shaders did not load, or are not built yet, says why on its own,
+// and one with none is a reader only of what C++ fills.
 void Schedule::check_readers(const Connection &connection,
                              const Field *written,
                              bool by_cpp) {
@@ -910,7 +916,14 @@ void Schedule::check_readers(const Connection &connection,
       reader.errors.push_back(std::format("connection {}: nothing writes it{}",
                                           connection.name,
                                           in_error(*find(connection.from.node))));
-    else if (!in || !in->buffer() || !reads(in->access))
+    else if (std::string why = undriven(reader, to.port);
+             !why.empty() && (!in || holds_value(*in)))
+      reader.errors.push_back(
+          std::format("connection {}: {} {}", connection.name, to.text(), why));
+    else if (in && holds_value(*in)) {
+      if (std::string wrong = unfit(*written, *in, to); !wrong.empty())
+        reader.errors.push_back(std::format("connection {}: {}", connection.name, wrong));
+    } else if (!in || !in->buffer() || !reads(in->access))
       reader.errors.push_back(
           std::format("connection {}: {} is not a buffer its shader reads",
                       connection.name,
@@ -1312,7 +1325,9 @@ void Schedule::list_ports() {
         add(varying.name, "varying", false, varying_type(varying));
   }
   join_alike();
-  list_values(_bound, _ports);
+  list_values(_bound, _ports, [&](std::string_view node, std::string_view value) {
+    return connection_of(node, value) != nullptr;
+  });
 }
 
 // A Texture nothing fills, by a connection or its C++, samples black, as it does before

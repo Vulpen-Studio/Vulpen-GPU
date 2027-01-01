@@ -641,4 +641,74 @@ inline std::string part_full(const Bound &bound) {
                      size);
 }
 
+// Whether a field of a pass block is a value: a number or a vector of them, which a
+// param sets, the node's C++ each frame, or what a connection ending at it brings.
+inline bool holds_value(const Field &field) {
+  return !field.buffer() && !field.texture() && !field.image() && !field.depth();
+}
+
+// A value's scalar, as GLSL names it, and how many of it the value holds, each of four
+// bytes, one after another: float and 3 for a vec3. None for a type no param sets.
+struct Scalars {
+  std::string_view of;
+  std::uint32_t count = 0;
+};
+
+inline constexpr std::uint32_t scalar_bytes = 4;
+
+inline Scalars scalars_of(std::string_view type) {
+  constexpr std::array<std::array<std::string_view, 2>, 3> vectors{
+      {{"vec", "float"}, {"ivec", "int"}, {"uvec", "uint"}}};
+  for (const auto &[vector, scalar] : vectors)
+    if (type.size() == vector.size() + 1 && type.starts_with(vector) &&
+        type.back() >= '2' && type.back() <= '4')
+      return {scalar, static_cast<std::uint32_t>(type.back() - '0')};
+  for (const auto &[vector, scalar] : vectors)
+    if (type == scalar)
+      return {scalar, 1};
+  return {};
+}
+
+// The bytes a value holds, which a connection ending at it fills.
+inline std::uint32_t value_bytes(const Field &value) {
+  return scalar_bytes * scalars_of(value.type).count;
+}
+
+// Why no connection ends at a param of the node, after the end's name, or empty where
+// one may: a connection's value lands in the pass block on the GPU, each frame before
+// the node's pass, so it reaches a value the node's shaders alone read. One its C++
+// reads as it binds would hold the manifest's while the shaders read the connection's,
+// and one its C++ sets each frame would be set twice (A02).
+inline std::string undriven(const Bound &bound, std::string_view port) {
+  const Field *const field = bound.field(port);
+  if (bound.read_by_operator.contains(port))
+    return std::format(
+        "is a param {}'s C++ reads as it binds, which a connection's value "
+        "never reaches; a connection ends at a value its shaders alone read",
+        bound.node->name);
+  if (bound.set_by_operator.contains(port))
+    return std::format("is a value {}'s C++ sets each frame, so no connection ends at it",
+                       bound.node->name);
+  if (field && field == told_count(bound))
+    return "holds the count of its invocations, which its node's word sets";
+  return {};
+}
+
+// What is wrong with a connection from a buffer of written elements to a value, after
+// the connection's name, or empty: the value takes the buffer's first element, which is
+// of its type, or for a vector as many of its scalar, one after another.
+inline std::string unfit(const Field &written, const Field &value, const Endpoint &to) {
+  const Scalars scalars = scalars_of(value.type);
+  if (scalars.count != 0 && (written.type == value.type || written.type == scalars.of))
+    return {};
+  return std::format(
+      "it holds {}, and {} is {}, which takes {}",
+      written.type,
+      to.text(),
+      with_article(value.type),
+      scalars.count < 2
+          ? std::format("one {}", value.type)
+          : std::format("one {} or {} of {}", value.type, scalars.count, scalars.of));
+}
+
 } // namespace VP

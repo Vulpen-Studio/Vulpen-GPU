@@ -1257,15 +1257,26 @@ void Schedule::check_end(const View &view,
   }
   const std::vector<const NodePort *> values = listed_ports(_ports, end.node, true);
   const auto param = std::ranges::find(values, end.port, &NodePort::name);
+  // A value of its pass block takes what a connection brings, as its shaders alone read
+  // it: the frame copies it in before the node's pass.
+  const std::string kept =
+      param == values.end() ? std::string() : undriven(*node, end.port);
+  if (!writes && param != values.end() && kept.empty()) {
+    if (end.before && !reads_before(connection.from, *node))
+      fail("connection {}: {} would read the frame before, which only a dispatch does, "
+           "from a buffer a shader writes",
+           connection.name,
+           end.text());
+    return;
+  }
   if (param == values.end())
     if (const std::string fix = end_fix(_ports, view, connection, end, *node);
         !fix.empty())
       throw std::runtime_error(fix);
   const std::string why =
-      param != values.end()
-          ? std::format("is a param, which param set {} {} gives its value, and no wire",
-                        end.node,
-                        end.port)
+      param != values.end() && !writes ? kept
+      : param != values.end()
+          ? "is a param, which a connection may end at, and none starts from"
       : port == ports.end() ? "names no port of its node"
       : writes              ? "is a port its node reads, not one it writes"
                             : "is a port its node writes, not one it reads";

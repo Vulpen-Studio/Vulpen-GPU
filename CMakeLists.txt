@@ -344,6 +344,15 @@ foreach(shader_list IN LISTS shader_lists)
   endforeach()
 endforeach()
 
+# The engine's one shader, which copies a value a connection ends at into the pass block
+# of the node that reads it (runtime/Schedule.cpp): its SPIR-V lands in runtime/ beside
+# the views' mirror, where the schedule loads it, and vulpen is not built without it.
+set(driven_out ${CMAKE_BINARY_DIR}/runtime)
+vulpen_spirv(${PROJECT_SOURCE_DIR}/src/runtime/Driven.comp ${driven_out}
+             -I${PROJECT_SOURCE_DIR}/src)
+add_custom_target(vulpen_driven DEPENDS ${driven_out}/Driven.comp.spv.valid)
+add_dependencies(vulpen vulpen_driven)
+
 # The baseclasses' triangle, with its shaders beside it, where it finds them (RP02).
 if(NOT VULPEN_EXPORT)
   set(triangle ${PROJECT_SOURCE_DIR}/src/baseclasses/examples/triangle)
@@ -456,6 +465,7 @@ if(VULPEN_EXPORT)
           REGEX "[.](cpp|h|hpp|inl|glsl|comp|vert|tesc|tese|geom|frag)$" EXCLUDE)
   install(DIRECTORY ${CMAKE_BINARY_DIR}/views/${exported}/ DESTINATION views/${exported}
           FILES_MATCHING PATTERN "*.spv" PATTERN "*.linked")
+  install(FILES ${driven_out}/Driven.comp.spv DESTINATION runtime)
   if(NOT MSVC AND CMAKE_OBJCOPY AND CMAKE_STRIP)
     set(symbols ${CMAKE_BINARY_DIR}/${exported}.debug)
     install(CODE "

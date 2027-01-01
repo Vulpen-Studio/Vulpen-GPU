@@ -151,6 +151,10 @@ public:
   VkDescriptorSet set() const;
   std::span<std::byte> bytes() const;
   void flush() const;
+  // Its buffer and where that lies on the GPU, for a dispatch that writes a value of the
+  // block there, which the passes name among what they write and read (V10).
+  VkBuffer buffer() const;
+  VkDeviceAddress address() const;
 
   // A set, and the one of the pipelines' pools it came from.
   struct Block {

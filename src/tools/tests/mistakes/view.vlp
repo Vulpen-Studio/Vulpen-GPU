@@ -53,6 +53,16 @@ operator = Input
 [node "give"]
 operator = Give
 
+# Reads back the values of its pass block that connections end at, and stops when they
+# are not what their writers wrote that frame; its C++ also registers operators whose
+# values no connection may end at.
+[node "driven"]
+operator    = Driven
+invocations = 64
+param       = before=0.25
+param       = amount=9
+param       = after=0.75
+
 # Writes structs its shader sums, as shape does, from the header both languages include,
 # contracts/Pair.h; its C++ also registers one that writes another struct of that size.
 [node "both"]

@@ -1,0 +1,33 @@
+#include "baseclasses/GpuLayout.glsl"
+
+// The engine's one shader. It copies a value a connection ends at from the buffer its
+// writer wrote into the pass block of the node that reads it, so a number one node
+// computes turns another's param in the frame it is written, and the reader's shader
+// stays as it is. The schedule adds a dispatch of it before the reader's pass for each
+// such value, and fills its block (runtime/Schedule.cpp).
+//
+// "Jesus answered them, and said, My doctrine is not mine, but his that sent me."
+// John 7:16
+
+// A value is 32-bit words whatever its type, so one shader carries a float, an int, a
+// uint and the vectors of them. It lies at any multiple of four bytes in its block, so
+// the words are aligned to four bytes, where a buffer's elements are to sixteen.
+layout(buffer_reference, std430, buffer_reference_align = 4) readonly buffer WordsIn {
+  uint at[];
+};
+layout(buffer_reference, std430, buffer_reference_align = 4) writeonly buffer WordsOut {
+  uint at[];
+};
+
+layout(set = 1, binding = 0) uniform Pass {
+  WordsIn from; // the writer's buffer, from its first element
+  WordsOut to;  // the value, in the reader's pass block
+  uint count;   // the words the value holds, 1 to 4
+} pass;
+
+layout(local_size_x = 1) in;
+
+void main() {
+  for (uint word = 0; word < pass.count; ++word)
+    pass.to.at[word] = pass.from.at[word];
+}

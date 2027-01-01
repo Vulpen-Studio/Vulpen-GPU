@@ -41,6 +41,7 @@ Paths are from `src/`. The standard library is left out, since every file may us
 | `runtime/Checks.cpp` | `baseclasses/Fail.h` `runtime/Bound.h` `runtime/Schedule.h` `runtime/Text.h` |
 | `runtime/Commands.cpp` | `baseclasses/Fail.h` `baseclasses/Platform.h` `runtime/Commands.h` `runtime/Text.h` `runtime/View.h` |
 | `runtime/Commands.h` | `runtime/Operator.h` |
+| `runtime/Driven.comp` | `baseclasses/GpuLayout.glsl` |
 | `runtime/Edits.cpp` | `baseclasses/Fail.h` `runtime/Commands.h` `runtime/Edits.h` `runtime/Text.h` `runtime/View.h` |
 | `runtime/Edits.h` | `runtime/Operator.h` |
 | `runtime/Live.cpp` | `baseclasses/Log.h` `baseclasses/Platform.h` `runtime/Commands.h` `runtime/Live.h` `runtime/Text.h` `runtime/View.h` |

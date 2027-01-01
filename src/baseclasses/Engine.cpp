@@ -413,13 +413,16 @@ void Engine::Gpu::record(VkCommandBuffer commands, std::span<const Pass> passes)
     const bool asked = !draw && pass.runs && pass.runs->asked;
     const bool records = draw ? pass.offscreen->framebuffer != VK_NULL_HANDLE
                               : !asked || !pass.runs->groups.empty();
+    // A pass's own block counts among what it reads where a dispatch before it wrote a
+    // value of it, so the wait is for a uniform's read too.
     if (records && hazards.before(run)) {
       ++barriers[at];
       barrier(commands,
               shader_stages,
               VK_ACCESS_SHADER_WRITE_BIT,
               shader_stages,
-              VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT);
+              VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT |
+                  VK_ACCESS_UNIFORM_READ_BIT);
     }
     if (records && draw) {
       count_draws(commands, run, false, shader_stages);
@@ -533,8 +536,8 @@ void Engine::Gpu::read_times() {
   }
 }
 
-// Draws read what the clears and dispatches wrote; the CPU's uploads are visible to the
-// GPU once the frame is submitted.
+// Draws read what the clears and dispatches wrote, a value of their own block among it;
+// the CPU's uploads are visible to the GPU once the frame is submitted.
 void Engine::Gpu::draw(VkCommandBuffer commands,
                        const Target &target,
                        std::span<const Pass> passes) {
@@ -542,7 +545,7 @@ void Engine::Gpu::draw(VkCommandBuffer commands,
           VK_PIPELINE_STAGE_TRANSFER_BIT | VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
           VK_ACCESS_TRANSFER_WRITE_BIT | VK_ACCESS_SHADER_WRITE_BIT,
           shader_stages,
-          VK_ACCESS_SHADER_READ_BIT);
+          VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_UNIFORM_READ_BIT);
   count_draws(commands, passes, true, shader_stages);
   swapchain->begin(commands, target);
   fill(commands, target.extent);

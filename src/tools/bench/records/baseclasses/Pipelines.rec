@@ -23,6 +23,7 @@ this GPU's maxUniformBufferRange -> 65536
 
 ## Pipelines.cpp/Pipeline every shader of the build
 baseclasses/examples/triangle/Triangle draw -> made
+runtime/Driven comp -> made
 the device goes -> done
 the frame block after them: address set
 views/library/start/Name comp -> made
@@ -55,6 +56,7 @@ views/mistakes/count/Count comp -> made
 views/mistakes/crowd/Crowd draw -> made
 views/mistakes/deep/Deep comp -> made
 views/mistakes/draw/Draw draw -> made
+views/mistakes/driven/Driven comp -> made
 views/mistakes/dyed/Dyed comp -> made
 views/mistakes/dyes/Dyes comp -> made
 views/mistakes/fill/Fill comp -> made
