@@ -322,10 +322,10 @@ void cases(Bench &bench) {
   });
 
   // A build of Visual Studio's has its folders checked before it starts, by the script
-  // cmake writes for that, as it checks them itself only once it read its build files:
-  // the one planted here writes a file, so a row shows whether it ran. A build without
-  // the list of stamps that Visual Studio's generators alone write runs none. The cache
-  // is tree_of's, empty: a build of a folder with none removes the script.
+  // cmake writes for that. The one planted here writes a file, so a row shows whether it
+  // ran. A build without the list of stamps, which Visual Studio's generators alone
+  // write, runs none. The cache is empty, as tree_of's: a build of a folder with none
+  // removes the script.
   bench.check("Live.cpp/Builder, the folders checked first", [](Rows &rows) {
     const std::filesystem::path build = planted(rows, {}) / "build";
     const std::filesystem::path files = build / "CMakeFiles";
