@@ -405,8 +405,8 @@ def committed_lines_leave(scratch: Scratch) -> None:
     expect("the next turn alone", count(), ["committed 1 a.txt", "1 1 a.txt", "1 1 b.txt"])
     both = numbered("b.txt", {5: "b", 11: "a person's"})
     scratch.write("b.txt", both)
-    part = agent.git(str(scratch.top), "hash-object", "-w", "--stdin",
-                     given=numbered("b.txt", {5: "b"})).strip()
+    # As bytes: text given to a program's input gets \r\n line ends on Windows.
+    part = agent.stored(str(scratch.top), numbered("b.txt", {5: "b"}).encode())
     git(scratch.top, "update-index", "--cacheinfo", f"100644,{part},b.txt")
     git(scratch.top, *who, "commit", "-qm", "part")
     expect("a part of a file committed", count(),
