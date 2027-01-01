@@ -601,7 +601,8 @@ Commands::Commands(const Log &log, FilePort &files, ProcessPort &processes)
               "ends the run before its next frame, even while a node holds work "
               "the end would lose: what no view save kept is set aside in .vulpen/, "
               "which source replays, then each project's files are put back as its "
-              "last view save left them, each named in the log; an ending nobody "
+              "last view save left them, each named in the log, but a file made since "
+              "that a param names, as a picture a node wrote, stays; an ending nobody "
               "answers, as Ctrl+C or the end of piped input, ends the run so too",
               *this)),
       _source(add("source <file>",

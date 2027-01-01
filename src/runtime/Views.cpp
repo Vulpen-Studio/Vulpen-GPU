@@ -157,6 +157,26 @@ Kept now_of(FilePort &files, const std::filesystem::path &folder, const Kept &wa
   return now;
 }
 
+// The same but for each file made since that a param of a node names, counted from its
+// node's folder, as a picture or a table the node was asked to write: no work a save
+// would keep, so nothing names it as lost nor deletes it. One in a folder made since goes
+// with that folder, as its node does.
+Kept unasked_now(FilePort &files, const View &view, const Kept &was) {
+  const std::filesystem::path folder = view.file.parent_path();
+  Kept now = now_of(files, folder, was);
+  const auto held = [&](const std::filesystem::path &inside) {
+    return inside.empty() ? was.there
+                          : was.folders.contains(inside.generic_string() + "/");
+  };
+  for (const Node &node : view.nodes)
+    for (const Param &param : node.params)
+      if (const auto named = below(folder / folder_in(view, node.name) / param.value, folder);
+          named && held(named->parent_path()) &&
+          !was.files.contains(named->generic_string()))
+        now.files.erase(named->generic_string());
+  return now;
+}
+
 // A project's files as they are now, to keep; none for a view that is no project. was:
 // what was kept before, which still holds the texts of the files that stayed (carry).
 // written: the time of a file written just now, by the clock the disk keeps, as view
@@ -230,11 +250,13 @@ std::vector<std::string> differences(const Kept &kept, const Kept &now) {
 // kept that a delete emptied and took made again. A file too large to keep now, as a clip
 // a node goes on recording, stays as it is, as one too large then does. The port deletes
 // and writes, so an editor showing one of them follows (RA04: each write a temp renamed
-// over the file).
-void put_back(FilePort &files, const std::filesystem::path &folder, const Kept &kept) {
+// over the file). now: what of them it holds against what was kept.
+void put_back(FilePort &files,
+              const std::filesystem::path &folder,
+              const Kept &kept,
+              const Kept &now) {
   if (kept.past)
     return; // it names no file, so each would go as made since
-  const Kept now = now_of(files, folder, kept);
   for (const auto &[path, file] : now.files)
     if (!kept.files.contains(path) && !left_out(kept, path))
       files.remove((folder / path).string());
@@ -1669,9 +1691,8 @@ std::vector<std::string> Views::unkept(std::string_view name) {
   const Hosted *const found = hosted(name);
   if (!found || !project(found->current()) || found->kept.past)
     return {};
-  return differences(
-      found->kept,
-      now_of(_port.files(), found->current().file.parent_path(), found->kept));
+  return differences(found->kept,
+                     unasked_now(_port.files(), found->current(), found->kept));
 }
 
 // The step of a forced close keeps what it put back, so the project its undo hosts again
@@ -1681,12 +1702,13 @@ void Views::put_back(std::string_view name) {
   const Hosted *const found = hosted(name);
   if (!found || !project(found->current()) || found->kept.past)
     return;
-  const std::filesystem::path folder = found->current().file.parent_path();
-  moves_with_step(
-      found->name,
-      [by = save_point_move(found->kept, now_of(_port.files(), folder, found->kept))](
-          Hosted &held, bool again) { move_save_point(held.kept, by, again); });
-  VP::put_back(_port.files(), folder, found->kept);
+  const Kept now = unasked_now(_port.files(), found->current(), found->kept);
+  moves_with_step(found->name,
+                  [by = save_point_move(found->kept, now)](Hosted &held, bool again) {
+                    move_save_point(held.kept, by, again);
+                  });
+  VP::put_back(
+      _port.files(), found->current().file.parent_path(), found->kept, now);
 }
 
 // Undo takes the change back with the step, and redo makes it again, in the project of

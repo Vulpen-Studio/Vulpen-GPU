@@ -642,11 +642,11 @@ void cases(Bench &bench) {
     rows.row(
         std::format("changed a, made made, removed gone, large shrank: differences [{}]",
                     joined(differences(kept, now_of(files, folder, kept)), ", ")));
-    put_back(files, folder, kept);
+    put_back(files, folder, kept, now_of(files, folder, kept));
     rows.row("put back: " + here(tree_of(folder), folder));
     // And one that grew past it since, as a clip a node records into the project.
     Files::save(folder / "a", std::string(kept_most + 1, 'x'));
-    put_back(files, folder, kept);
+    put_back(files, folder, kept, now_of(files, folder, kept));
     std::error_code gone;
     rows.row(std::format("a grew past it, put back: as it grew {}",
                          std::filesystem::file_size(folder / "a", gone) > kept_most));
@@ -707,7 +707,7 @@ void cases(Bench &bench) {
     Files::save(folder / "a", "4");
     std::filesystem::last_write_time(folder / "a", then);
     rows.row("a written in the same instant: " + differ());
-    put_back(files, folder, kept);
+    put_back(files, folder, kept, now_of(files, folder, kept));
     rows.row(
         std::format("put back: {}; {}", files.written(), here(tree_of(folder), folder)));
     // One made since is known by its name alone. One that stayed through every save is
@@ -718,7 +718,7 @@ void cases(Bench &bench) {
     rows.row("made made: " + differ());
     Files::save(folder / "n" / "b", "5");
     rows.row("b written, which no save read again: " + differ());
-    put_back(files, folder, kept);
+    put_back(files, folder, kept, now_of(files, folder, kept));
     rows.row(
         std::format("put back: {}; {}", files.written(), here(tree_of(folder), folder)));
   });
@@ -800,7 +800,32 @@ void cases(Bench &bench) {
     rows.row("done again, it keeps " + holds());
     rows.row(std::format("differences [{}]",
                          joined(differences(kept, now_of(files, folder, kept)), ", ")));
-    put_back(files, folder, kept);
+    put_back(files, folder, kept, now_of(files, folder, kept));
+    rows.row("put back: " + here(tree_of(folder), folder));
+  });
+  // Files nodes wrote since: one a param names beside its node's folder or in it stays and
+  // is no work a close loses; one no param names goes, and so does one in the folder of a
+  // node made since, and one named outside the project is none of its files. One named
+  // that was there is the project's, as the picture a node reads, and is put back.
+  bench.check("Views.cpp/put_back, files a param names", [](Rows &rows) {
+    SandboxFiles files;
+    const std::filesystem::path folder =
+        planted(rows, {"view.vlp=version = 1", "save/Save.cpp=1", "photo.png=2"});
+    View view;
+    view.file = folder / "view.vlp";
+    const auto node = [&](const char *name, std::vector<Param> params) {
+      view.nodes.push_back({.name = name, .params = std::move(params)});
+    };
+    node("save",
+         {{"file", "../out.csv"}, {"also", "own.csv"}, {"read", "../photo.png"}});
+    node("shot", {{"file", "shot.png"}, {"far", "../../far.png"}});
+    const Kept kept = kept_of(files, view);
+    for (const char *const made :
+         {"out.csv", "other.csv", "save/own.csv", "shot/shot.png", "photo.png"})
+      Files::save(folder / made, "made");
+    const Kept now = unasked_now(files, view, kept);
+    rows.row(std::format("differences [{}]", joined(differences(kept, now), ", ")));
+    put_back(files, folder, kept, now);
     rows.row("put back: " + here(tree_of(folder), folder));
   });
   // A project past the bytes one keeps: none of it is read, nor is any file deleted as
@@ -818,7 +843,7 @@ void cases(Bench &bench) {
     Files::save(folder / "a", "changed");
     rows.row(std::format("a changed: differences [{}]",
                          joined(differences(kept, now_of(files, folder, kept)), ", ")));
-    put_back(files, folder, kept);
+    put_back(files, folder, kept, now_of(files, folder, kept));
     rows.row("put back: " + here(tree_of(folder), folder));
   });
   // A project holding a link out of it, which bench.py plants, as no bench file makes a
@@ -845,7 +870,7 @@ void cases(Bench &bench) {
       rows.row(
           std::format("outside: x changed, made made: differences [{}]",
                       joined(differences(kept, now_of(files, project, kept)), ", ")));
-      put_back(files, project, kept);
+      put_back(files, project, kept, now_of(files, project, kept));
       rows.row("put back, the folder the link leads to: " +
                here(tree_of(outside), linked));
     } catch (...) {

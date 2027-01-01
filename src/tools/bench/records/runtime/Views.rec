@@ -454,6 +454,10 @@ put back, the folder the link leads to: [made=made outside, x=changed outside]
 a changed: differences []
 put back: [a=changed, n/, n/b=2, view.vlp=version = 1]
 
+## Views.cpp/put_back, files a param names
+differences [other.csv, photo.png, shot/, shot/shot.png]
+put back: [out.csv=made, photo.png=2, save/, save/Save.cpp=1, save/own.csv=made, view.vlp=version = 1]
+
 ## Views.cpp/save_point_move, a save undone and done again
 b changed, gone and old/ deleted, made and new/ made, saved: moved [b 2 -> 3, gone 4 -> none, made none -> 5, old/c 7 -> none, new/ none -> there, old/ there -> none]
 differences []
