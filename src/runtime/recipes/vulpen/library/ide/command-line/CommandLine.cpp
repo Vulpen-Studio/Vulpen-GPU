@@ -448,16 +448,23 @@ void hosted(VP::Call &call, std::string_view host, std::vector<std::string> &nam
       }
 }
 
-// The names a listing answers, past the folder it lists each under, as recipe list lists
-// the library's recipes by kind and view list projects the projects in a folder grouping
-// some: the names recipe drop and view load take. None where no part lists them.
-std::vector<std::string> listed_names(VP::Call &call, std::string_view listing) {
-  std::vector<std::string> names;
+// What a <project> may be, as view list projects lists them: with no folder typed each by
+// its name, past the folder grouping some; else the paths the word may become and, as ../
+// wherever the line counts from, the projects in repositories beside vulpen's own, each
+// without a / after it, so the line is whole once it is there. None where no part lists
+// them.
+std::vector<std::string> projects_for(VP::Call &call, std::string_view begun) {
+  constexpr std::string_view beside = "../";
+  const bool typed = std::filesystem::path(begun).has_parent_path();
+  std::vector<std::string> names =
+      typed ? paths(call, begun) : std::vector<std::string>();
   try {
-    const std::string listed = call.commands().send(listing);
+    const std::string listed = call.commands().send("view list projects");
     for (const std::string_view line : lines_of(listed))
-      if (!line.empty())
-        names.emplace_back(line.substr(line.rfind('/') + 1));
+      if (!line.empty() && line.starts_with(beside) == typed) {
+        std::erase(names, std::format("{}/", line));
+        names.emplace_back(typed ? line : line.substr(line.rfind('/') + 1));
+      }
   } catch (const std::runtime_error &) {
   }
   return names;
@@ -573,11 +580,11 @@ std::vector<std::string> names(std::string_view word,
     names = folders(call, begun);
   } else if (kind == "<port>") {
     names = ports_for(call, typed);
-  } else if (kind == "<file>" || ((kind == "<project>" || kind == "<path>") &&
-                                  std::filesystem::path(begun).has_parent_path())) {
-    names = paths(call, begun);
   } else if (kind == "<project>") {
-    names = listed_names(call, "view list projects");
+    names = projects_for(call, begun);
+  } else if (kind == "<file>" ||
+             (kind == "<path>" && std::filesystem::path(begun).has_parent_path())) {
+    names = paths(call, begun);
   } else if (kind == "<path>") {
     names = held(call);
   } else {
