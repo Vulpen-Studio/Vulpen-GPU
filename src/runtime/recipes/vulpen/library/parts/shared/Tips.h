@@ -26,14 +26,15 @@ namespace {
 constexpr std::size_t tip_rows = 16;
 
 // A tip's rows past room go, the last row saying how many there were: tip_rows at most,
-// or as many as the area holds with a cell above and below them, two at least.
+// or as many as the area holds with a cell above and below them, two at least. It says
+// rows, as after a row that lists names "and 9 more" read as nine names more.
 inline void cut_tip(VP_VIEW::Items &tip, std::size_t room) {
   room = std::max<std::size_t>(std::min(room, tip_rows), 2);
   if (tip.size() <= room)
     return;
   const std::size_t more = tip.size() - room + 1;
   tip.resize(room - 1);
-  tip.push_back({.label = std::format("and {} more", more)});
+  tip.push_back({.label = std::format("and {} rows more", more)});
 }
 
 // Where a tip shows, its rows in cells of the font's own size: beside the pointer, below

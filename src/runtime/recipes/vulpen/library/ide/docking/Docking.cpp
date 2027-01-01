@@ -676,6 +676,16 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       docking.close(call, panel, call.is(_close_force));
       docking.name_added(call);
     } else if (call.is(_focus)) {
+      // With no docking shown the line comes here, to the one seating the desks, which
+      // knows no kind of a desk's: perform mode leaves the dock no room, and F2 there
+      // read as if the terminal were gone.
+      if (&docking == this && !shown() && panel.find('.') == std::string::npos &&
+          std::ranges::none_of(
+              _desk.laid_out, [&](const Seated &seated) { return seated.kind == panel; }))
+        throw std::runtime_error(
+            std::format("no {} panel takes the keys while the dock has no room, as in "
+                        "perform mode: mode edit shows the dock again",
+                        panel));
       docking.focus(call, panel);
     } else if (call.is(_tab_next) || call.is(_tab_previous)) {
       docking.show_beside(call, call.is(_tab_previous));
