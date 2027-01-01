@@ -516,7 +516,10 @@ DETAILS = {
 # whose tab then splits off into a panel of its own; a tab split off shows no welcome, so
 # that panel's plus starts a second, which does. The editor stays hidden, for the room.
 # The project is life, its cells held after a set count of generations from the seed the
-# terminal starts them from again, and its light at rest.
+# terminal starts them from again, and its light at rest. The graph shows its nodes alone,
+# laid out anew: the manifest's box, a row for each of its params, stands so tall that
+# beside it no box reads.
+LIFE_NODES = ("seed-cells", "engine", "cells", "camera", "sphere", "lamp", "sky")
 IDE_AT_WORK = {
     "ide": [*CLEAR, *typed("view load life"),
             *panels("hide", "editor", desk=LIFE),
@@ -529,7 +532,8 @@ IDE_AT_WORK = {
             f"ide: panel move {LIFE}.terminal-panel {LIFE}.terminal-panel right 0.5",
             f"ide: panel move {LIFE}.terminal2-panel {LIFE}.terminal2-panel middle",
             *pause(3), *ratio("top", 0.14, LIFE), *ratio("dock", 0.45, LIFE), *zoom(2),
-            "ide: focus"],
+            f"ide: param set {LIFE}.graph.graph isolate {','.join(LIFE_NODES)}",
+            *arrange(f"{LIFE}.graph.graph"), "ide: focus"],
 }
 
 
