@@ -1,6 +1,7 @@
 #include "runtime/Operator.h"
 #include "runtime/View.h"
 #include "shared/Costs.h"
+#include "shared/Drops.h"
 #include "shared/Ini.h"
 
 #include <algorithm>
@@ -397,6 +398,7 @@ class Inspect final : public VP::Operator {
                                : cost.warns ? "warns"
                                             : "in error",
                                cost.problem));
+    info_drop(call, view, *node);
     for (const std::string &file : node->files)
       call.reply(
           std::format("holds {}, {} lines", file, lines_in(call, folder / file).all()));
@@ -417,6 +419,28 @@ class Inspect final : public VP::Operator {
         inner.append(inner.empty() ? "" : ", ").append(each.name);
     if (!inner.empty())
       call.reply(std::format("holds nodes {}", inner));
+  }
+
+  // A drop whose code no longer matches the fingerprint its node records: the change is
+  // the view's own, which the load said once in the log and recipe sync refuses for, so
+  // the node's own answer says it too, by the code that drops and syncs it. A view of
+  // the recipes names no fingerprint, and one whose files do not read says so where they
+  // are read for.
+  static void info_drop(VP::Call &call, const VP::View &view, const VP::Node &node) {
+    const std::size_t mark = node.recipe.find(fingerprint_mark);
+    if (mark == std::string::npos || view.file.empty())
+      return;
+    try {
+      if (!as_dropped(call.files(),
+                      copy_in(call.files(), view, view.file.parent_path(), node.name),
+                      std::string_view(node.recipe).substr(mark + 1)))
+        call.reply(std::format("changed since it was dropped from {}: recipe make {} "
+                               "makes it the view's own recipe",
+                               node.recipe,
+                               node.name));
+    } catch (const std::runtime_error &) {
+      return;
+    }
   }
 
   // The ports of a node no connection joins and the values nothing sets, each with what

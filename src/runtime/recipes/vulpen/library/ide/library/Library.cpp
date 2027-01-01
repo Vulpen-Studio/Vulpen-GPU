@@ -443,23 +443,6 @@ class Library final : public VP::Operator {
     return copy_of(graph, recipe);
   }
 
-  // A view's copy of a drop, each node with its folder in the view and the files that
-  // folder holds now, as the manifest read anew lists them: a file line changes a folder
-  // between the edits that list it again, so the view's own list may be behind.
-  static Copy copy_in(VP::FilePort &files,
-                      const VP::View &view,
-                      const std::filesystem::path &folder,
-                      std::string_view root) {
-    const VP::View read = files.manifest(view.file.string());
-    Copy copy = copy_of(view, root);
-    for (Inner &inner : copy.nodes) {
-      inner.node.folder = folder / VP::path_of(outer_name(root, inner.name));
-      if (const VP::Node *const now = read.node(inner.node.name))
-        inner.node.files = now->files;
-    }
-    return copy;
-  }
-
   // A file to save and its text.
   using Saves = std::vector<std::pair<std::filesystem::path, std::string>>;
 
