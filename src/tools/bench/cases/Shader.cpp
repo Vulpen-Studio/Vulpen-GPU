@@ -190,6 +190,63 @@ void cases(Bench &bench) {
     }
   });
 
+  // A folder opens as a file does, so only its kind tells it apart (25c6ffd0c; dev holds
+  // the row in a check of modules made by hand, which this release has not).
+  bench.check("Shader.cpp/Shader::Shader a folder in place of the file", [](Rows &rows) {
+    try {
+      rows.row("a folder in place of the file -> " + reflected(Shader(rows.root())));
+    } catch (...) {
+      rows.row("a folder in place of the file -> " + thrown());
+    }
+  });
+  // The first compute shader of the build with one field's offset at the top of 32 bits,
+  // each field in turn, as a damaged file may hold it (bad2f9634; dev holds such rows in a
+  // check of modules made by hand, which this release has not): OpMemberDecorate (72)
+  // whose decoration is Offset (35), the offset its last word.
+  bench.check("Shader.cpp/Shader::Shader a field's offset at the top of 32 bits",
+              [](Rows &rows) {
+    const std::filesystem::path build = build_folder(rows);
+    const std::vector<std::filesystem::path> all = shaders(rows, false);
+    const auto compute =
+        std::ranges::find_if(all, [](const std::filesystem::path &shader) {
+          return shader.generic_string().ends_with(".comp.spv");
+        });
+    if (compute == all.end()) {
+      rows.row("no compute shader: the debug build makes them");
+      return;
+    }
+    const std::string bytes = Files::text(build / *compute);
+    std::vector<std::uint32_t> words(bytes.size() / sizeof(std::uint32_t));
+    std::memcpy(words.data(), bytes.data(), words.size() * sizeof(std::uint32_t));
+    const std::filesystem::path file = rows.root() / "offset.spv";
+    std::size_t number = 0;
+    for (std::size_t at = spirv::header_words; at + 4 < words.size();
+         at += std::max<std::size_t>(words[at] >> spirv::word_count_shift, 1)) {
+      if ((words[at] & spirv::opcode_mask) != 72 || words[at + 3] != 35)
+        continue;
+      for (const std::uint32_t offset : {4294967277u, 4294967295u}) {
+        std::vector<std::uint32_t> moved = words;
+        moved[at + 4] = offset;
+        Files::save(file,
+                    std::string(reinterpret_cast<const char *>(moved.data()),
+                                moved.size() * sizeof(std::uint32_t)));
+        std::string said;
+        try {
+          said = reflected(Shader(file));
+        } catch (...) {
+          said = thrown();
+        }
+        rows.row(std::format("{}, offset {} of struct {} member {} set to {} -> {}",
+                             compute->generic_string(),
+                             ++number,
+                             words[at + 1],
+                             words[at + 2],
+                             offset,
+                             said));
+      }
+    }
+  });
+
   // Thirty damaged copies of each shader, each seeded by the shader's path.
   bench.check("Shader.cpp/Shader::Shader a damaged shader", [](Rows &rows) {
     constexpr std::size_t copies = 30;

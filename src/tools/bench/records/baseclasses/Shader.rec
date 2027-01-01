@@ -3,6 +3,21 @@
 ## Shader.cpp/Shader::Shader a damaged shader
 holds: a damaged shader is refused naming its file, or read
 
+## Shader.cpp/Shader::Shader a field's offset at the top of 32 bits
+views/library/start/Name.comp.spv, offset 1 of struct 17 member 0 set to 4294967277 -> fields [] block 0 frame [uvec2 resolution at 0, vec2 cursor at 8, float time at 16, uint index at 20] frame_size 24 workgroup [64, 1, 1] outputs [] inputs []
+views/library/start/Name.comp.spv, offset 10 of struct 21 member 3 set to 4294967295 -> throws runtime_error: "<root>/offset.spv is damaged: field index at offset 4294967295 ends past what a block's 32 bits count"
+views/library/start/Name.comp.spv, offset 2 of struct 17 member 0 set to 4294967295 -> fields [] block 0 frame [uvec2 resolution at 0, vec2 cursor at 8, float time at 16, uint index at 20] frame_size 24 workgroup [64, 1, 1] outputs [] inputs []
+views/library/start/Name.comp.spv, offset 3 of struct 21 member 0 set to 4294967277 -> throws runtime_error: "<root>/offset.spv is damaged: field resolution at offset 4294967277 ends past what a block's 32 bits count"
+views/library/start/Name.comp.spv, offset 4 of struct 21 member 0 set to 4294967295 -> throws runtime_error: "<root>/offset.spv is damaged: field resolution at offset 4294967295 ends past what a block's 32 bits count"
+views/library/start/Name.comp.spv, offset 5 of struct 21 member 1 set to 4294967277 -> throws runtime_error: "<root>/offset.spv is damaged: field cursor at offset 4294967277 ends past what a block's 32 bits count"
+views/library/start/Name.comp.spv, offset 6 of struct 21 member 1 set to 4294967295 -> throws runtime_error: "<root>/offset.spv is damaged: field cursor at offset 4294967295 ends past what a block's 32 bits count"
+views/library/start/Name.comp.spv, offset 7 of struct 21 member 2 set to 4294967277 -> throws runtime_error: "<root>/offset.spv is damaged: field time at offset 4294967277 ends past what a block's 32 bits count"
+views/library/start/Name.comp.spv, offset 8 of struct 21 member 2 set to 4294967295 -> throws runtime_error: "<root>/offset.spv is damaged: field time at offset 4294967295 ends past what a block's 32 bits count"
+views/library/start/Name.comp.spv, offset 9 of struct 21 member 3 set to 4294967277 -> throws runtime_error: "<root>/offset.spv is damaged: field index at offset 4294967277 ends past what a block's 32 bits count"
+
+## Shader.cpp/Shader::Shader a folder in place of the file
+a folder in place of the file -> throws runtime_error: "<root> is no file"
+
 ## Shader.cpp/Shader::Shader a local size zeroed
 views/library/start/Name.comp.spv, its local size's x zeroed -> throws runtime_error: "<root>/zeroed.spv is damaged: its local size 0 by 1 by 1 holds no invocation"
 views/library/start/Name.comp.spv, its local size's y zeroed -> throws runtime_error: "<root>/zeroed.spv is damaged: its local size 64 by 0 by 1 holds no invocation"
