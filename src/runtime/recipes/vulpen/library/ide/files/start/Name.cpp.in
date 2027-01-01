@@ -15,7 +15,7 @@ namespace {
 // Each way data goes between this C++ and the node's shaders is commented out, its lines
 // numbered alike in every file of the node. To use one, uncomment its lines here and in
 // the shader, and delete the rest. A line with two numbers needs both. Examples: [1] [3]
-// triangle, [2] [5] wave, [6] the image-file part.
+// triangle, [2] [5] wave, [6] the picture part.
 class Name final : public VP::Operator {
   void bind([[maybe_unused]] VP::Bind &node) override {
     // _speed = node.param<float>("speed");             // [1] param set <node> speed 0.5

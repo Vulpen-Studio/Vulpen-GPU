@@ -13,7 +13,7 @@ A camera you turn and pan with the pointer and glide with the keys, for any view
 | left double click | home again, where the params put it; with `double_click=none` nothing, for a view whose own double click acts on what it lands on |
 | W, A, S, D or the arrows, held | glide the target, and the eye with it, over the plane square to `up`: ahead, back, left and right as the picture faces, laid flat, so a tilted camera neither climbs nor dives; two keys between their ways and no faster. `glide_speed` units a second, eased in and out, counted in the run's frame time, so a replay glides alike; 0, as dropped, leaves the keys to the view |
 
-Its params say where home is: `eye`, looking at `target`, `up` pointing up the picture, and `lens`, how far the picture is from the eye for a half height of 1 (the longer, the narrower; 3.17 is a 35° view). As dropped, home looks at `target=0,0,0` from `eye=0,0,-2` with `up=0,1,0`, y up as a mesh and a model's file have it, and `lens=2`. A draw in clip space, whose y points down, shows upside down through it: `param set camera up 0,-1,0` shows it as it shows without a camera. `frames_per_turn` turns it about `up` by itself, a whole turn every so many frames, 0 still. `near` and `far` are what a draw's depth counts from and to, which the camera hands on in `right.w` and `up.w`. Where it was turned, panned or glided stays through the rebuilds an edit of the view brings; it goes home only as `target`, `eye` or `up` change.
+Its params say where home is: `eye`, looking at `target`, `up` pointing up the picture, and `lens`, how far the picture is from the eye for a half height of 1 (the longer, the narrower; 3.17 is a 35° view). As dropped, home looks at `target=0,0,0` from `eye=0,0,-2` with `up=0,1,0`, y up as a mesh and a model's file have it, and `lens=2`. A draw in clip space, whose y points down, shows upside down through it: `param set camera up 0,-1,0` shows it as it shows without a camera. `frames_per_turn` turns it about `up` by itself, a whole turn every so many frames, 0 still. `near` and `far` are what a draw's depth may count from and to, which the camera hands on in `right.w` and `up.w`; the mesh part counts from `near` alone, with no far plane, by its own param of that name. Where it was turned, panned or glided stays through the rebuilds an edit of the view brings; it goes home only as `target`, `eye` or `up` change.
 
 A ground keeps a glide over it: connect a node that writes a `Ground` (`contracts/Ground.h`: heights on a grid, row by row, from `origin` along `across` and `along`, which lie square to `up`) to the camera's `ground`. As it glides, the eye rides `ground_margin` over the ground where the ground rises to that under it, and comes back down to its own height where it falls away; past the ground's edge it reads the edge's height, so it passes over the edge with no drop. The target stops at the ground's edge and slides along it. Without the connection it glides at its height with no edge.
 
@@ -38,7 +38,7 @@ A triangle draws in clip space with no camera, so its vertex shader learns to lo
 
 2. In the `Pass` block, a field for it: `Cameras camera; // a connection: the camera's`.
 
-3. Above `main`, a point as the camera sees it, square in the middle of any window as `square()` keeps it, its depth 0 at near and 1 at far:
+3. Above `main`, a point as the camera sees it, square in the middle of any window as `square()` keeps it, its depth 0 at near and nearing 1 far off, as the mesh part's is, so the two hide each other where `near` is the same in both, 0.01 as dropped:
 
    ```glsl
    vec4 seen(vec3 at) {
@@ -49,9 +49,7 @@ A triangle draws in clip space with no camera, so its vertex shader learns to lo
      const vec2 size = vec2(frame.resolution);
      const vec2 lens = camera.ahead.w * min(size.yx / size, vec2(1.0));
      const float near = camera.right.w;
-     const float far = camera.up.w;
-     return vec4(view.x * lens.x, -view.y * lens.y,
-                 far * (view.z - near) / (far - near), view.z);
+     return vec4(view.x * lens.x, -view.y * lens.y, view.z - near, view.z);
    }
    ```
 

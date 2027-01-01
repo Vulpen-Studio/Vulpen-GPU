@@ -43,7 +43,7 @@ instance_count = cells
 # radius 1: a left drag turns the sphere, the wheel brings it nearer, a double click
 # brings it home.
 [node "camera"]
-recipe = camera@ca34b130
+recipe = camera@e6c8aa24
 param  = target=0,0,0
 param  = eye=0,0,-3
 param  = up=0,1,0

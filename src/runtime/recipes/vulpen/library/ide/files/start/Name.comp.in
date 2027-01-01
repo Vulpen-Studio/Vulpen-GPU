@@ -4,8 +4,9 @@
 // file of the node. To use one, uncomment its lines here and in Name.cpp, with the
 // block's first and last lines, and delete the rest. Name.cpp is the node's C++, which
 // `new` makes beside this file where the node has none: [2] and [3] need it. A line with
-// two numbers needs both; a field nothing fills is refused. Examples: [1]
-// triangle-shaders, [2] [5] wave, [4] triangle-wire, [6] [7] triangle-compute.
+// two numbers needs both; a buffer nothing fills is refused, and a value nothing sets
+// reads 0, with a warning. Examples: [1] triangle-shaders, [2] [5] wave, [4]
+// triangle-wire, [6] [7] triangle-compute.
 #include "baseclasses/GpuLayout.glsl" // the pass block's types, sample_linear, store
 // VP_READS(Vec4sIn, vec4); // [3]
 // layout(set = 1, binding = 0) uniform Pass {
@@ -30,6 +31,8 @@ void main() {
   // pass.results.at[i] = sample_linear(pass.picture, vec2(0.5)).r; // [5] [6]
   // const ivec2 size = image_size(pass.canvas);                                 // [7]
   // const uint invocations = gl_NumWorkGroups.x * gl_WorkGroupSize.x;           // [7]
+  // if (i >= uint(size.x * size.y)) // more invocations than pixels             // [7]
+  //   return;                                                                   // [7]
   // for (uint pixel = i; pixel < uint(size.x * size.y); pixel += invocations) { // [7]
   //   const ivec2 at = ivec2(pixel % uint(size.x), pixel / uint(size.x));       // [7]
   //   const vec2 uv = (vec2(at) + 0.5) / vec2(size); // a pixel's middle        // [7]
