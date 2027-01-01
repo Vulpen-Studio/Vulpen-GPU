@@ -2,8 +2,8 @@
 
 ## Projects.cpp/Projects::bind
 command view export <folder>: saves the view, writes it into a folder with the slice of vulpen that builds it alone, as its own program, and builds it there, laying out in run/ what its players get; the folder is new, empty or an export of this view
-command view list projects: lists the projects, by their folders from the projects' folder, whose names view load takes
-command view load <project>: hosts the view of a project by name, or of a folder by path from the folder the prompt shows, or of the one folder in it holding a view, as a repository's, named for the repository; an app's name, as ide, hosts the app beside the projects again
+command view list projects: lists the projects, by their folders from the projects' folder, whose names view load takes, then those in repositories beside vulpen's own, as ../<name>
+command view load <project>: hosts the view of a project by name, or of a folder by path from the folder the prompt shows, or of the one folder in it holding a view, as a repository's, named for the repository; ../<name> finds a repository beside vulpen's own from any folder; an app's name, as ide, hosts the app beside the projects again
 command view new [<project>]: hosts a new, empty view, a project's by name or a folder's by path from the folder the prompt shows, with none project1 on, the first free, and saves its view.vlp
 command view remove <project>: closes a project, if it is hosted, and deletes its folder with all it holds, as node remove does a node's, by its name or by its folder's path from the folder the prompt shows; one that runs warns once, and the same line again removes it
 command view rename <name>: saves the view, renames its folder where it is, and hosts it under the new name
@@ -52,6 +52,15 @@ none -> sent [": view add project1 <here>/projects/project1/view.vlp", "project1
 none, project1 a folder, project2 hosted, project3 a group's -> sent [": view add project4 <here>/projects/project4/view.vlp", "project4: view save", "view switch project4"]; answered ["made <here>/projects/project4/view.vlp; lines go to project4 now"]
 
 ## Projects.cpp/Projects::host
+../../Generations, typed in wave's folder -> sent []; throws runtime_error: "<here>/Generations holds no view.vlp; view new starts a view there"
+../Generations, typed in wave's folder -> sent [": view add Generations <here>/beside/Generations/src/view.vlp", "view switch Generations"]; answered ["loaded <here>/beside/Generations/src/view.vlp; lines go to Generations now"]
+../generations, typed in wave's folder -> sent [": view add Generations <here>/beside/Generations/src/view.vlp", "view switch Generations"]; answered ["loaded <here>/beside/Generations/src/view.vlp; lines go to Generations now"]
+../gone, typed in wave's folder -> sent []; throws runtime_error: "<here>/projects/gone holds no view.vlp; view new starts a view there"
+../notes, typed in wave's folder -> sent []; throws runtime_error: "<here>/projects/notes holds no view.vlp; view new starts a view there"
+../pair, typed in wave's folder -> sent []; throws runtime_error: "<here>/projects/pair holds no view.vlp; view new starts a view there"
+../pair/b, typed in wave's folder -> sent []; throws runtime_error: "<here>/beside/pair/b is named like the project in <here>/project...older to load it" (181 characters, hash 6057bca31946f69e)
+../repo, typed in wave's folder -> sent [": view add inner <here>/projects/repo/inner/view.vlp", "view switch inner"]; answered ["loaded <here>/projects/repo/inner/view.vlp; lines go to inner now"]
+../whole, typed in wave's folder -> sent [": view add whole <here>/beside/whole/view.vlp", "view switch whole"]; answered ["loaded <here>/beside/whole/view.vlp; lines go to whole now"]
 a b, no name -> sent []; throws runtime_error: "a b is no project's name, which is letters, digits, _ and -; a path to a folder holds a /"
 a folder elsewhere named like the project wave -> sent []; throws runtime_error: "<here>/elsewhere/wave is named like the project in <here>/projec...older to load it" (181 characters, hash ea447d09f73f5244)
 a repository elsewhere -> sent [": view add Generations <here>/elsewhere/Generations/src/view.vlp", "view switch Generations"]; answered ["loaded <here>/elsewhere/Generations/src/view.vlp; lines go to Generations now"]
@@ -76,8 +85,8 @@ wave, a view of that name hosted from elsewhere -> sent []; throws runtime_error
 wave, hosted from its folder -> sent ["view switch wave"]; answered ["wave is loaded already; lines go to it now"]
 
 ## Projects.cpp/Projects::projects
-a file beside them, and a view two folders down -> sent []; answered ["repo/inner", "triangles/triangle-params", "triangles/triangle", "two/a", "two/b", "wave"]
-the tree -> sent []; answered ["repo/inner", "triangles/triangle-params", "triangles/triangle", "two/a", "two/b", "wave"]
+a file beside them, and a view two folders down -> sent []; answered ["repo/inner", "triangles/triangle-params", "triangles/triangle", "two/a", "two/b", "wave", "../Generations", "../pair/a", "../pair/b", "../whole"]
+the tree -> sent []; answered ["repo/inner", "triangles/triangle-params", "triangles/triangle", "two/a", "two/b", "wave", "../Generations", "../pair/a", "../pair/b", "../whole"]
 
 ## Projects.cpp/Projects::remove
 a path -> sent ["remove force <here>/projects/wave/"]; answered ["removed"]

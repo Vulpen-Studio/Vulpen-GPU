@@ -5,6 +5,7 @@
 #include "shared/Words.h"
 
 #include <algorithm>
+#include <cctype>
 #include <chrono>
 #include <cstdint>
 #include <filesystem>
@@ -36,6 +37,8 @@ constexpr std::uint64_t export_checks_most = 30 * 60;
 constexpr std::string_view export_results = "vulpen-exports";
 // The editors' line that closes the files of a folder, but those with changes.
 constexpr std::string_view close_files = "close all";
+// What a project beside this repository is listed and loaded by, before its name.
+constexpr std::string_view beside_from = "../";
 
 // A node's name, so a project's name also addresses its view, as `name: ls`, and runs
 // it, as ./run.sh --name.
@@ -53,6 +56,15 @@ void check_free(VP::Call &call, std::string_view name) {
   if (const VP::View *const hosted = call.view(name))
     throw std::runtime_error(std::format(
         "a view named {} is hosted already, from {}", name, hosted->file.string()));
+}
+
+// Two paths whose letters differ in case at most, as a name typed small for a folder
+// written large.
+bool alike(const std::filesystem::path &one, const std::filesystem::path &other) {
+  return std::ranges::equal(one.string(), other.string(), [](char left, char right) {
+    return std::tolower(static_cast<unsigned char>(left)) ==
+           std::tolower(static_cast<unsigned char>(right));
+  });
 }
 
 // A view takes its folder's name, as the build names its module, or its repository's,
@@ -87,7 +99,9 @@ std::string hosted_name(VP::Call &call) {
 // The projects: views of their own in one folder (V03), or in a folder there that groups
 // some and is no view itself, as triangles/ groups the triangle's variants, which the
 // commands here list, make, host, copy and rename, by a project's name or by a folder's
-// path; each view they host becomes the current one.
+// path; each view they host becomes the current one. view load also takes a project in a
+// repository of its own beside this one, as ../Generations, wherever the line counts
+// from.
 class Projects final : public VP::Operator {
   void bind(VP::Bind &node) override {
     // From the part's own folder (RP02), so a person who works elsewhere changes one
@@ -96,6 +110,8 @@ class Projects final : public VP::Operator {
                   .lexically_normal();
     _apps = (std::filesystem::path(node.folder()) / node.param<std::string>("apps"))
                 .lexically_normal();
+    _beside = (std::filesystem::path(node.folder()) / node.param<std::string>("beside"))
+                  .lexically_normal();
     _exporter =
         (std::filesystem::path(node.folder()) / node.param<std::string>("exporter"))
             .lexically_normal();
@@ -107,8 +123,9 @@ class Projects final : public VP::Operator {
         node.command("view load <project>",
                      "hosts the view of a project by name, or of a folder by path "
                      "from the folder the prompt shows, or of the one folder in it "
-                     "holding a view, as a repository's, named for the repository; an "
-                     "app's name, as ide, hosts the app beside the projects again");
+                     "holding a view, as a repository's, named for the repository; "
+                     "../<name> finds a repository beside vulpen's own from any folder; "
+                     "an app's name, as ide, hosts the app beside the projects again");
     _save_as = node.command("view save as [<name>]",
                             "copies the view, its edits too, into a new project, with no "
                             "name the view's numbered on, as wave2, and works on the "
@@ -124,7 +141,8 @@ class Projects final : public VP::Operator {
                      "one that runs warns once, and the same line again removes it");
     _list = node.command("view list projects",
                          "lists the projects, by their folders from the projects' "
-                         "folder, whose names view load takes");
+                         "folder, whose names view load takes, then those in "
+                         "repositories beside vulpen's own, as ../<name>");
     _export =
         node.command("view export <folder>",
                      "saves the view, writes it into a folder with the slice of "
@@ -305,13 +323,17 @@ class Projects final : public VP::Operator {
   // from the projects' folder, as triangles/triangle-shaders, which the line took for a
   // path, as it takes every word holding a /: the listed name the line would have
   // resolved to that path, so a path that only ends in one, as nope/triangle-shaders, is
-  // still refused. The name: a listed project's folder's, as view list names it, so one
-  // name finds it however it was loaded; one found in a repository elsewhere takes the
-  // repository's, as the line named it, Generations for Generations/src, unless that is
-  // no name. The build still names it by its own folder.
+  // still refused; and one beside this repository so too, as ../Generations. The name: a
+  // listed project's folder's, as view list names it, so one name finds it however it was
+  // loaded; one found in a repository elsewhere takes the repository's, as the line named
+  // it, Generations for Generations/src, unless that is no name. The build still names it
+  // by its own folder.
   std::pair<std::filesystem::path, std::string> loaded(VP::Call &call,
                                                        std::string_view word) const {
-    const std::filesystem::path named = folder_of(call, word);
+    std::filesystem::path named = folder_of(call, word);
+    if (std::filesystem::path(word).is_absolute() &&
+        !holds_view(call, view_in(call, named)))
+      named = found_beside(call, named).value_or(named);
     const std::filesystem::path folder = view_in(call, named);
     for (const std::string &project : projects(call)) {
       const std::filesystem::path listed = _folder / project;
@@ -328,10 +350,74 @@ class Projects final : public VP::Operator {
                                                        : folder.filename().string()};
   }
 
-  // A row a project; with none, a row saying so, as an answer of no row reads as a
-  // refusal (RV10).
+  // The folder beside this repository a path holding no view was typed for: the one whose
+  // listed name the line would have resolved to that path, its case ignored where no name
+  // is that very one; none where none is.
+  std::optional<std::filesystem::path>
+  found_beside(VP::Call &call, const std::filesystem::path &typed) const {
+    std::optional<std::filesystem::path> near;
+    for (const std::string &name : beside(call)) {
+      const std::filesystem::path there =
+          std::filesystem::path(call.resolved(name)).lexically_normal();
+      const std::filesystem::path folder = _beside / name.substr(beside_from.size());
+      if (there == typed.lexically_normal())
+        return folder;
+      if (!near && alike(there, typed.lexically_normal()))
+        near = folder;
+    }
+    return near;
+  }
+
+  // The projects in repositories beside this one, each as view load takes it: ../ and the
+  // repository's folder, or, where several folders in it hold a view, each of those. A
+  // folder that cannot be read, as a system's own beside a checkout at the top of a disk,
+  // holds none.
+  std::vector<std::string> beside(VP::Call &call) const {
+    std::vector<std::string> listed;
+    std::error_code unread;
+    const auto holds = [&](const std::filesystem::path &folder) {
+      return std::filesystem::exists(folder / manifest, unread);
+    };
+    for (const std::string &repository : folders_in(call, _beside)) {
+      const std::filesystem::path folder = _beside / repository;
+      const std::string name = std::string(beside_from).append(repository);
+      if (holds(folder)) {
+        listed.push_back(name);
+        continue;
+      }
+      std::vector<std::string> inside = folders_in(call, folder);
+      std::erase_if(inside,
+                    [&](const std::string &each) { return !holds(folder / each); });
+      if (inside.size() == 1)
+        listed.push_back(name);
+      else
+        for (const std::string &each : inside)
+          listed.push_back(std::format("{}/{}", name, each));
+    }
+    return listed;
+  }
+
+  // The names of a folder's folders, but the hidden ones; none of one that cannot be
+  // read.
+  static std::vector<std::string> folders_in(VP::Call &call,
+                                             const std::filesystem::path &folder) {
+    std::vector<std::string> folders;
+    try {
+      for (const std::string &entry : call.files().list(folder.string()))
+        if (entry.ends_with('/') && !entry.starts_with('.'))
+          folders.push_back(entry.substr(0, entry.size() - 1));
+    } catch (const std::runtime_error &) {
+      folders.clear();
+    }
+    return folders;
+  }
+
+  // A row a project, then one each beside this repository; with none, a row saying so, as
+  // an answer of no row reads as a refusal (RV10).
   void list(VP::Call &call) const {
-    const std::vector<std::string> listed = projects(call);
+    std::vector<std::string> listed = projects(call);
+    for (std::string &name : beside(call))
+      listed.push_back(std::move(name));
     for (const std::string &project : listed)
       call.reply(project);
     if (listed.empty())
@@ -696,6 +782,7 @@ class Projects final : public VP::Operator {
   std::filesystem::path _folder;
   std::filesystem::path
       _apps; // the recipes' folder, where each app beside the library is
+  std::filesystem::path _beside; // the folder this repository is in
   VP::Command _new;
   VP::Command _load;
   VP::Command _save_as;

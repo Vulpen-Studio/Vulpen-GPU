@@ -1,6 +1,8 @@
 # The projects part: one node whose operator is Projects. Its folder param names where the
 # projects are, from this folder: projects/ at the top of the repository; its apps param
-# where the apps are, beside the library, whose name view load also takes.
+# where the apps are, beside the library, whose name view load also takes; its beside param
+# the folder the repository is in, where view load finds a project in a repository of its
+# own, as ../Generations.
 [manifest]
 version = 1
 
@@ -10,4 +12,5 @@ version = 1
 [node "projects"]
 param = folder=../../../../../../../projects
 param = apps=../../..
+param = beside=../../../../../../../..
 param = exporter=../../../../../cmake/export.cmake

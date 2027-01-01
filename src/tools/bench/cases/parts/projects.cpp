@@ -30,8 +30,10 @@ enum Line : std::uint32_t { made, load, save_as, renamed, removed, listed, expor
 
 // A tree as a checkout holds one: the projects wave, triangles/triangle and
 // triangles/triangle-params, a folder holding no view, a repository holding its project
-// in a folder, a folder holding two; the apps ide and cli beside the library; and the
-// part's own folder, from which its params count.
+// in a folder, a folder holding two; beside the tree, a repository holding its project in
+// a folder, one holding two, one that is a project itself, a hidden one and a folder
+// holding none near; the apps ide and cli beside the library; and the part's own folder,
+// from which its params count.
 std::filesystem::path tree(const Rows &rows) {
   return planted(rows,
                  {"projects/wave/view.vlp=[manifest]\nversion = 1\n",
@@ -42,6 +44,12 @@ std::filesystem::path tree(const Rows &rows) {
                   "projects/repo/inner/view.vlp=[manifest]\nversion = 1\n",
                   "projects/two/a/view.vlp=[manifest]\nversion = 1\n",
                   "projects/two/b/view.vlp=[manifest]\nversion = 1\n",
+                  "beside/Generations/src/view.vlp=[manifest]\nversion = 1\n",
+                  "beside/pair/a/view.vlp=[manifest]\nversion = 1\n",
+                  "beside/pair/b/view.vlp=[manifest]\nversion = 1\n",
+                  "beside/whole/view.vlp=[manifest]\nversion = 1\n",
+                  "beside/.hidden/view.vlp=[manifest]\nversion = 1\n",
+                  "beside/notes/deep/er/view.vlp=[manifest]\nversion = 1\n",
                   "recipes/ide/view.vlp=[manifest]\nversion = 1\n",
                   "recipes/cli/view.vlp=[manifest]\nversion = 1\n",
                   "recipes/library/parts/projects/view.vlp=[manifest]\nversion = 1\n"});
@@ -51,6 +59,7 @@ struct Framed {
   Running<Projects> node{
       {{"folder", "../../../../projects"},
        {"apps", "../../.."},
+       {"beside", "../../../../beside"},
        {"exporter", "../../../../vulpen/src/runtime/cmake/export.cmake"}}};
   FakeCommands commands;
   SandboxFiles files;
@@ -239,6 +248,26 @@ void cases(Bench &bench) {
     load_of("the repository, its folder hosted as src already", {repository.string()});
     frame.host("wave", frame.place / "projects" / "wave");
     load_of("wave, hosted from its folder", {"wave"});
+    // Found from any folder a line counts from, where no view lies at the path itself:
+    // the repository whose name the path ends in, its case ignored where none is that
+    // very one; a path a folder deeper finds none.
+    frame.from = frame.place / "projects" / "wave";
+    const auto beside = [&](const std::string &name) {
+      load_of("../" + name + ", typed in wave's folder",
+              {(frame.place / "projects" / name).string()});
+    };
+    for (const char *const name : {"Generations",
+                                   "generations",
+                                   "whole",
+                                   "pair",
+                                   "pair/b",
+                                   "notes",
+                                   "gone",
+                                   "repo"})
+      beside(name);
+    load_of("../../Generations, typed in wave's folder",
+            {(frame.place / "Generations").string()});
+    frame.from.clear();
     frame.hosted["wave"].file = frame.place / "elsewhere" / "view.vlp";
     load_of("wave, a view of that name hosted from elsewhere", {"wave"});
     frame.host("cli", frame.place / "recipes" / "cli");
