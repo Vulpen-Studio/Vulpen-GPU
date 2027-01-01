@@ -49,13 +49,23 @@ class Picture final : public VP::Operator {
     const bool renamed = std::exchange(_file, file) != file;
     if (std::exchange(_mip_levels, levels) != levels || renamed)
       _decoded.reset();
+    _name = node.name();
+    _asked = _asked && !renamed;
     _picture = node.texture<glm::u8vec4>("picture");
     _watched = _file.empty() ? VP::File{} : node.file(named);
   }
 
   void cook(VP::Cook &frame) override {
-    if (_file.empty())
+    // No file named: its picture is clear, which a reader shows as black, so it says so
+    // once, with the line that names one (A02).
+    if (_file.empty()) {
+      if (!std::exchange(_asked, true))
+        frame.log(VP::Level::warn,
+                  std::format("names no file, so its picture is clear: param set {} file "
+                              "<path> names one, from its folder",
+                              _name));
       return clear(frame);
+    }
     const std::uint64_t read = frame.files().version(_watched);
     // Emptied, as by image clear or a change of its format, it is filled again.
     const bool emptied = !_held.empty() && frame.empty(_picture);
@@ -84,6 +94,8 @@ class Picture final : public VP::Operator {
   }
 
   std::string _file; // the param's, as an absolute path; empty for none
+  std::string _name; // its node's, for the line that names a file
+  bool _asked = false; // it said that no file is named, until one is
   std::string _held; // the file whose picture it holds; empty for none
   std::uint32_t _mip_levels = 1;
   VP::Texture<glm::u8vec4> _picture;

@@ -597,6 +597,16 @@ class Inspect final : public VP::Operator {
     if (!left_out.empty())
       call.reply(std::format("not running, as what view show shows needs them not: {}",
                              VP::joined(left_out)));
+    // A node its bind left out has no row, as it neither cooks nor runs: named here with
+    // why, as a draw that goes nowhere, so a row missed is not looked for (A02).
+    for (const VP::Cost &cost : costs)
+      if (!cost.problem.empty() && !cost.warns && !cost.cooks && !cost.runs &&
+          (under.empty() || cost.node == under ||
+           cost.node.starts_with(std::format("{}.", under))))
+        call.reply(std::format("not running, as it {}: {}: {}",
+                               cost.waits ? "waits for its build" : "is in error",
+                               cost.node,
+                               cost.problem));
   }
 
   // A node's row, then the rows of the nodes inside it, each bar to the costliest of

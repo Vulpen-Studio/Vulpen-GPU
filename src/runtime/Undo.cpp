@@ -853,9 +853,17 @@ first_not(const std::filesystem::path &root, bool linked, const Own &own) {
 
 // Nothing of the view's to take back or run again. The refusal names the last step of
 // another view, as view new's is its host's while lines go to the new view.
-void Undo::nothing(std::string_view view, bool again) const {
+void Undo::nothing(std::string_view view, bool again, std::string_view file) const {
   const std::vector<Step> &from = again ? _undone : _done;
   const std::string where = std::string(view.empty() ? start_view : view);
+  // In a file of lines: those before it there are no steps, as the file vulpen starts
+  // with sets a run up, and the one a typed source runs is one step, open till it ends.
+  if (!file.empty())
+    fail("nothing to {} in {}: {} is a file's line, and the lines of a file are no steps "
+         "of their own, so it finds none of those before it there",
+         again ? "redo" : "undo",
+         where,
+         file);
   const std::string other =
       from.empty() ? std::string()
                    : std::format("; `{}: {}` {} {}",
@@ -1058,7 +1066,10 @@ std::optional<std::string> Undo::relies(const Step &later, const Step &earlier) 
 // the line closed comes back with its manifest there, then the views; each project
 // written, as a typed line's are. What would lose a change made since is refused before
 // anything changes.
-void Undo::take_back(Call &call, std::string_view view, bool again) {
+void Undo::take_back(Call &call,
+                     std::string_view view,
+                     bool again,
+                     std::string_view file) {
   // Undo and redo are no steps of their own, nor answers to one, as an undo a part sends
   // within the frames its lines join a person's step in, as the graph's key does: what an
   // answer recorded before it is the step's no more.
@@ -1068,7 +1079,7 @@ void Undo::take_back(Call &call, std::string_view view, bool again) {
   const auto last = std::ranges::find_if(
       from.rbegin(), from.rend(), [&](const Step &step) { return step.view == view; });
   if (last == from.rend())
-    nothing(view, again);
+    nothing(view, again, file);
   const auto at = std::prev(last.base());
   if (!at->too_large.empty())
     fail("{} is past the {} MB a step keeps of a file, so {} cannot bring it back; "

@@ -9,6 +9,7 @@ How a person builds with Vulpen: nodes, their files, wires, the library and the 
 - **Param:** fills the pass block's field of its name, a vector's parts joined by commas; `param set <node> <key> <value>` changes it while it runs.
 - **Connection, or wire:** joins ports, a port being a field of a node's pass block, or what its C++ binds, by that name. `connect a.port b.port` wires it while it runs, and `disconnect <name>` unwires it.
 - **Contract:** what a wire carries when it is not floats or an image: a struct in the view's `contracts/X.h`, written once, which C++ and GLSL both include; or a GLSL struct in `contracts/X.glsl`, and its C++ twin in `contracts/X.h`. **Shared code:** a header in `shared/` that C++ and GLSL both include.
+- **Files of your own:** a picture, a table or a sound lies in the folder of the node that reads it, as a part's `file` param counts from there. A folder of such files alone is a node too, `[node "data"]` with no code in it, as every folder in a view is a node's, and one that is none is named at each load.
 - **The library:** recipes in `src/runtime/recipes/vulpen/library/`. A part does one job, and a component is parts wired together; `ide/` there holds those the cli and the ide are built from, and `postfx/` the effects on an image. `recipe list` names them, and `recipe drop <recipe> [<name>]` copies one into the view as a node to edit. `info <node>` shows a node's words, folder, files and wires.
 
 ## The manifest
@@ -56,7 +57,7 @@ file = inner/view.vlp           # from this folder; inner/view.vlp when left out
 
 Every shader starts `#include "baseclasses/GpuLayout.glsl"`. Its ports and params are the fields of one block, `layout(set = 1, binding = 0) uniform Pass { ... } pass;`.
 
-- Buffers: `VP_READS(Name, Element);`, `VP_WRITES(Name, Element);` or `VP_BUFFER(Name, Element);` (read and write) above the block, then a field of that type, read as `pass.values.at[i]`. Declared already: `FloatsIn`, `FloatsOut`, `Floats`, `DrawCountsIn`, `DrawCounts`. A buffer carries no length, so loop to a param, a constant or the invocations.
+- Buffers: `VP_READS(Name, Element);`, `VP_WRITES(Name, Element);` or `VP_BUFFER(Name, Element);` (read and write) above the block, then a field of that type, read as `pass.values.at[i]`. Declared already: `FloatsIn`, `FloatsOut`, `Floats`, `DrawCountsIn`, `DrawCounts`. A buffer carries no length, so loop to a param, a constant or the invocations. An index past its end is not checked: what it reads, and where it writes, differs from GPU to GPU, so keep it below the count.
 - The frame, in every pass: `frame.resolution` (uvec2, pixels), `frame.cursor` (vec2, pixels from the top left), `frame.time` (seconds), `frame.index` (the frame). The time again in two parts that stay exact however long the run: `frame.seconds` (uint, whole seconds) and `frame.fraction` (float, the rest of one), wrapped by a motion's own period as `float(frame.seconds % 60u) + frame.fraction`.
 - Image fields: `Texture picture;` to sample, `Image canvas;` that a compute stores into, `DepthTest depth;` or `DepthWrite depth;` for a draw's depth test.
 - Sampling, without derivatives: `sample_linear(pass.picture, uv)`, `sample_nearest(pass.picture, uv)`, `sample_level(pass.picture, uv, level)`. An unbound Texture samples vec4(0).

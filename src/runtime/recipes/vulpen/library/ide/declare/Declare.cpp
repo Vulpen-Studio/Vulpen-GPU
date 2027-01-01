@@ -52,6 +52,7 @@ struct Source : Code {
   std::optional<std::size_t> open;
   std::size_t close = 0;
   bool live = false;
+  std::string took; // the start's field a declare renamed; none for a row written
 
   bool commented(std::size_t at) const {
     return VP::trim(rows[at]).starts_with("//");
@@ -274,9 +275,20 @@ void declare(Source &source,
   for (std::size_t hint = shared ? at : *source.open + 1; hint < source.close; ++hint)
     if (const std::optional<Declared> start =
             source.commented(hint) ? field_of(source.code(hint)) : std::nullopt;
-        start && start->type == field.type)
+        start && start->type == field.type) {
+      source.took = start->name;
       return take_hint(source, hint, field);
+    }
   source.insert(at, row(field));
+}
+
+// What a declare's answer adds where a start's row became the field: the name that went,
+// as the lines the start's hints go on in name it still (A02); empty for a row written.
+std::string renamed(std::span<const Source> written, std::string_view type) {
+  for (const Source &source : written)
+    if (!source.took.empty())
+      return std::format(", renaming the start's commented {} {}", type, source.took);
+  return {};
 }
 
 // GpuLayout.glsl declares Texture, Image, its buffers and the macros that declare the
@@ -542,14 +554,27 @@ std::string named(std::span<const Source> written, const std::filesystem::path &
   return text;
 }
 
+// For a file beside the stages that holds their pass block, as a part's shaders share
+// theirs: the stage to name instead, which writes the field into that file (A02); empty
+// where no stage of its folder includes it.
+std::string through_stage(VP::FilePort &files, const std::filesystem::path &file) {
+  for (const std::string &name : files.list(file.parent_path().string()))
+    if (const std::filesystem::path stage = file.parent_path() / name; stage_file(stage))
+      if (holder(files, stage).file == file)
+        return std::format("; {} includes it, and naming that one writes the field here",
+                           shown(stage));
+  return {};
+}
+
 // A file that may declare a field or a port: a shader there, but a lone .frag, which
 // reads its .vert's (A02), or a .cpp there, whose class declares them.
 void check_file(VP::FilePort &files, const std::filesystem::path &file) {
   if (!stage_file(file) && file.extension() != cpp_extension)
     throw std::runtime_error(
         std::format("{} is no shader or .cpp: a .vert, .tesc, .tese, .geom, .frag or "
-                    ".comp declares a pass block, a .cpp a class",
-                    shown(file)));
+                    ".comp declares a pass block, a .cpp a class{}",
+                    shown(file),
+                    through_stage(files, file)));
   if (!listed_file(files, file))
     throw std::runtime_error(
         std::format("{} is not there, as a typed path counts from the folder the prompt "
@@ -624,7 +649,11 @@ class Declare final : public VP::Operator {
     const std::vector<Source> written =
         declaring(files, file, {std::string(type), std::string(name)}, {});
     save_all(files, written);
-    call.reply(std::format("declared {} {} in {}", type, name, named(written, file)));
+    call.reply(std::format("declared {} {} in {}{}",
+                           type,
+                           name,
+                           named(written, file),
+                           renamed(written, type)));
   }
 
   // A .cpp's param, an output, or, named alone, a field of its node's shaders: a line in
@@ -668,11 +697,14 @@ class Declare final : public VP::Operator {
     const auto [type, given] = read_as(call, holder(files, file), port);
     const std::vector<Source> written =
         declaring(files, file, {type, std::string(name)}, given);
-    connect_written(
-        call,
-        std::vector<Code>(written.begin(), written.end()),
-        line,
-        std::format("declared {} {} in {}", type, name, named(written, file)));
+    connect_written(call,
+                    std::vector<Code>(written.begin(), written.end()),
+                    line,
+                    std::format("declared {} {} in {}{}",
+                                type,
+                                name,
+                                named(written, file),
+                                renamed(written, type)));
   }
 
   // Connected as connect does, once the files are written, so a line refused there puts

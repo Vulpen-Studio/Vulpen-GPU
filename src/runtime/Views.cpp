@@ -437,6 +437,10 @@ struct Views::Hosted {
   // The image of its own it shows in its window's place (view show), empty for none, and
   // its slot as the views taking its window last took it; and how many lines named one.
   std::string shows;
+  // The image it showed until its node gave none, as one in error does not: shown again
+  // once the node gives it, while the view holds the node and no view show said
+  // otherwise.
+  std::string missed;
   std::uint64_t image_asks = 0;
   std::optional<std::uint32_t> shown_slot;
   bool removed = false; // its schedule goes before the next frame
@@ -760,6 +764,7 @@ void Views::show_image(Call &call) {
     throw std::runtime_error("view show shows an image of a hosted view in its window's "
                              "place: a line names the view, as `<view>: view show "
                              "<node.port>`, or goes to it while it is current");
+  found->missed.clear();
   if (call.arguments().empty()) {
     found->shows.clear();
     return call.reply(std::format("{} shows its window again", found->name));
@@ -782,14 +787,41 @@ void Views::show_image(Call &call) {
 }
 
 // An image an edit took away, as its node's removal, gives the window back, named once.
+// One whose node only fails to give it, as a shader saved with a mistake, is missed: it
+// shows again once the node gives it, so a view show outlives the mistake (A02).
 bool Views::show(Hosted &hosted, bool rebuilt) {
   std::optional<std::uint32_t> slot;
+  if (hosted.shows.empty() && !hosted.missed.empty()) {
+    const std::string_view node =
+        std::string_view(hosted.missed).substr(0, hosted.missed.rfind('.'));
+    if (!hosted.flat->node(node)) {
+      hosted.missed.clear();
+    } else if (hosted.schedule->image_slot(hosted.missed)) {
+      _wiring.log.write(Level::info,
+                        Tag::run,
+                        std::format("{} shows {} in its window's place again, as it is "
+                                    "there again",
+                                    hosted.name,
+                                    hosted.missed));
+      hosted.shows = std::exchange(hosted.missed, {});
+      ++hosted.image_asks;
+    }
+  }
   if (!hosted.shows.empty() && !(slot = hosted.schedule->image_slot(hosted.shows))) {
-    _wiring.log.write(Level::warn,
-                      Tag::run,
-                      std::format("{} shows its window again, as it has no image {} now",
-                                  hosted.name,
-                                  hosted.shows));
+    const std::string_view node =
+        std::string_view(hosted.shows).substr(0, hosted.shows.rfind('.'));
+    const bool held = hosted.flat->node(node) != nullptr;
+    _wiring.log.write(
+        Level::warn,
+        Tag::run,
+        std::format("{} shows its window again, as it has no image {} now{}",
+                    hosted.name,
+                    hosted.shows,
+                    held ? std::format(", and shows it again once {} gives "
+                                       "it",
+                                       node)
+                         : std::string()));
+    hosted.missed = held ? std::exchange(hosted.shows, {}) : std::string();
     hosted.shows.clear();
   }
   const bool pulled = hosted.schedule->pull(hosted.shows);
@@ -1415,7 +1447,7 @@ std::optional<std::string> Views::host_of(std::string_view name) {
 
 void Views::command(Call &call) {
   if (call.is(_undo) || call.is(_redo)) {
-    _steps->take_back(call, _port.addressed(), call.is(_redo));
+    _steps->take_back(call, _port.addressed(), call.is(_redo), _port.where());
   } else if (call.is(_save) || call.is(_save_force)) {
     Hosted *const found = hosted(_port.addressed());
     if (!found)

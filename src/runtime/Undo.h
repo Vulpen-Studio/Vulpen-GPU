@@ -74,8 +74,10 @@ public:
   // view holds back for now too.
   std::size_t done(std::string_view view) const;
   // undo, or redo when again, of the view, by its name, answering what it took back or
-  // ran again.
-  void take_back(Call &call, std::string_view view, bool again);
+  // ran again. file: the file and line running, as Commands::where names it, empty for a
+  // line typed or sent, which a refusal for want of a step names.
+  void
+  take_back(Call &call, std::string_view view, bool again, std::string_view file = {});
 
 private:
   // A line a person ran, and the port that keeps its changes to files.
@@ -89,7 +91,8 @@ private:
   void forget_stamps();
   void adopt(Step answer, std::optional<Groups> groups, std::uint64_t order);
   void drop_undone(const Step &step);
-  [[noreturn]] void nothing(std::string_view view, bool again) const;
+  [[noreturn]] void
+  nothing(std::string_view view, bool again, std::string_view file) const;
   std::string unsaved_by(const Step &step) const;
   std::string later_app(const Step &step) const;
   void check_others(const Step &step, bool again) const;

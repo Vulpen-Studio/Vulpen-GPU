@@ -764,8 +764,17 @@ std::string disconnected(const View &before, const View &, Arguments arguments) 
 std::string param_was_set(const View &before, const View &, Arguments arguments) {
   const Node *const node = before.node(arguments[0]);
   const Param *const held = node ? node->param(arguments[1]) : nullptr;
-  if (held && held->value == given_value(arguments))
+  const std::string_view value = given_value(arguments);
+  if (held && held->value == value)
     return std::format("{}'s {} is {} already", arguments[0], arguments[1], arguments[2]);
+  // The value kept, where it is not the one the quotes held: a manifest trims a value, so
+  // the blanks at its ends went, and the answer would say they stayed (A02).
+  if (value != unquoted(arguments[2]))
+    return std::format("set {}'s {} to {}, without the blanks at its ends, as a manifest "
+                       "keeps none there",
+                       arguments[0],
+                       arguments[1],
+                       quoted(value));
   return std::format("set {}'s {} to {}", arguments[0], arguments[1], arguments[2]);
 }
 
