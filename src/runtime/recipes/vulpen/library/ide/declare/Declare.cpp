@@ -493,10 +493,11 @@ std::vector<Source> declaring(VP::FilePort &files,
   const std::vector<Declared> &holds = mine.empty() ? theirs : mine;
   if (const auto had = std::ranges::find(holds, field.name, &Declared::name);
       had != holds.end())
-    throw std::runtime_error(std::format("the pass block of {} holds {} already, a {}",
-                                         shown(target.file),
-                                         field.name,
-                                         had->type));
+    throw std::runtime_error(
+        std::format("the pass block of {} holds {} already, of type {}",
+                    shown(target.file),
+                    field.name,
+                    had->type));
   const auto taken_over =
       [](const Source &from, std::string_view type, const Source &to) {
         return std::runtime_error(std::format(

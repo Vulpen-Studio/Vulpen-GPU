@@ -179,6 +179,14 @@ std::string unknown(std::span<const std::string_view> words,
     if (meant.empty())
       continue;
     std::ranges::sort(meant);
+    // The one there is, with what it does, as another command may do what was meant.
+    if (const auto one = std::ranges::find(usages, meant.front(), &Usage::usage);
+        meant.size() == 1)
+      return std::format("unknown command {}; the command {} starts is {}, which {}",
+                         joined(words, " "),
+                         joined(words.first(given), " "),
+                         one->usage,
+                         one->help);
     return std::format("unknown command {}; the commands {} starts are {}",
                        joined(words, " "),
                        joined(words.first(given), " "),

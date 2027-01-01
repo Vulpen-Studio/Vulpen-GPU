@@ -817,7 +817,8 @@ constexpr std::array edits{
          node_added},
     Edit{"node remove keep <node>",
          "removes a node with the nodes inside it, the connections they write, and them "
-         "from the connections they read, keeping its folder",
+         "from the connections they read, keeping its folder; remove <folder>/ takes "
+         "that too",
          node_remove,
          node_removed},
     Edit{"node move <node> <node>",

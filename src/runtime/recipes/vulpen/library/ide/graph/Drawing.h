@@ -384,8 +384,13 @@ private:
         beside(_step, VP_VIEW::role("text"));
       }
       constexpr VP_VIEW::Layer runs = VP_VIEW::Layer::runs;
+      // Beside a step, for which a box keeps no room, the count gives way to the name.
+      const auto crowds = [&](const std::string &count) {
+        const std::size_t both = scene.level.box(at).title.size() + 1 + count.size();
+        return title_end != end && static_cast<float>(both) * wide > title_end - text.x;
+      };
       if (const std::string &count = scene.level.box(at).count;
-          !count.empty() && (scene.layers & bit_of(runs)) != 0)
+          !count.empty() && (scene.layers & bit_of(runs)) != 0 && !crowds(count))
         beside(count,
                heated ? VP_VIEW::role("text")
                       : layer_roles[static_cast<std::size_t>(runs)]);

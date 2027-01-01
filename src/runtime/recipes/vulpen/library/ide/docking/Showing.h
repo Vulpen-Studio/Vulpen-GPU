@@ -181,7 +181,7 @@ void focus(Edit &edit, std::string_view word) {
   edit.call.no_step(); // where a person looks, as a switch
   if (kind.empty())
     throw std::runtime_error(std::format(
-        "no panel is a {}; the kinds seated are {}", word, VP::joined(kinds)));
+        "no panel is of the kind {}; those seated are {}", word, VP::joined(kinds)));
   const std::optional<std::size_t> now = edit.desk.framed;
   const auto terminals_in = [&](const Seated &seated) {
     return by_kind && kind_of(seated.panel) == kind_of_chain(edit.desk.terminals);
