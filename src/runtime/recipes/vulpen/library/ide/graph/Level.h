@@ -153,6 +153,11 @@ public:
     return (layers & bit_of(_boxes.ends[end].layer)) != 0;
   }
 
+  // Whether a curve leaves or reaches a box, by its end.
+  bool joins(std::size_t end, std::size_t box) const {
+    return _boxes.ends[end].from == box || _boxes.ends[end].to == box;
+  }
+
   // The font's cell the boxes are laid out in.
   glm::uvec2 cell() const {
     return _cell;

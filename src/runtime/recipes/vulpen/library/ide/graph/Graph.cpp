@@ -485,25 +485,41 @@ void Graph::build(VP::FilePort &files, const VP::View *edited, const VP::View *f
 
 // The top left and the bottom right of what the graph draws, on the ground: its boxes,
 // and the wires of the layers shown, whose channels run above, below and beside the
-// boxes; none without a box.
+// boxes; none without a box. The manifest's box beside others counts as wide as it is
+// but only as far down as the smallest it may be made, unless they reach farther, and
+// its wires not at all: it lists every word the view says, some forty rows of a project
+// with a camera, and fitted whole it left the nodes too small to read.
 std::optional<std::pair<glm::vec2, glm::vec2>> Graph::reach() const {
   const std::span<const Placed> placed = _level.placed();
   if (placed.empty())
     return std::nullopt;
-  glm::vec2 low(placed.front().at);
+  std::size_t listing = no_box;
+  for (std::size_t at = 0; placed.size() > 1 && at < placed.size(); ++at)
+    if (_level.box(at).lines)
+      listing = at;
+  glm::vec2 low(placed[listing == 0 ? 1 : 0].at);
   glm::vec2 high = low;
-  for (const Placed &box : placed) {
-    low = glm::min(low, glm::vec2(box.at));
-    high = glm::max(high, glm::vec2(box.at + glm::ivec2(box.extent)));
+  for (std::size_t at = 0; at < placed.size(); ++at) {
+    if (at == listing)
+      continue;
+    low = glm::min(low, glm::vec2(placed[at].at));
+    high = glm::max(high, glm::vec2(placed[at].at + glm::ivec2(placed[at].extent)));
   }
   const std::span<const Route> routes = _level.layout().routes();
   for (std::size_t end = 0; end < routes.size(); ++end)
-    if (_level.shows(end, _layers))
+    if (_level.shows(end, _layers) && !_level.joins(end, listing))
       for (const glm::vec2 point :
            _level.layout().waypoints().subspan(routes[end].first, routes[end].count)) {
         low = glm::min(low, point);
         high = glm::max(high, point);
       }
+  if (listing != no_box) {
+    const Placed &box = placed[listing];
+    low = glm::min(low, glm::vec2(box.at));
+    high = glm::max(high,
+                    glm::vec2(box.at + glm::ivec2(box.extent.x,
+                                                  std::min(box.extent.y, box.least.y))));
+  }
   return std::pair(low, high);
 }
 
