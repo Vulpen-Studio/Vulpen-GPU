@@ -421,6 +421,23 @@ def committed_lines_leave(scratch: Scratch) -> None:
            ["committed 2 a.txt", "committed 4 b.txt", "committed 3 c.txt"])
 
 
+def edit_within_a_second(scratch: Scratch) -> None:
+    """A snapshot holds an edit as long as what it replaced, made in the second git last
+    wrote its index, which git finds by the index's time alone."""
+    at = time.time() // 1 - 60
+
+    def write(text: str) -> None:
+        scratch.write("a.txt", text)
+        os.utime(scratch.top / "a.txt", (at, at))
+    write(numbered("a.txt"))
+    git(scratch.top, "add", "-A")
+    os.utime(scratch.top / ".git" / "index", (at, at))
+    _, before = agent.snapshot(str(scratch.top))
+    write(numbered("a.txt", {1: "the person's"}))
+    _, after = agent.snapshot(str(scratch.top))
+    expect("the edit seen", git(scratch.top, "diff", "--name-only", before, after), "a.txt\n")
+
+
 def rows_standing(scratch: Scratch) -> None:
     """Which rows of a file a conversation wrote: not those the person wrote before or
     after its turns, nor one written over since, nor those of a turn taken back, nor
@@ -1400,7 +1417,7 @@ CASES = [works_in_the_repository, fence_refuses, lines_judged_as_sent,
          stale_whole_file, person_not_checked, typed_lines_left, ownership_ends,
          revert_held_by_running,
          revert_merges, revert_refused_on_conflict, revert_added_and_deleted, history_chain,
-         lines_counted, committed_lines_leave, rows_standing, old_rows_read, pruned_snapshot_said, reused_number_pruned, save_while_asked,
+         lines_counted, committed_lines_leave, edit_within_a_second, rows_standing, old_rows_read, pruned_snapshot_said, reused_number_pruned, save_while_asked,
          refused_line_takes_nothing, remote_from_no_repository,
          failed_line_ends, unclosed_line_takes_nothing, edit_while_line_runs, save_while_line_runs,
          save_before_line_counts, adjacent_lines_kept_apart, adjacent_to_person_kept,
