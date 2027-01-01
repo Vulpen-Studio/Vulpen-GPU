@@ -57,9 +57,10 @@ class Library final : public VP::Operator {
                          "they include, for a node with none inside it; else a "
                          "component of the recipes the nodes inside it were dropped "
                          "from, unchanged since, their params and connections as the "
-                         "view gives them; made again from a drop of it, it is saved "
-                         "where it is, over vulpen's library only when named "
-                         "vulpen/<name>");
+                         "view gives them; the comment over the node in the view's "
+                         "manifest goes to the top of a new one's; made again by its "
+                         "name from a drop of it, it is saved where it is, over "
+                         "vulpen's library only when named vulpen/<name>");
   }
 
   void command(VP::Call &call) override {
@@ -871,21 +872,72 @@ class Library final : public VP::Operator {
     const Found target = target_of(files, named, part, *node);
     const bool again = listed_file(files, target.folder / VP::manifest_file);
     check_kind(files, target, part, root);
+    const std::string above = again ? std::string() : comment_over(files, graph, root);
     // Read before the node set below, which replaces the view.
-    const std::string made =
-        std::format("{} recipe {} of node {}{}, which is a drop of it now",
-                    again ? "saved" : "made",
-                    from_recipes(target.folder),
-                    root,
-                    part ? "" : ", using " + uses_named(graph, root));
+    std::string made = std::format("{} recipe {} of node {}{}, which is a drop of it now",
+                                   again ? "saved" : "made",
+                                   from_recipes(target.folder),
+                                   root,
+                                   part ? "" : ", using " + uses_named(graph, root));
+    if (!again && above.empty())
+      made += std::format("; a comment at the top of its {} says what it does, and it "
+                          "has none yet",
+                          VP::manifest_file);
+    made += left_beside(files, *node, target);
     if (part)
       make_part(files, copy, target, view);
     else
       make_component(files, graph, copy, target.folder, root, target.name);
+    if (!above.empty()) {
+      const std::string manifest = (target.folder / VP::manifest_file).string();
+      files.save(manifest, above + files.read(manifest));
+    }
     const std::string print = fingerprint(files, recipe(files, target));
     call.commands().send(std::format(
         "node set {} recipe={}{}{}", root, target.name, fingerprint_mark, print));
     call.reply(made);
+  }
+
+  // The comment a person wrote over a node in its view's manifest, whole lines, which
+  // says what the recipe made of it does, as each of the library's says at its top; none
+  // for a node no save wrote yet.
+  static std::string
+  comment_over(VP::FilePort &files, const VP::View &graph, std::string_view root) {
+    if (!listed_file(files, graph.file))
+      return {};
+    const std::string text = files.read(graph.file.string());
+    const std::string section = std::format("[node \"{}\"]", root);
+    std::string above;
+    for (std::size_t at = 0; at < text.size();) {
+      const std::size_t end = std::min(text.find('\n', at), text.size());
+      const std::string_view line = std::string_view(text).substr(at, end - at);
+      if (line.starts_with(section))
+        return above;
+      if (line.starts_with('#'))
+        above.append(line).append("\n");
+      else
+        above.clear();
+      at = end + 1;
+    }
+    return {};
+  }
+
+  // What the answer adds where a drop of one of a person's recipes became another recipe:
+  // the first stays as it was, and the line that saves the node over it.
+  std::string
+  left_beside(VP::FilePort &files, const VP::Node &node, const Found &target) const {
+    const std::string own = node.recipe.substr(0, node.recipe.find(fingerprint_mark));
+    if (own.empty() || own == target.name)
+      return {};
+    for (const std::string &group : groups(files))
+      for (const Found &found : recipes_in(files, group))
+        if (group != vulpen_group && found.name == own)
+          return std::format("; {}, which it was dropped from, stays as it was: recipe "
+                             "make {} {} saves a drop of it over it",
+                             from_recipes(found.folder),
+                             node.name,
+                             own);
+    return {};
   }
 
   // Where a recipe made goes: a name, in custom/; a group, a slash and a name, in that
@@ -1170,7 +1222,6 @@ class Library final : public VP::Operator {
     VP::Node own = node;
     own.name = target.name;
     own.recipe.clear();
-    own.log.clear();
     own.files.clear();
     own.where.clear();
     files.save(VP::View{.name = target.name, .nodes = {std::move(own)}},
@@ -1229,7 +1280,8 @@ class Library final : public VP::Operator {
             full));
     }
     VP::View made{.name = std::string(name),
-                  .nodes = {VP::Node{.name = std::string(name)}}};
+                  .nodes = {VP::Node{.name = std::string(name),
+                                     .log = copy.nodes.front().node.log}}};
     for (const VP::Node *const use : uses) {
       const std::string from = use->recipe.substr(0, use->recipe.find(fingerprint_mark));
       if (const std::optional<std::string> through = reaching(files, from, name))
@@ -1250,9 +1302,11 @@ class Library final : public VP::Operator {
             from,
             from,
             use->name));
+      const std::string log = recipe(files, find(files, from)).nodes.front().node.log;
       made.nodes.push_back({.name = outer_name(name, *inner_name(root, use->name)),
                             .recipe = from,
-                            .params = changed_params(files, graph, *use, from)});
+                            .params = changed_params(files, graph, *use, from),
+                            .log = use->log == log ? std::string() : use->log});
     }
     // A connection named inside a use came with the use's recipe. One named as the use
     // itself came with it only where its ends all lie in that use: connect names a wire

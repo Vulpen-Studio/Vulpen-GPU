@@ -462,6 +462,21 @@ void cases(Bench &bench) {
              frame.ran(made, {"mist", "vulpen/mist"}, effects, rows));
     rows.row("25 list vulpen, with that folder -> " +
              frame.ran(listed, {"vulpen"}, effects, rows));
+    // What a person wrote over the node goes along, to the top of a new recipe, and so
+    // does its log word; a comment a blank line parts from it is another's. Made again
+    // under another name, a drop leaves the recipe it came from as it was, and the
+    // answer says so.
+    Files::save(frame.project.file,
+                "# the project's own\n[manifest]\nversion = 1\n\n# of none\n\n"
+                "# Says hello.\n# Twice.\n[node \"zz-r\"]\nlog = info\n");
+    apply(frame.project, "node set zz-r recipe= log=info");
+    const std::string_view custom = "recipes/custom/said";
+    rows.row("26 zz-r said, a comment over it and log = info -> " +
+             frame.ran(made, {"zz-r", "said"}, custom, rows));
+    rows.row("27 zz-r said, made again -> " +
+             frame.ran(made, {"zz-r", "said"}, custom, rows));
+    rows.row("28 zz-r other, a drop of said -> " +
+             frame.ran(made, {"zz-r", "other"}, "recipes/custom/other", rows));
   });
 
   // A drop's edits are known before a file is written, so one that cannot be sent leaves
@@ -516,7 +531,8 @@ void cases(Bench &bench) {
   });
 
   // A file a person put beside a drop's code for a param of it is theirs: the load's
-  // check says nothing of it and a sync leaves it, where one no param names is a change.
+  // check says nothing of it and a sync leaves it, and so is one that is no code before a
+  // param names it; code beside the recipe's is a change.
   bench.check("Copies.h/as_dropped", [](Rows &rows) {
     Framed frame(rows);
     const std::filesystem::path probe = plant_probe(frame.recipes);

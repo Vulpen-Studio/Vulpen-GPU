@@ -10,6 +10,7 @@
 #include "shared/Words.h"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -279,13 +280,28 @@ Copy without_given(Copy copy) {
   return copy;
 }
 
+// A copy without the files that are no code: a model, a picture or notes a person put
+// beside the code are theirs before a param names them too.
+Copy without_data(Copy copy) {
+  constexpr auto code = std::to_array<std::string_view>(
+      {".cpp", ".h", ".glsl", ".vert", ".tesc", ".tese", ".geom", ".frag", ".comp"});
+  for (Inner &inner : copy.nodes)
+    std::erase_if(inner.node.files, [&](const std::string &file) {
+      return std::ranges::none_of(
+          code, [&](std::string_view ending) { return file.ends_with(ending); });
+    });
+  return copy;
+}
+
 // The copy as the drop left it, by the fingerprint its node records: whole, as one of a
 // recipe holding such a file itself, or without what its user gave it, which a sync then
 // neither refuses for nor takes away. None once the copy changed otherwise.
 std::optional<Copy> as_dropped(VP::FilePort &files, Copy copy, std::string_view print) {
-  if (fingerprint(files, copy) == print)
-    return copy;
-  copy = without_given(std::move(copy));
+  for (const auto less : {without_given, without_data}) {
+    if (fingerprint(files, copy) == print)
+      return copy;
+    copy = less(std::move(copy));
+  }
   return fingerprint(files, copy) == print ? std::optional(std::move(copy))
                                            : std::nullopt;
 }
