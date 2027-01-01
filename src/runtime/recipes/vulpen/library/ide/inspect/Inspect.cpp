@@ -175,13 +175,15 @@ class Inspect final : public VP::Operator {
                        "lists the view as folders: each node with its files, and each "
                        "view it hosts; or where the graph in a window is, the folder it "
                        "shows or the inside of the node it shows");
-    _info = node.command("info [<node>]",
-                         "shows a node's words, its folder and the files it holds with "
-                         "their lines, or a hosted view's words, and the connections it "
-                         "writes and reads; or by its name a connection's ends, where no "
-                         "node has that name; or by its path a file's node and lines, or "
-                         "a folder's node and what it holds; with none, each the graph "
-                         "has selected under its header");
+    _info =
+        node.command("info [<node>]",
+                     "shows a node's words, its folder, what keeps it from running or "
+                     "warns of it, and the files it holds with "
+                     "their lines, or a hosted view's words, and the connections it "
+                     "writes and reads; or by its name a connection's ends, where no "
+                     "node has that name; or by its path a file's node and lines, or "
+                     "a folder's node and what it holds; with none, each the graph "
+                     "has selected under its header");
     _stats = node.command("probe stats [<node>]",
                           "prints what each node costs a frame on the CPU and the GPU, "
                           "in milliseconds smoothed over about a second, as a tree, a "
@@ -387,6 +389,14 @@ class Inspect final : public VP::Operator {
     if (!folder.empty())
       words.emplace_back("folder", shown(folder) + "/");
     reply_words(call, words);
+    // What keeps it out, or what its box warns of, as the log said it once (A02).
+    for (const VP::Cost &cost : call.costs())
+      if (cost.node == name && !cost.problem.empty())
+        call.reply(std::format("{}: {}",
+                               cost.waits   ? "waits"
+                               : cost.warns ? "warns"
+                                            : "in error",
+                               cost.problem));
     for (const std::string &file : node->files)
       call.reply(
           std::format("holds {}, {} lines", file, lines_in(call, folder / file).all()));

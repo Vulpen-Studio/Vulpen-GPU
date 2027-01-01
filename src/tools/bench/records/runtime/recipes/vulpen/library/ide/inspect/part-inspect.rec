@@ -2,7 +2,7 @@
 
 ## Inspect.cpp/Inspect::bind
 no params 01: command ls: lists the view as folders: each node with its files, and each view it hosts; or where the graph in a window is, the folder it shows or the inside of the node it shows
-no params 02: command info [<node>]: shows a node's words, its folder and the files it holds with their lines, or a hosted view's words, and the connections it writes and reads; or by its name a connection's ends, where no node has that name; or by its path a file's node and lines, or a folder's node and what it holds; with none, each the graph has selected under its header
+no params 02: command info [<node>]: shows a node's words, its folder, what keeps it from running or warns of it, and the files it holds with their lines, or a hosted view's words, and the connections it writes and reads; or by its name a connection's ends, where no node has that name; or by its path a file's node and lines, or a folder's node and what it holds; with none, each the graph has selected under its header
 no params 03: command probe stats [<node>]: prints what each node costs a frame on the CPU and the GPU, in milliseconds smoothed over about a second, as a tree, a node holding others counting theirs, each bar to the costliest beside it, and the barriers placed before its pass and between its runs; with a node, that node's
 
 ## Inspect.cpp/Inspect::here

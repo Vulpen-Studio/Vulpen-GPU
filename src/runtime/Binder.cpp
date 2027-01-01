@@ -789,7 +789,13 @@ Bound Schedule::bind(const Node &node,
         std::format("log = {} is not error, warn, info or debug", node.log));
   take_log(bound, _leveled, node);
   Bound *const old = replaced ? replaced->find(node.name) : nullptr;
-  if (old && binds_alike(bound, *old, *replaced)) {
+  // A node whose file was saved since runs its old code after its view's build failed,
+  // and binds again to say so, on its box and in info, where the build's own lines went
+  // by once (A02); so it does as vulpen starts on a build that failed.
+  const bool failed =
+      replaced && waits_for_build(_name) && _wiring.modules.build_failed(_view.name);
+  if (old && !(failed && saved_after_build(*old)) &&
+      binds_alike(bound, *old, *replaced)) {
     if (!old->asked_view && keep(bound, *old, *replaced))
       return bound;
     bound.way = Bound::Way::alike;
@@ -907,13 +913,15 @@ Bound Schedule::bind(const Node &node,
   // it runs means that build failed or has not run since, which only the build's own
   // lines before the run said: it runs the old code, as a failed live build leaves it,
   // and says so (A02).
-  const std::string *const saved = replaced ? nullptr : saved_after_build(bound);
+  const std::string *const saved =
+      replaced && !failed ? nullptr : saved_after_build(bound);
   if (saved)
     bound.warnings.push_back(
         std::format("runs the code built before {} was saved: {}",
                     *saved,
-                    waits ? "the live build builds it again, and says why if it cannot"
-                          : "its build failed, or has not run since"));
+                    failed  ? "the last build of its view failed, as the log says"
+                    : waits ? "the live build builds it again, and says why if it cannot"
+                            : "its build failed, or has not run since"));
   if (bound.op) {
     Binder binder(*this, bound, replaced);
     try {
