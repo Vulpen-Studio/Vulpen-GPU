@@ -1320,10 +1320,11 @@ def own_settings_asked_once(scratch: Scratch) -> None:
     settings = scratch.top / ".claude" / "settings.json"
     settings.parent.mkdir()
     settings.write_text(with_hook("./x.sh"), encoding="utf-8")
+    top = scratch.top.as_posix()  # with /, as git names it
     with Asked(scratch, "yes", "no not this one") as person:
         expect("asked, then started", started(scratch, "turn-1")[0], True)
         expect("the question", person.asked[0].splitlines()[:3],
-               ["turn-1", f"start in {scratch.top}, whose own files would have Claude "
+               ["turn-1", f"start in {top}, whose own files would have Claude "
                 "Code run or allow this with nobody asked", f"    {settings}:"])
         expect("the hook shown", '"command": "./x.sh"' in person.asked[0], True)
         expect("what only narrows left out", "deny" in person.asked[0], False)
@@ -1334,7 +1335,7 @@ def own_settings_asked_once(scratch: Scratch) -> None:
         expect("changed, asked again", len(person.asked), 2)
         expect("a no starts nothing", ran, False)
         expect("and says so", words,
-               f"· claude code did not start in {scratch.top}, as its own files were not "
+               f"· claude code did not start in {top}, as its own files were not "
                "allowed (not this one): nothing of that folder ran, and the next ai there "
                "asks again")
         settings.write_text(with_hook("./x.sh"), encoding="utf-8")
@@ -1402,7 +1403,8 @@ def remote_waits_for_settings(scratch: Scratch) -> None:
         words = claude.ask("remote")[-1]
         expect("asked", len(person.asked), 1)
         expect("says why not", words.startswith(
-            f"· claude code did not start in {scratch.top}, as its own files"), True)
+            f"· claude code did not start in {scratch.top.as_posix()}, as its own files"),
+            True)
         expect("nothing started", [given for given in claude.given if "--bg" in given], [])
 
 
