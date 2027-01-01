@@ -613,6 +613,12 @@ class Inspect final : public VP::Operator {
                                              frame.barriers == 1 ? "barrier" : "barriers")
                                : std::string(),
                     frame.untimed ? ", a ? marking a pass the GPU did not time" : ""));
+    // A view nothing shows gives a frame no pass, which a ? on every pass alone did not
+    // say: a project whose output panel is shut looked hung.
+    if (costs.front().rests)
+      call.reply("resting, as nothing shows the view's window: no node cooks or runs "
+                 "until a panel or a connection shows it again, and the times are its "
+                 "last frame's");
     std::vector<std::string_view> left_out;
     for (const VP::Cost &cost : costs)
       if (cost.left_out && (under.empty() || cost.node == under ||

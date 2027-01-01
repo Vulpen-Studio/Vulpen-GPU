@@ -121,6 +121,7 @@ VP::Cost
   field bool waits at 56
   field bool warns at 57
   field bool left_out at 58
+  field bool rests at 59
 
 VP::CrashBefore
   size 128 align 8

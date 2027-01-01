@@ -1103,7 +1103,8 @@ void Schedule::cost_from(const Schedule *replaced) {
                                  : warns ? std::string_view(bound.warnings.front())
                                          : std::string_view(),
                       .waits = !bound.errors.empty() && bound.only_waits(),
-                      .warns = warns});
+                      .warns = warns,
+                      .rests = _resting});
   }
   for (const std::size_t at : _passed)
     _costs[at].runs = true;
@@ -1169,6 +1170,8 @@ std::vector<Copy> Schedule::take_copies() {
 // where its passes stood among a frame's, other views' stand now.
 void Schedule::rest(bool rests) {
   _resting = rests;
+  for (Cost &cost : _costs)
+    cost.rests = rests;
   if (rests)
     _landed.clear();
 }

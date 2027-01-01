@@ -625,6 +625,9 @@ struct Cost {
   // What view show shows needs it not, so it neither cooks nor runs, and its times and
   // barriers are those of the last frame it did.
   bool left_out = false;
+  // Its view rests, as nothing shows it: no node of it cooks or runs, and its times and
+  // barriers are those of the last frame it did, which a part that lists them says.
+  bool rests = false;
 };
 
 // A port of a node, as its files declare it and its bind found it, where a connection
