@@ -43,6 +43,7 @@ std::string stages_checked(const Schedule &schedule, Bound &bound, const Change 
   const std::vector<std::string> warnings = std::exchange(bound.warnings, {});
   const std::uint32_t block_size = bound.block_size;
   const std::uint32_t invocations = bound.invocations;
+  const std::vector<Field> fields = bound.fields;
   change(bound);
   std::string said;
   try {
@@ -57,6 +58,7 @@ std::string stages_checked(const Schedule &schedule, Bound &bound, const Change 
   bound.warnings = warnings;
   bound.block_size = block_size;
   bound.invocations = invocations;
+  bound.fields = fields;
   return said;
 }
 
@@ -94,6 +96,21 @@ void stages_of(Rows &rows, Stage &stage, const std::filesystem::path &project) {
                              count,
                              group,
                              stages_checked(*schedule, bound, counted)));
+        // The same where its shader asks the count, so its last workgroup may be part
+        // full, and where the field of that name is none the schedule fills.
+        for (const std::string_view type : {"uint", "float"}) {
+          const auto told = [&](Bound &into) {
+            into.invocations = count;
+            into.fields.push_back({.name = "invocations", .type = std::string(type)});
+          };
+          rows.row(std::format("{}, invocations {} of local_size_x {}, its shader holding "
+                               "{} invocations -> {}",
+                               at,
+                               count,
+                               group,
+                               type,
+                               stages_checked(*schedule, bound, told)));
+        }
       }
     }
   rows.quiet([&] {

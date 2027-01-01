@@ -710,8 +710,9 @@ private:
         return each;
     return _bound.files.emplace_back(_schedule._wiring.ports.open(whole));
   }
-  // In whole workgroups of the invocations its node counts, which sized its buffers; a
-  // run of none is asked for and left out.
+  // In whole workgroups of the invocations its node counts, which sized its buffers, or
+  // all it counts, whose last may be part full (part_full); a run of none is asked for
+  // and left out.
   void dispatch(std::uint32_t invocations) override {
     if (!_bound.runs)
       fail("the operator dispatches, but its node runs no .comp");
@@ -721,7 +722,7 @@ private:
            "which sized its buffers",
            invocations,
            _bound.invocations);
-    if (invocations % size != 0)
+    if (invocations % size != 0 && invocations != _bound.invocations)
       fail("the operator dispatches {} invocations, which is not a multiple of "
            "local_size_x = {}",
            invocations,
@@ -730,7 +731,7 @@ private:
       fail("the operator dispatches more than {} times in a frame", most_dispatches);
     _bound.runs->asked = true;
     if (invocations != 0)
-      _bound.runs->groups.push_back(invocations / size);
+      _bound.runs->groups.push_back(workgroups_of(_bound, invocations));
   }
   std::span<std::byte> block() override {
     return _bound.block->bytes();

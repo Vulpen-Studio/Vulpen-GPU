@@ -680,6 +680,9 @@ void Schedule::make_blocks() {
         std::memcpy(bytes + field.offset, &address, sizeof address);
       } else if (const Param *const param = bound.param(field.name)) {
         write_value(param->value, field.type, bytes + field.offset);
+      } else if (&field == told_count(bound)) {
+        std::memcpy(
+            bytes + field.offset, &bound.invocations, sizeof bound.invocations);
       }
     }
     if (!bound.errors.empty())
@@ -1001,7 +1004,7 @@ void Schedule::make_passes() {
               .block = bound.block ? bound.block->set() : VK_NULL_HANDLE,
               .groups =
                   draw ? 0
-                       : bound.invocations / bound.shaders.front().workgroup_size()[0],
+                       : workgroups_of(bound, bound.invocations),
               .runs = bound.runs,
               .vertex_count = draw ? bound.node->vertex_count : 0,
               .instance_count = instance_number(*bound.node).value_or(0),

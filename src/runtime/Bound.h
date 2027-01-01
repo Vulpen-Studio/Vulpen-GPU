@@ -605,4 +605,40 @@ inline std::uint32_t invocations_of(const Bound &bound) {
   return is_draw(*bound.node) ? bound.node->vertex_count : bound.invocations;
 }
 
+// The field of its pass block a dispatch's shader asks how many invocations its node
+// counts by, named as the node's word.
+inline constexpr std::string_view count_field = "invocations";
+
+// That field, which the schedule fills, so the threads of a last workgroup part full stop
+// at the count. Null where its shader declares none, or where a param or its operator
+// sets one of that name, as either could before the schedule did (A08).
+inline const Field *told_count(const Bound &bound) {
+  const Field *const field = bound.field(count_field);
+  return field && field->type == "uint" && holds_stage(*bound.node, compute_stage) &&
+                 !bound.param(count_field) && !bound.set_by_operator.contains(count_field)
+             ? field
+             : nullptr;
+}
+
+// The workgroups that hold so many of a dispatch's invocations, the last one part full
+// where they are no multiple of its size.
+inline std::uint32_t workgroups_of(const Bound &bound, std::uint32_t invocations) {
+  const std::uint32_t size = bound.shaders.front().workgroup_size()[0];
+  return invocations / size + (invocations % size == 0 ? 0 : 1);
+}
+
+// What is wrong with a dispatch whose last workgroup is part full: its shader is not told
+// where to stop, so its last threads would reach past the buffers its count sized
+// (GLSL02). Empty where it is told, or every workgroup is full.
+inline std::string part_full(const Bound &bound) {
+  const std::uint32_t size = bound.shaders.front().workgroup_size()[0];
+  if (bound.invocations % size == 0 || told_count(bound))
+    return {};
+  return std::format("invocations = {} is not a multiple of local_size_x = {}: declare "
+                     "uint invocations; in its pass block, which then holds the count, and "
+                     "return past it",
+                     bound.invocations,
+                     size);
+}
+
 } // namespace VP

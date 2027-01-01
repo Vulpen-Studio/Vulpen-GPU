@@ -259,7 +259,7 @@ void list_values(std::span<const Bound> bounds, std::vector<NodePort> &ports) {
     };
     for (const Field &field : bound.fields)
       if (!field.buffer() && !field.texture() && !field.image() && !field.depth() &&
-          !bound.set_by_operator.contains(field.name))
+          !bound.set_by_operator.contains(field.name) && &field != told_count(bound))
         add(field.name, field.type);
     for (const auto &[read, type] : bound.read_by_operator)
       add(read, type);
@@ -422,18 +422,15 @@ void Schedule::check_stages(Bound &bound) const {
   if (size[1] != 1 || size[2] != 1)
     bound.errors.push_back("only one-dimensional workgroups run yet: local_size_y and "
                            "local_size_z must be 1");
-  else if (bound.invocations % size[0] != 0)
-    bound.errors.push_back(
-        std::format("invocations = {} is not a multiple of local_size_x = {}",
-                    bound.invocations,
-                    size[0]));
+  else if (std::string wrong = part_full(bound); !wrong.empty())
+    bound.errors.push_back(std::move(wrong));
   else if (const std::uint32_t most = _wiring.resources.max_compute_work_group_count();
-           bound.invocations / size[0] > most)
+           workgroups_of(bound, bound.invocations) > most)
     bound.errors.push_back(std::format(
         "invocations = {} makes {} workgroups of local_size_x = {}, more than "
         "this GPU dispatches at once, {}",
         bound.invocations,
-        bound.invocations / size[0],
+        workgroups_of(bound, bound.invocations),
         size[0],
         most));
 }
@@ -684,6 +681,10 @@ void Schedule::check_fields(Bound &bound) const {
         node.instance_count));
   if (!bound.whole())
     return;
+  // Its stages were checked before its operator bound, which sets the count after all.
+  if (holds_stage(node, compute_stage) && bound.set_by_operator.contains(count_field))
+    if (std::string wrong = part_full(bound); !wrong.empty())
+      bound.errors.push_back(std::move(wrong));
   for (const Param &param : bound.node->params) {
     const Field *const field = bound.field(param.key);
     if (field && field->image()) {
@@ -708,7 +709,8 @@ void Schedule::check_fields(Bound &bound) const {
   }
   for (const Field &field : bound.fields)
     if (!field.buffer() && !field.texture() && !field.image() && !field.depth() &&
-        !bound.param(field.name) && !bound.set_by_operator.contains(field.name))
+        !bound.param(field.name) && !bound.set_by_operator.contains(field.name) &&
+        &field != told_count(bound))
       bound.warnings.push_back(
           std::format("{} in the pass block: nothing sets it, so it reads 0: param set "
                       "{} {} <{}>{}",

@@ -847,8 +847,8 @@ public:
   // and in their order, in place of the one run of as many as its node counts: with 0
   // alone it runs none. Every run reads the pass block as cook leaves it, and waits for
   // what the run before wrote (V10). What the node counts sized its buffers, so a run
-  // takes at most as many, in whole workgroups. Throws for more, for a part of a
-  // workgroup, past most_dispatches a frame, and in a node that runs no compute.
+  // takes at most as many, in whole workgroups but for all it counts. Throws for more, for
+  // a part of a workgroup else, past most_dispatches a frame, and in a node that runs no compute.
   virtual void dispatch(std::uint32_t invocations) = 0;
   // The crash that ended the run before, as the report in that run's log says it; null
   // for a run that ended any other way, as crashed_before tells from one that ended by

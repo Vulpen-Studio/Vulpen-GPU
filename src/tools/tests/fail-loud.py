@@ -274,7 +274,7 @@ CASES = {
                      "R8_UNORM, R8G8_UNORM, R8G8B8A8_UNORM, A2B10G10R10_UNORM_PACK32"),
     "store-other": (HEAD + STAMP + "image = canvas=R16G16B16A16_SFLOAT\n",
                     "canvas is R16G16B16A16_SFLOAT, but the shader stores rgba8 pixels: "
-                    "image = canvas=R8G8B8A8_UNORM fits it"),
+                    "node set stamp image=canvas=R8G8B8A8_UNORM fits it"),
     "store-reader": (HEAD + STAMP + SUM + connection("stamped", "stamp.canvas", "sum.values"),
                      "connection stamped: stamp stores an image, which values is no Texture"),
     "store-size": (HEAD + STAMP + "param = canvas=big\n",
@@ -492,10 +492,13 @@ def cpp(vulpen: str, folder: Path) -> str | None:
 
 def dispatches(vulpen: str, folder: Path) -> str | None:
     """Why a node's compute did not run as its C++ asked, or None: three runs a frame,
-    one of them over half its invocations, each waiting for the one before, and with no
-    run asked for, none; each node stops when the GPU counted otherwise."""
-    for name, operator in (("runs", "Runs"), ("rests", "Rests")):
-        view = view_in(folder, name, HEAD + RUNS.replace("Runs", operator))
+    one of them over half its invocations, each waiting for the one before; with no run
+    asked for, none; and a run of a count that leaves its last workgroup part full, whose
+    shader is told the count; each node stops when the GPU counted otherwise."""
+    for name, operator, count in (("runs", "Runs", 64), ("rests", "Rests", 64),
+                                  ("part", "Part", 40)):
+        view = view_in(folder, name,
+                       HEAD + RUNS.replace("Runs", operator).replace("64", str(count)))
         code, output = run(vulpen, [view, "--frames", 5, "--fps", 0])
         if code != 0 or problems(output):
             return f"{name}: expected the runs its C++ asked for, got exit {code}:\n{output}"

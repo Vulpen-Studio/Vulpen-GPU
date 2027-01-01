@@ -29,7 +29,7 @@ wave 2  {mem} wave: keeps feed and what it holds
 wave 2 connect feed wave.values probe.values
 wave 3  {mem} wave: keeps values and what it holds
 wave 3 disconnect feed; connect values wave.values probe.values
-wave 4  {!!!} wave/view.vlp node wave: invocations = 100 is not a multiple of local_size_x = 64
+wave 4  {!!!} wave/view.vlp node wave: invocations = 100 is not a multiple of local_size_x = 64: declare uint invocations; in its pass block, which then holds the count, and return past it
 wave 4  {mem} wave: keeps values and what it holds
 wave 4 node set wave invocations=100
 wave 5  {mem} wave: keeps values and what it holds
@@ -464,8 +464,8 @@ mistakes 1 started, a frame at 64 by 64: {nod} picture: pipeline from Picture.co
 mistakes 1 started, a frame at 64 by 64: {nod} picture: pipeline from Picture.comp
 mistakes 1 started, a frame at 64 by 64: {nod} runs: new operator Runs
 mistakes 1 started, a frame at 64 by 64: {nod} runs: new operator Runs
-mistakes 1 started, a frame at 64 by 64: {nod} runs: pass block of 16 bytes: float[] counts at 0
-mistakes 1 started, a frame at 64 by 64: {nod} runs: pass block of 16 bytes: float[] counts at 0
+mistakes 1 started, a frame at 64 by 64: {nod} runs: pass block of 16 bytes: float[] counts at 0, uint invocations at 8
+mistakes 1 started, a frame at 64 by 64: {nod} runs: pass block of 16 bytes: float[] counts at 0, uint invocations at 8
 mistakes 1 started, a frame at 64 by 64: {nod} runs: pipeline from Runs.comp
 mistakes 1 started, a frame at 64 by 64: {nod} runs: pipeline from Runs.comp
 mistakes 1 started, a frame at 64 by 64: {nod} scene: pipeline from Scene.frag and Scene.vert

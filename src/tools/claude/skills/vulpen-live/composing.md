@@ -20,7 +20,7 @@ Every word it has, in one example. `#` starts a comment.
 version = 1                     # its one word
 
 [node "sim"]                    # folder sim/, as sim/Sim.comp and sim/Sim.cpp
-invocations = 65536             # a .comp's threads, 64 a workgroup; or a buffer port whose length counts them
+invocations = 65536             # a .comp's threads, 64 a workgroup; or a buffer port whose length counts them, any length where the shader holds uint invocations;
 param = speed=0.5               # fills the pass block's speed; C++ node.param<float>("speed")
 param = canvas=512,512          # an Image's size, by the field's name; else the frame's
 image = canvas=R16G16B16A16_SFLOAT  # an image port's format; R8G8B8A8_UNORM when none
@@ -63,7 +63,7 @@ Every shader starts `#include "baseclasses/GpuLayout.glsl"`. Its ports and param
 - Storing: `store(pass.canvas, pixel, color)` into R8G8B8A8_UNORM, the default. Another format takes a line `image = canvas=<format>` in its node and its own store, else Vulpen refuses it: R16G16B16A16_SFLOAT, for light past white, `store_rgba16f(pass.canvas, pixel, color)`; B10G11R11_UFLOAT_PACK32, the same without alpha at half the size, `store_r11f_g11f_b10f` a vec3; one or two channels R8_UNORM `store_r8`, R8G8_UNORM `store_rg8`, R16_SFLOAT `store_r16f`, R16G16_SFLOAT `store_rg16f`; exact values R32_SFLOAT `store_r32f`, R32G32_SFLOAT `store_rg32f`, R32G32B32A32_SFLOAT `store_rgba32f`; finer steps than bytes A2B10G10R10_UNORM_PACK32 `store_rgb10_a2`, R16_UNORM `store_r16`, R16G16B16A16_UNORM `store_rgba16`. A draw's color and an image C++ fills take the same formats, and R8G8B8A8_SRGB. `image_size(pass.canvas)` is an ivec2, and a store outside the image does nothing. A loop over the pixels starts as the starter's, `if (i >= uint(size.x * size.y)) return;`: more invocations than pixels crashed a software driver without it.
 - Instances counted on the GPU: a compute's `DrawCounts drawn;` adds `atomicAdd(pass.drawn.at[0].instance_count, 1)`, and a draw's `DrawCountsIn drawn;` with `instance_count = drawn` draws that many, once a wire joins them.
 - A rectangle an instance: `vertex_count = 6` and `quad_corner(gl_VertexIndex)`, from 0 to 1 from the top left; `pixel_clip(pixels)` makes gl_Position from pixels.
-- A `.frag` writes `layout(location = 0) out vec4 pixel;`. A compute runs in one dimension, `layout(local_size_x = 64) in;`, each invocation `gl_GlobalInvocationID.x`.
+- A `.frag` writes `layout(location = 0) out vec4 pixel;`. A compute runs in one dimension, `layout(local_size_x = 64) in;`, each invocation `gl_GlobalInvocationID.x`. A count that is no multiple of 64, as one a buffer port gives, runs once the pass block holds `uint invocations;`, which Vulpen fills with the count, and `main` starts `if (i >= pass.invocations) return;`, as the last 64 reach past it.
 
 ## C++: what runtime/Operator.h gives
 
