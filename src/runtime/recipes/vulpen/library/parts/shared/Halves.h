@@ -55,7 +55,7 @@ inline Halves halves(const VP_VIEW::Rect &area, glm::length_t along, float ratio
       ratio > 0.0f && ratio < 1.0f ? std::min(seam_width, whole) : 0;
   const std::int32_t room = whole - seam;
   const auto first =
-      static_cast<std::int32_t>(std::lround(static_cast<float>(room) * ratio));
+      static_cast<std::int32_t>(std::llround(static_cast<float>(room) * ratio));
   return {.first = part_of(area, along, 0, first),
           .seam = part_of(area, along, first, seam),
           .second = part_of(area, along, first + seam, room - first)};
