@@ -1361,7 +1361,11 @@ def chords(copy: Copy, state: State, vulpen: Vulpen) -> Vulpen:
             said = vulpen.send(*down) + vulpen.send(*up)
             usage = usage_of(f"chord {chord}")
             judge(copy, state.name, usage, "chord", chord, said, vulpen)
-            if not any(f"command: {sends}" in text for text in said):
+            # A line that names its view, as ide: zoom in, runs there, and the log names
+            # the command alone; the line as the keys typed it says which view.
+            view, _, alone = sends.rpartition(": ")
+            wanted = [f"command: {alone}"] + ([f"command: type {sends}"] if view else [])
+            if not all(any(want in text for text in said) for want in wanted):
                 copy.find(state.name, f"the chord {chord} did not send {sends!r}", chord,
                           answers(said))
             # The keys part asks whether a command takes a chord's line only as it is

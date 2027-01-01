@@ -784,8 +784,10 @@ def examples(scratch: Path) -> list[Example]:
         ok("recipe drop snapshot shot"),
         ok("recipe sync shot"),
         ok(f"rename {at(e.copy, 'shot')}/ {shot}/"),
+        # A file that is no code is the person's own beside the drop, so the sync goes
+        # through with it there; a shader gone is a change, which it refuses.
         ok(f"new {shot}/notes.txt"),
-        no("recipe sync picture", "changed since it was dropped"),
+        ok("recipe sync picture"),
         ok(f"rename {shot}/notes.txt {shot}/readme.txt"),
         ok(f"remove {shot}/readme.txt"),
         ok("recipe sync picture"),
@@ -901,7 +903,7 @@ def examples(scratch: Path) -> list[Example]:
         ok("menu press file param declare results"),
         settled("connect w.corner r.corner",
                 refused="connect declare w.corner r/R.cpp corner declares it"),
-        no(f"connect declare a.canvas {beside} x", "a shader reads, not C++"),
+        no(f"connect declare a.canvas {beside} x", "a shader reads and no C++ does"),
         ok(f"connect declare w.corner {beside} corner"),
         ok("view save"),
     ]
