@@ -3521,9 +3521,25 @@ MENU_BY_LINE = ("refused: menu press runs a menu's line as the person's own, pas
                 "they are asked first; run the line the menu holds instead")
 
 
+# The lines that set what a node checks only as it binds, before the frame after: each
+# answers that it set it, and the node's refusal follows in the log.
+SETS = (["param", "set"], ["param", "unset"], ["node", "set"])
+
+
+def since(before: list[str], after: list[str]) -> list[str]:
+    """The log's rows that came between two looks at its newest: what the later look
+    starts with ends the earlier, but for a last row whose count of repeats went on."""
+    for held in range(min(len(before), len(after)), 0, -1):
+        if before[-held:] == after[:held]:
+            return after[held:]
+    return [row for row in after if row not in before]
+
+
 def run_lines(box: Path, lines: str) -> tuple[str, bool]:
-    """A line the person did not allow ends the lines, as those after it build on it."""
-    said, refused = [], False
+    """A line the person did not allow ends the lines, as those after it build on it. A
+    value its node refuses is said under the line that set it, where the line itself
+    answered that it did."""
+    said, refused, log = [], False, None
     for line in (line.strip() for line in lines.splitlines()):
         if not line:
             continue
@@ -3540,6 +3556,8 @@ def run_lines(box: Path, lines: str) -> tuple[str, bool]:
             if not yes:
                 return "\n".join(said + [f"> {line}", f"refused: {why}"]), True
             allowed = "\nallowed"
+        sets = command_words(line)[:2] in SETS
+        log = (log or read_log(box)[0].splitlines()) if sets else None
         named = post(box, "run", f"{os.environ.get('VULPEN_TURN', '')}\n{line}{allowed}")
         answer = wait_for(box / ".agent" / f"{named}.ran", box, RUN_WAIT_SECONDS)
         if answer is None:
@@ -3547,6 +3565,12 @@ def run_lines(box: Path, lines: str) -> tuple[str, bool]:
                                      f"{RUN_WAIT_SECONDS} s, or stopped"]), True
         refused = refused or answer.startswith("refused")
         said += [f"> {line}", answer.strip()]
+        if sets and not answer.startswith("refused"):
+            before, log = log, read_log(box)[0].splitlines()
+            node = f" node {(command_words(line) + [''])[2]}: "
+            wrong = [row for row in since(before, log) if "{!!!}" in row and node in row]
+            said += [f"refused by its node: {row}" for row in wrong]
+            refused = refused or bool(wrong)
     return ("\n".join(said), refused) if said else ("run takes a line, as typed", True)
 
 

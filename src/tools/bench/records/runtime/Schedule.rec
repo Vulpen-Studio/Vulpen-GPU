@@ -1666,3 +1666,10 @@ wave-: port wave.amplitude: value read float, joined
 wave-: port wave.speed: value read float, joined
 wave-: port wave.values: buffer written float, alike probe.values
 wave-: three frames -> done
+
+## Schedule.cpp/was_before
+as it was -> ""
+kind gone -> "; it ran while kind was round, and the change stays"
+seed new -> "; it ran while seed was not set, and the change stays"
+size and kind -> "; it ran while size was 1,1,1 and kind was round, and the change stays"
+size changed -> "; it ran while size was 1,1,1, and the change stays"

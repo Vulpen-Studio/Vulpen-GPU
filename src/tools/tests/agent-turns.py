@@ -812,6 +812,40 @@ def fence_refuses(scratch: Scratch) -> None:
            ("> ide: git reset --hard\n" + agent.GIT_BY_BASH, True))
 
 
+def value_refused_under_its_line(scratch: Scratch) -> None:
+    """A value its node refuses as it binds, a frame after the line answered that it set
+    it, is said under that line, and the run tool fails: the same refusal again too, but
+    none of before, nor another node's, nor one of a line that sets nothing."""
+    row = "{!!!} v/view.vlp node box: size=-1: above 0; it ran while size was 1, and the change stays"
+    log = ["{run} vulpen", row]
+    # What each line answers, and what the log then says.
+    ran = {"param set box size -1": ("set box's size to -1", [row]),
+           "param set box size 1": ("set box's size to 1", []),
+           "v: node set lid size=2": ("set node lid: size = 2", [row]),
+           "info box": ("box: a node", [row])}
+    posted = []
+
+    def waited(path: Path, *_) -> str:
+        if path.suffix == ".logged":
+            return "\n".join(log)
+        answer, logged = ran[posted[-1]]
+        log.extend(logged)
+        return answer
+
+    post, wait_for = agent.post, agent.wait_for
+    agent.post = lambda _, kind, text="": posted.append(text.partition("\n")[2]) or kind
+    agent.wait_for = waited
+    try:
+        expect("refused", agent.run_lines(scratch.box, "param set box size -1"),
+               (f"> param set box size -1\nset box's size to -1\nrefused by its node: {row}",
+                True))
+        for line in list(ran)[1:]:
+            expect(line, agent.run_lines(scratch.box, line), (f"> {line}\n{ran[line][0]}",
+                                                             False))
+    finally:
+        agent.post, agent.wait_for = post, wait_for
+
+
 def lines_judged_as_sent(scratch: Scratch) -> None:
     """A line of claude's is judged by what it runs: one that closes a view under another
     word asks first, as one that reaches past the folder an edit may change unasked does,
@@ -1356,6 +1390,7 @@ def remote_waits_for_settings(scratch: Scratch) -> None:
 
 
 CASES = [works_in_the_repository, fence_refuses, lines_judged_as_sent,
+         value_refused_under_its_line,
          long_words_are_no_paths,
          fork_starts_from_its_parent,
          remote_and_back, remote_without_link, limit_said_once, left_run_awaited,

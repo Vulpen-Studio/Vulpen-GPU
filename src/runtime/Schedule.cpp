@@ -317,6 +317,28 @@ Schedule::Schedule(const Wiring &wiring,
   say_messages(replaced);
 }
 
+namespace {
+
+// What an error adds where the node ran until its params changed: what each was, as the
+// line that set it answered that it did, and the value stays (RV10). A node checks what
+// its C++ reads only as it binds, a frame after that line.
+std::string was_before(const Node &node, const Node &ran) {
+  std::vector<std::string> said;
+  for (const Param &param : node.params)
+    if (const Param *const had = ran.param(param.key); !had)
+      said.push_back(std::format("{} was not set", param.key));
+    else if (had->value != param.value)
+      said.push_back(std::format("{} was {}", param.key, had->value));
+  for (const Param &had : ran.params)
+    if (!node.param(had.key))
+      said.push_back(std::format("{} was {}", had.key, had.value));
+  return said.empty() ? std::string()
+                      : std::format("; it ran while {}, and the change stays",
+                                    joined(said, " and "));
+}
+
+} // namespace
+
 // Each error and warning names the line that last added or changed the node, if a file
 // holds it, else the view's file, in its folder as the lines are. A node as the schedule
 // it replaces ran it says only what that one did not say as loud, so each is said once
@@ -343,19 +365,21 @@ void Schedule::say_messages(const Schedule *replaced) const {
            : bound.only_waits() ? Level::info
                                 : Level::error;
   };
-  // The node of that name in the schedule replaced, if it ran the node as it is, or this
-  // one only warns.
+  // The node of that name in the schedule replaced.
   const auto before = [&](const Bound &bound) -> const Bound * {
     if (!replaced)
       return nullptr;
     const auto found = replaced->_places.find(bound.node->name);
-    if (found == replaced->_places.end())
-      return nullptr;
-    const Bound &was = replaced->_bound[found->second];
-    return bound.errors.empty() || *was.node == *bound.node ? &was : nullptr;
+    return found == replaced->_places.end() ? nullptr : &replaced->_bound[found->second];
   };
   for (const Bound &bound : _bound) {
-    const Bound *const was = before(bound);
+    const Bound *const ran = before(bound);
+    // It said what this one says only if it ran the node as it is, or this one only warns.
+    const Bound *const was =
+        ran && (bound.errors.empty() || *ran->node == *bound.node) ? ran : nullptr;
+    const std::string since = ran && ran->errors.empty() && level_of(bound) == Level::error
+                                  ? was_before(*bound.node, *ran->node)
+                                  : std::string();
     const Level level = level_of(bound);
     // Said already where the level that holds for it is as it was, or let it through: a
     // group's log word, which leaves the nodes it holds as they were, lets out a warning
@@ -372,7 +396,12 @@ void Schedule::say_messages(const Schedule *replaced) const {
     for (const std::string &message : says(bound))
       if (!said(message))
         _wiring.log.write(
-            level, bound.log, Tag::nod, {}, {}, std::format("{}: {}", named, message));
+            level,
+            bound.log,
+            Tag::nod,
+            {},
+            {},
+            std::format("{}: {}{}", named, message, since));
   }
 }
 

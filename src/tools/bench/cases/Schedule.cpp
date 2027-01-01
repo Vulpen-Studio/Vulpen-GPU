@@ -195,6 +195,22 @@ void every_view(Rows &rows, const std::vector<std::filesystem::path> &manifests)
 } // namespace
 
 void cases(Bench &bench) {
+  // What a node's refusal adds of the params changed since it ran: one changed, one set
+  // and one taken away since, and two at once; nothing where none did.
+  bench.check("Schedule.cpp/was_before", [](Rows &rows) {
+    const auto node = [](std::vector<Param> params) {
+      return Node{.name = "box", .params = std::move(params)};
+    };
+    const Node ran = node({{"size", "1,1,1"}, {"kind", "round"}});
+    for (const auto &[what, now] :
+         {std::pair("as it was", ran),
+          std::pair("size changed", node({{"size", "-1,1,1"}, {"kind", "round"}})),
+          std::pair("size and kind", node({{"size", "0,1,1"}, {"kind", "flat"}})),
+          std::pair("kind gone", node({{"size", "1,1,1"}})),
+          std::pair("seed new",
+                    node({{"size", "1,1,1"}, {"kind", "round"}, {"seed", "x"}}))})
+      rows.row(std::format("{} -> \"{}\"", what, was_before(now, ran)));
+  });
   bench.check("Schedule.cpp/every project", [](Rows &rows) {
     std::vector<std::filesystem::path> projects;
     for (const std::filesystem::path &manifest : worlds::manifests(rows.repo()))
