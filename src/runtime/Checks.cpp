@@ -886,6 +886,15 @@ void Schedule::check_readers(const Connection &connection,
           std::format("connection {}: {} is not a buffer its shader reads",
                       connection.name,
                       to.port));
+    else if (by_cpp && writes(in->access))
+      reader.errors.push_back(
+          std::format("connection {}: {}'s C++ fills it, and {}'s shader writes it too: "
+                      "declare {} by VP_READS, and copy what the shader changes into a "
+                      "buffer of its own",
+                      connection.name,
+                      connection.from.node,
+                      to.node,
+                      to.port));
     else
       for (const std::string &difference : unlike(*written, by_cpp, *in, connection, to))
         reader.errors.push_back(

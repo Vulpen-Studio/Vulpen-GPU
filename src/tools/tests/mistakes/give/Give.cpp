@@ -34,10 +34,24 @@ class Dispatches final : public VP::Operator {
   }
 };
 
+// Writes the first float of a buffer no shader of its node holds, every frame, so room
+// the CPU could not reach would end the run.
+class Floats final : public VP::Operator {
+  void bind(VP::Bind &node) override {
+    _floats = node.upload<float>("floats", 1);
+  }
+  void cook(VP::Cook &frame) override {
+    frame.write(_floats)[0] = static_cast<float>(frame.index());
+  }
+
+  VP::Upload<float> _floats;
+};
+
 } // namespace
 
 VP_OPERATORS(registry) {
   registry.add<Give>("Give");
+  registry.add<Floats>("Floats");
   registry.add<Secret>("Secret");
   registry.add<Dispatches>("Dispatches");
 }

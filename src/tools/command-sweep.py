@@ -126,7 +126,7 @@ SILENT = ("input ", "focus", "type ")
 # no view save kept, and each file it puts back.
 EXPECTED_WARNINGS = re.compile(r"the next launch (?:prefers|takes the \S+ GPU still)"
                                r"|\bcli\.changes: git .* ended with \d+$"
-                               rf"|{BUILDS_ON}|quit force put back |quit force set aside ")
+                               rf"|{BUILDS_ON}|quit force put back |quit force removed |quit force set aside ")
 # A byte a terminal obeys rather than shows, as an escape sequence: never in what it says.
 CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
 # Memory left on the machine below which, or held by vulpen above which, the run is

@@ -37,6 +37,17 @@ wave 5 node set wave invocations=1024
 wave 6  {mem} wave: values of 8192 bytes on the GPU
 wave 6 node set wave invocations=2048
 
+## Schedule.cpp/a buffer its reader writes too
+a schedule, ok false, 2 nodes
+after them, node give: cooks true, runs false
+after them, node runs: left out, "connection floats: give's C++ fills it, and runs's shader writes it too: declare counts by VP_READS, and copy what the shader changes into a buffer of its own"
+node give: cooks false, runs false
+node runs: left out, "connection floats: give's C++ fills it, and runs's shader writes it too: declare counts by VP_READS, and copy what the shader changes into a buffer of its own"
+port give.floats: buffer written float, joined
+port runs.counts: buffer written float, joined
+the device goes -> done
+three frames -> done
+
 ## Schedule.cpp/a chain waiting for a node not built yet
 a schedule, ok false, 4 nodes
 a schedule, ok true, 0 nodes

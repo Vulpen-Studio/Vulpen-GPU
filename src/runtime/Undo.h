@@ -90,6 +90,7 @@ private:
   void adopt(Step answer, std::optional<Groups> groups, std::uint64_t order);
   void drop_undone(const Step &step);
   [[noreturn]] void nothing(std::string_view view, bool again) const;
+  std::string unsaved_by(const Step &step) const;
   std::string later_app(const Step &step) const;
   void check_others(const Step &step, bool again) const;
   static std::optional<std::string> shared(const Step &one, const Step &other);

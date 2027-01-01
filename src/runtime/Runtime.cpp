@@ -621,6 +621,7 @@ private:
   void ended_build();
   void unanswered(std::string_view why);
   void lost(std::string_view why);
+  void left();
   std::optional<std::string> set_aside();
   int ended();
   void swap(std::span<const std::string> failed);
@@ -1148,8 +1149,10 @@ void Runtime::loop() {
              std::format("ran {} frames in {:.2f} s", frames - passed, ran.count()));
   // The run lasts the frames --frames asked, as asked: each project's files stay as the
   // session left them, but what a node held is lost, which the run names.
-  if (_options.frames != 0 && frames == _options.frames && !_commands.quitting())
+  if (_options.frames != 0 && frames == _options.frames && !_commands.quitting()) {
     lost("the last of --frames");
+    left();
+  }
   if (_live && _live->building() && !_window)
     ended_build();
   // A run that ended with its terminal still held is never silent.
@@ -1216,6 +1219,28 @@ void Runtime::unanswered(std::string_view why) {
 void Runtime::lost(std::string_view why) {
   for (const std::string_view held : _commands.holding())
     _failing.push_back(std::format("{} lost what a node held, {}", why, held));
+}
+
+// A node's folder a script's line made, as a drop's, whose node no manifest names, as a
+// script vulpen starts with writes none: it stays, as the run was asked to leave files,
+// so the same script's next run would refuse to make it again with no word why (V08).
+void Runtime::left() {
+  ViewLookup &views = *_views;
+  for (const std::string &name : views.names())
+    for (const std::string &file : views.unkept(name)) {
+      std::string node = file.ends_with('/') ? file.substr(0, file.size() - 1) : "";
+      std::ranges::replace(node, '/', '.');
+      if (!node.empty() && views.find(name)->node(node))
+        _log.write(
+            Level::warn,
+            Tag::run,
+            std::format("{} stays in {}, though no view save kept its node, so the "
+                        "next run finds a folder that is no node's: a view save "
+                        "before the last frame keeps the node, a quit force takes "
+                        "the folder back",
+                        file,
+                        view_said(name)));
+    }
 }
 
 // What no view save kept, as it is: the lines that make each project so from its last

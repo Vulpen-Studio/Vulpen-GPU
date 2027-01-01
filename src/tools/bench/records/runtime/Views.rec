@@ -488,7 +488,7 @@ the device goes -> done
 00 started: start [wave probe] (ok)
 01 node add a -> "added node a\n"; views start [wave probe a] (ok); manifest "# Headless compute: wave fills a buffer, probe samples it back t...= probe.values\n" (471 characters, hash 304ede67c555d549)
 02 view save -> "saved <here>/wave/view.vlp, the project kept as it is now\n"; views start [wave probe a] (ok); manifest "# Headless compute: wave fills a buffer, probe samples it back t...= probe.values\n" (471 characters, hash 304ede67c555d549)
-03 undo -> "undid view save\n"; views start [wave probe a] (ok); manifest "# Headless compute: wave fills a buffer, probe samples it back t...= probe.values\n" (471 characters, hash 304ede67c555d549)
+03 undo -> "undid view save: its files stay as it wrote them, but the save quit force puts back is the one before it, till another view save\n"; views start [wave probe a] (ok); manifest "# Headless compute: wave fills a buffer, probe samples it back t...= probe.values\n" (471 characters, hash 304ede67c555d549)
 04 view save force -> "saved <here>/wave/view.vlp, the project kept as it is now\n"; views start [wave probe a] (ok); manifest "# Headless compute: wave fills a buffer, probe samples it back t...= probe.values\n" (471 characters, hash 304ede67c555d549)
 05 view save extra -> ""; logged "{!!!} view save extra does not fit the usage `view save`: extra is one word too many"; views start [wave probe a] (ok); manifest "# Headless compute: wave fills a buffer, probe samples it back t...= probe.values\n" (471 characters, hash 304ede67c555d549)
 06 quit -> ""; views start [wave probe a] (ok); manifest "# Headless compute: wave fills a buffer, probe samples it back t...= probe.values\n" (471 characters, hash 304ede67c555d549)

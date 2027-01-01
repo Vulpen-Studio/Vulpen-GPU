@@ -539,8 +539,9 @@ void Schedule::make_pipeline(Bound &bound, VkRenderPass render_pass) const {
     log(Level::debug, Tag::nod, bound, pass_block(bound.fields, bound.block_size));
 }
 
-// One buffer per written port, shared through its connection. A buffer the CPU writes
-// or reads back lives where the CPU can map it.
+// One buffer per written port, shared through its connection, which its writer makes, in
+// the memory and with the room the writer needs, whatever a reader that changes it in
+// place declares. A buffer the CPU writes or reads back lives where the CPU can map it.
 void Schedule::make_buffers(Schedule *replaced) {
   std::set<std::string, std::less<>> read_back;
   for (const Bound &bound : _bound)
@@ -550,6 +551,9 @@ void Schedule::make_buffers(Schedule *replaced) {
     for (const Field &field : bound.fields) {
       const Bound::Written *const upload = bound.upload(field.name);
       if (!field.buffer() || (!writes(field.access) && !upload))
+        continue;
+      if (const Connection *const from = connection_of(bound.node->name, field.name);
+          from && (from->from.node != bound.node->name || from->from.port != field.name))
         continue;
       const std::string name = buffer_name(bound.node->name, field.name);
       const Memory memory = upload                     ? Memory::upload

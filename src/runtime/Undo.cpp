@@ -875,6 +875,15 @@ void Undo::nothing(std::string_view view, bool again) const {
                           other));
 }
 
+// What taking back a view save leaves: the files as it wrote them, and the save before it
+// as the one a run's end goes back to, which no file shows till then (A02).
+std::string Undo::unsaved_by(const Step &step) const {
+  return step.joined.empty() || step.line.find("view save") == std::string::npos
+             ? std::string()
+             : std::string(": its files stay as it wrote them, but the save quit force "
+                           "puts back is the one before it, till another view save");
+}
+
 // The newest step of an app's done after a project's that undo took back, as a panel
 // moved since, which the person may have meant: named with the line that takes it back,
 // as the two keep apart. The start view's are left out, as a view hosted is no slip.
@@ -1101,10 +1110,11 @@ void Undo::take_back(Call &call, std::string_view view, bool again) {
       _port.take_back(group, !again, step.apart);
   for (const std::size_t group : step.answered)
     _port.take_back(group, !again, step.apart);
-  const std::string said = std::format("{} {}{}",
-                                       again ? "redid" : "undid",
-                                       step.line,
-                                       again ? std::string() : later_app(step));
+  const std::string said =
+      std::format("{} {}{}",
+                  again ? "redid" : "undid",
+                  step.line,
+                  again ? std::string() : unsaved_by(step) + later_app(step));
   (again ? _done : _undone).push_back(std::move(step));
   if (!unsaved.empty())
     fail("{}{}", said, unsaved);

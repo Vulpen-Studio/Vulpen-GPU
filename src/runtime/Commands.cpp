@@ -31,20 +31,32 @@ namespace {
 // The projects whose files no view save kept, each with those files.
 using Unkept = std::vector<std::pair<std::string, std::vector<std::string>>>;
 
-// Each project's files put back as its last view save left them, and each file named at
-// warn, as a stop from outside ends a run so with nobody there to see it; a project
-// whose files cannot go back is named at error, and the rest go on.
+// Each project's files put back as its last view save left them, those made since
+// removed, and each file named with which at warn, as a stop from outside ends a run so
+// with nobody there to see it; a project whose files cannot go back is named at error,
+// and the rest go on.
 void put_back(ViewLookup &views, const Log &log, const Unkept &unkept) {
   for (const auto &[view, files] : unkept)
     try {
+      const View *const found = views.find(view);
+      const std::filesystem::path folder =
+          found ? found->file.parent_path() : std::filesystem::path();
       views.put_back(view);
-      for (const std::string &file : files)
+      for (const std::string &file : files) {
+        std::error_code unread;
         log.write(
             Level::warn,
             Tag::run,
-            std::format("quit force put back {} in {} as its last view save left it",
-                        file,
-                        view_said(view)));
+            !found || std::filesystem::exists(folder / file, unread)
+                ? std::format(
+                      "quit force put back {} in {} as its last view save left it",
+                      file,
+                      view_said(view))
+                : std::format(
+                      "quit force removed {} from {}, made since its last view save",
+                      file,
+                      view_said(view)));
+      }
     } catch (const std::runtime_error &failure) {
       log.write(Level::error, Tag::run, failure.what());
     }

@@ -412,6 +412,34 @@ void cases(Bench &bench) {
     });
   });
 
+  // What C++ fills, wired to a port whose shader changes it in place: the writer makes
+  // the buffer, where its C++ reaches it, whatever its reader declares, which is refused.
+  // Made for the reader, it lay where no CPU reaches, and the writer's first cook ended
+  // the run (bug 150).
+  bench.check("Schedule.cpp/a buffer its reader writes too", [](Rows &rows) {
+    const std::filesystem::path folder = planted(rows, {});
+    const std::filesystem::path view = folder / "mistakes";
+    for (const char *const node : {"give", "runs"})
+      copy_built(rows.repo() / "src/tools/tests/mistakes" / node, view / node);
+    const std::filesystem::path manifest = view / "view.vlp";
+    Files::save(manifest,
+                "[manifest]\nversion = 1\n"
+                "[node \"give\"]\noperator = Floats\n"
+                "[node \"runs\"]\noperator = Rests\ninvocations = 64\n"
+                "[connection \"floats\"]\nfrom = give.floats\nto = runs.counts\n");
+    on_window(rows, [&](Gpu &, const Window &window) {
+      auto stage = rows.quiet([&] { return std::make_unique<Stage>(window); });
+      const std::vector<std::string> said =
+          rows.quiet([&] { return scheduled(*stage, debug_mirror(rows), manifest); });
+      for (const std::string &line : said)
+        rows.row(here(line, folder));
+      rows.quiet([&] {
+        stage.reset();
+        return 0;
+      });
+    });
+  });
+
   // A node dropped into a project and connected in the same frame, its code not built
   // yet: what reads it waits, as does each node down the chain, quietly and naming the
   // node it waits for, one counting its threads from a node that waits too, rather than

@@ -743,6 +743,9 @@ private:
     const Bound::Written &upload = _bound.uploads.at(index);
     const std::span<std::byte> bytes = upload.buffer->bytes();
     const std::size_t holds = bytes.size() / upload.stride;
+    // Never an empty span to a cook that asked for room, as it indexes the first (A02).
+    if (holds == 0)
+      fail("the operator writes {}, whose buffer the CPU cannot reach", upload.port);
     if (count > holds)
       fail("the operator writes {} elements of {}, which "
            "holds {}; upload<T>(port, count) makes room",
