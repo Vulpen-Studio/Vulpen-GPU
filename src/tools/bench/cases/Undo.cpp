@@ -752,7 +752,7 @@ void cases(Bench &bench) {
     struct Case {
       std::string_view said;
       // Each `<view>: save <file> <text>`, as a step of that view, or `<view>: undo` or
-      // `<view>: redo`.
+      // `<view>: redo`, or `<view>: saves <file> <count>`, as many steps saving 1, 2 on.
       std::vector<std::string_view> lines;
     };
     const std::vector<Case> cases{
@@ -779,6 +779,17 @@ void cases(Bench &bench) {
           "a: redo",
           "b: undo",
           "a: redo"}},
+        {"steps of another view past the room, over two taken back",
+         {"a: save x 1",
+          "a: save y 2",
+          "a: undo",
+          "a: undo",
+          "b: saves z 120",
+          "a: redo",
+          "b: saves z 2",
+          "a: redo"}},
+        {"every step the room holds taken back, then one of another view",
+         {"a: saves x 100", "a: undo 100", "b: save z 1", "a: redo", "b: undo"}},
     };
     for (const Case &each : cases) {
       const std::filesystem::path folder = planted(rows, {"x=0"});
@@ -794,10 +805,25 @@ void cases(Bench &bench) {
             if (command == "undo" || command == "redo")
               return session.undo.take_back(call, view, command == "redo");
             const std::size_t blank = command.rfind(' ');
-            session.undo.begin(line, view);
-            session.undo.files().save((folder / command.substr(5, blank - 5)).string(),
-                                      command.substr(blank + 1));
-            session.undo.end(std::nullopt);
+            const std::string_view last = command.substr(blank + 1);
+            const bool many = !command.starts_with("save ");
+            const std::size_t count = many ? std::stoul(std::string(last)) : 1;
+            if (command.starts_with("undo ")) {
+              for (std::size_t step = 0; step < count; ++step) {
+                ReplyCall unsaid;
+                session.undo.take_back(unsaid, view, false);
+              }
+              return;
+            }
+            const std::size_t from = command.find(' ') + 1;
+            const std::filesystem::path file =
+                folder / command.substr(from, blank - from);
+            for (std::size_t step = 1; step <= count; ++step) {
+              session.undo.begin(line, view);
+              session.undo.files().save(file.string(),
+                                        many ? std::to_string(step) : std::string(last));
+              session.undo.end(std::nullopt);
+            }
           });
           said += std::format("{}{}: {}{}",
                               said.empty() ? "" : " / ",

@@ -641,13 +641,14 @@ bool Undo::end(std::optional<Groups> groups) {
       });
   drop_undone(*step);
   _done.push_back(std::move(*step));
-  // Past the room, what redo could run goes first, the latest first, as no step waits on
-  // that, and then the step done first, so memory stays bounded (A03).
+  // Past the room, the step done first goes, as no step waits on that, so memory stays
+  // bounded (A03); and only with none but this one done, what redo could run, the latest
+  // first, as a line in another view takes no step taken back from this one.
   while (_done.size() + _undone.size() > undo_room)
-    if (!_undone.empty())
-      _undone.erase(std::ranges::max_element(_undone, {}, &Step::order));
-    else
+    if (_done.size() > 1)
       _done.erase(std::ranges::min_element(_done, {}, &Step::order));
+    else
+      _undone.erase(std::ranges::max_element(_undone, {}, &Step::order));
   forget_stamps();
   return start;
 }
