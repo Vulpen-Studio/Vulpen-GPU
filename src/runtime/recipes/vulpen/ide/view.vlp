@@ -54,6 +54,7 @@ recipe = palette
 
 [node "ide.font"]
 recipe = font
+param  = zoom=yes
 
 [node "ide.keys"]
 recipe = keys

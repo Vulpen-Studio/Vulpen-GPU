@@ -103,20 +103,28 @@ struct Framed {
 };
 
 Params dropped() {
-  return {{"face", std::string(face)}, {"height", "18"}};
+  return {{"face", std::string(face)}, {"height", "18"}, {"zoom", "no"}};
+}
+// As the ide's, which takes the zoom commands.
+Params zooming() {
+  return {{"face", std::string(face)}, {"height", "18"}, {"zoom", "yes"}};
 }
 
 } // namespace
 
 void cases(Bench &bench) {
   // Its ports first, then a height past the tallest cell, then its face: a file of its
-  // folder named without one; none for an empty face, which the loader names.
+  // folder named without one; none for an empty face, which the loader names. The zoom
+  // commands with zoom = yes alone, so a view may hold two fonts.
   bench.check("Font.cpp/Font::bind", [](Rows &record) {
-    for (const Params &params : {dropped(),
-                                 Params{{"face", "fonts/Mono.ttf"}, {"height", "18"}},
-                                 Params{{"face", "C:\\Mono.ttf"}, {"height", "18"}},
-                                 Params{{"face", ""}, {"height", "18"}},
-                                 Params{{"face", "Mono.ttf"}, {"height", "5000"}}}) {
+    for (const Params &params :
+         {dropped(),
+          zooming(),
+          Params{{"face", std::string(face)}, {"height", "18"}, {"zoom", "2"}},
+          Params{{"face", "fonts/Mono.ttf"}, {"height", "18"}},
+          Params{{"face", "C:\\Mono.ttf"}, {"height", "18"}},
+          Params{{"face", ""}, {"height", "18"}},
+          Params{{"face", "Mono.ttf"}, {"height", "5000"}}}) {
       Running<Font> node(params);
       std::string said;
       try {
@@ -160,13 +168,14 @@ void cases(Bench &bench) {
   // changes the height, and as the atlas is emptied, as image clear empties it; an .ini
   // that holds a mistake named in the log, the font at its height.
   bench.check("Font.cpp/Font::cook", [](Rows &record) {
-    Framed frame(record, dropped());
+    Framed frame(record, zooming());
     record.row("the first frame -> " + frame.cooked(record));
     record.row("the frame after -> " + frame.cooked(record));
     frame.bound();
     record.row("bound again, the same face -> " + frame.cooked(record));
     Files::save((frame.place / "Other.ttf").string(), face_bytes(record) + "\n");
-    frame.node.bind.params = {{"face", "Other.ttf"}, {"height", "18"}};
+    frame.node.bind.params = {
+        {"face", "Other.ttf"}, {"height", "18"}, {"zoom", "yes"}};
     frame.bound();
     record.row("bound again, a face of other bytes -> " + frame.cooked(record));
     Files::save((frame.place / "Other.ttf").string(), face_bytes(record));
@@ -179,15 +188,19 @@ void cases(Bench &bench) {
     record.row("the atlas emptied -> " + frame.cooked(record));
     Files::save((frame.place / ".vulpen" / "font.ini").string(), "zoom = 9\n");
     record.row("the .ini saved, zoom 9 -> " + frame.cooked(record));
+    Framed still(record, dropped(), "zoom = 2\n");
+    record.row("zoom = no, an .ini kept at zoom 2 -> " + still.cooked(record));
   });
 
   // With a frame_height param, the height is for a frame that tall, sized to the frame's
   // as it changes, which bakes it again, at least a pixel; the zoom on top; with none,
   // the frame's height changes nothing.
   bench.check("Font.cpp/Font::sized", [](Rows &record) {
-    Framed frame(
-        record,
-        {{"face", std::string(face)}, {"height", "170"}, {"frame_height", "4500"}});
+    Framed frame(record,
+                 {{"face", std::string(face)},
+                  {"height", "170"},
+                  {"frame_height", "4500"},
+                  {"zoom", "yes"}});
     for (const unsigned tall : {0u, 900u, 900u, 1080u, 1081u, 2160u, 20u, 100000u}) {
       frame.node.cook.size = {1600, tall};
       record.row(std::format("a frame {} tall -> {}", tall, frame.cooked(record)));
@@ -243,20 +256,20 @@ void cases(Bench &bench) {
   // at most 4 and at least 0.5, and answer the zoom they leave, naming the bound that
   // held it; an .ini that holds a mistake refuses them, naming its row.
   bench.check("Font.cpp/Font::command", [](Rows &record) {
-    Framed frame(record, dropped());
+    Framed frame(record, zooming());
     record.row("zoom in -> " + frame.zoomed(0));
     record.row("zoom in again -> " + frame.zoomed(0));
     record.row("zoom out -> " + frame.zoomed(1));
     record.row("zoom reset -> " + frame.zoomed(2));
-    Framed most(record, dropped(), "zoom = 3.9\n");
+    Framed most(record, zooming(), "zoom = 3.9\n");
     record.row("zoom in at 3.9 -> " + most.zoomed(0));
     record.row("zoom in at 4 -> " + most.zoomed(0));
-    Framed least(record, dropped(), "zoom = 0.52\n");
+    Framed least(record, zooming(), "zoom = 0.52\n");
     record.row("zoom out at 0.52 -> " + least.zoomed(1));
     record.row("zoom out at 0.5 -> " + least.zoomed(1));
     record.row("zoom reset at 0.5 -> " + least.zoomed(2));
     record.row("zoom reset at 1 -> " + least.zoomed(2));
-    Framed broken(record, dropped(), "zoom = x\n");
+    Framed broken(record, zooming(), "zoom = x\n");
     record.row("zoom in, the .ini broken -> " + broken.zoomed(0));
   });
 }

@@ -11,10 +11,12 @@ the face's first 16 bytes -> throws runtime_error: "face Broken.ttf is no font s
 three bytes -> throws runtime_error: "face Broken.ttf is no font stb_truetype reads"
 
 ## Font.cpp/Font::bind
-[("face", ""), ("height", "18")] -> ["texture atlas of uint8", "upload font of 40 bytes , room 1", "output metrics", "command zoom in: draws the text a step larger, and with it every part that lays text out in cells", "command zoom out: draws the text a step smaller", "command zoom reset: draws the text at the font's height again", "file .vulpen/font.ini", "param height read as uint"]
+[("face", ""), ("height", "18")] -> ["texture atlas of uint8", "upload font of 40 bytes , room 1", "output metrics", "param height read as uint"]
 [("face", "C:\\Mono.ttf"), ("height", "18")] -> throws runtime_error: "param face = C:\\Mono.ttf: a file of the node's folder, named without a folder"
 [("face", "Mono.ttf"), ("height", "5000")] -> throws runtime_error: "param height = 5000: at most 682 pixels, as its atlas holds cells that tall"
-[("face", "RobotoMono-Regular.ttf"), ("height", "18")] -> ["texture atlas of uint8", "upload font of 40 bytes , room 1", "output metrics", "command zoom in: draws the text a step larger, and with it every part that lays text out in cells", "command zoom out: draws the text a step smaller", "command zoom reset: draws the text at the font's height again", "file .vulpen/font.ini", "param height read as uint", "file RobotoMono-Regular.ttf"]
+[("face", "RobotoMono-Regular.ttf"), ("height", "18"), ("zoom", "2")] -> throws runtime_error: "param zoom = 2: yes or no"
+[("face", "RobotoMono-Regular.ttf"), ("height", "18"), ("zoom", "no")] -> ["texture atlas of uint8", "upload font of 40 bytes , room 1", "output metrics", "param height read as uint", "file RobotoMono-Regular.ttf"]
+[("face", "RobotoMono-Regular.ttf"), ("height", "18"), ("zoom", "yes")] -> ["texture atlas of uint8", "upload font of 40 bytes , room 1", "output metrics", "command zoom in: draws the text a step larger, and with it every part that lays text out in cells", "command zoom out: draws the text a step smaller", "command zoom reset: draws the text at the font's height again", "file .vulpen/font.ini", "param height read as uint", "file RobotoMono-Regular.ttf"]
 [("face", "fonts/Mono.ttf"), ("height", "18")] -> throws runtime_error: "param face = fonts/Mono.ttf: a file of the node's folder, named without a folder"
 
 ## Font.cpp/Font::command
@@ -40,6 +42,7 @@ the atlas emptied -> cell 16x36 base 8x18 atlas 256x216 columns 16 first 32 coun
 the first frame -> cell 8x18 base 8x18 atlas 128x108 columns 16 first 32 count 95; advance of A 8, of i 8; uploads ["image 0 128x108, 1 levels, 13824 bytes #1099b222"]; logged []
 the frame after -> cell 8x18 base 8x18 atlas 128x108 columns 16 first 32 count 95; advance of A 8, of i 8; uploads []; logged []
 then bound again -> cell 8x18 base 8x18 atlas 128x108 columns 16 first 32 count 95; advance of A 8, of i 8; uploads ["image 0 128x108, 1 levels, 13824 bytes #1099b222"]; logged []
+zoom = no, an .ini kept at zoom 2 -> cell 8x18 base 8x18 atlas 128x108 columns 16 first 32 count 95; advance of A 8, of i 8; uploads ["image 0 128x108, 1 levels, 13824 bytes #1099b222"]; logged []
 
 ## Font.cpp/Font::sized
 a frame 0 tall -> cell 77x170 base 77x170 atlas 1232x1020 columns 16 first 32 count 95; advance of A 77, of i 77; uploads ["image 0 1232x1020, 1 levels, 1256640 bytes #9da99aa4"]; logged []

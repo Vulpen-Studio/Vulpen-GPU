@@ -1,6 +1,7 @@
 #include "contracts/Font.h"
 #include "runtime/Operator.h"
 #include "shared/Ini.h"
+#include "shared/Params.h"
 
 // Static, so each view's copy of this part keeps stb_truetype to itself, and copies in
 // two views link into one release binary.
@@ -103,7 +104,9 @@ bool whole(std::string_view bytes) {
 // drawn. It bakes once the face's bytes or the height change, as an edit of either param
 // or a new file does, or the frame's height with a frame_height param, once the zoom
 // changes the height, and once image clear empties the
-// atlas, so neither a frame nor a rebind for another node's edit bakes (CPP10, C03). The
+// atlas, so neither a frame nor a rebind for another node's edit bakes (CPP10, C03).
+// With zoom = yes it takes the zoom commands, as the one font of an app a person reads
+// in, so a view may hold several fonts, and no key of the ide reaches a game's. The
 // zoom is a look at the text, not the view, so it stays out of the manifest, in
 // .vulpen/font.ini in the node's folder, which a restart reads, and every part that lays
 // text out in cells grows with it.
@@ -113,12 +116,18 @@ class Font final : public VP::Operator {
     _atlas = node.texture<std::uint8_t>("atlas");
     _font = node.upload<VP_VIEW::Font>("font", 1);
     _metrics = &node.output<VP_VIEW::Metrics>("metrics");
-    _zoom_in = node.command("zoom in",
-                            "draws the text a step larger, and with it every part that "
-                            "lays text out in cells");
-    _zoom_out = node.command("zoom out", "draws the text a step smaller");
-    _zoom_reset = node.command("zoom reset", "draws the text at the font's height again");
-    _kept = node.file(kept_file);
+    const std::string zoom = node.param<std::string>("zoom", "no");
+    check_word("zoom", zoom, {"yes", "no"});
+    _zooms = zoom == "yes";
+    if (_zooms) {
+      _zoom_in = node.command("zoom in",
+                              "draws the text a step larger, and with it every part that "
+                              "lays text out in cells");
+      _zoom_out = node.command("zoom out", "draws the text a step smaller");
+      _zoom_reset =
+          node.command("zoom reset", "draws the text at the font's height again");
+      _kept = node.file(kept_file);
+    }
     _height = node.param<std::uint32_t>("height");
     if (_height > tallest)
       throw std::runtime_error(std::format(
@@ -153,8 +162,14 @@ class Font final : public VP::Operator {
   }
 
   // The zoom the .ini holds, read again once it changes on disk. One that holds a
-  // mistake is named in the log, and the font draws at its height.
+  // mistake is named in the log, and the font draws at its height, as one does that takes
+  // no zoom.
   void look(VP::Cook &frame) {
+    if (!_zooms) {
+      _zoom = 1.0f;
+      _read.reset();
+      return;
+    }
     const std::string_view kept = frame.files().text(_kept);
     if (_read && kept == *_read)
       return;
@@ -223,6 +238,7 @@ class Font final : public VP::Operator {
   VP::Upload<VP_VIEW::Font> _font;
   VP_VIEW::Metrics *_metrics = nullptr;
   VP::Command _zoom_in, _zoom_out, _zoom_reset;
+  bool _zooms = false; // whether it takes the zoom commands
   VP::File _kept;
   std::optional<std::string> _read; // the .ini the zoom is from
   float _zoom = 1.0f;

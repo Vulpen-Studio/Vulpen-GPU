@@ -6,7 +6,9 @@
 # for a frame that many pixels tall, and the font bakes at it sized to the frame it
 # draws into, as a game's text keeps its size beside the picture at any window or panel
 # size, on whole pixels: a value worked out while it runs, so a resize writes no param,
-# and the view stays as saved.
+# and the view stays as saved. With zoom = yes, for the one font of an app a person reads
+# in, as the ide's, it takes zoom in, zoom out and zoom reset, and keeps the zoom they
+# leave; with no, it draws at its height whatever a person zooms beside it.
 [manifest]
 version = 1
 
@@ -17,4 +19,5 @@ version = 1
 [node "font"]
 param = face=RobotoMono-Regular.ttf
 param = height=18
+param = zoom=no
 image = atlas=R8_UNORM

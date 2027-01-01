@@ -34,8 +34,8 @@ projects/triangles/triangle-wire/view.vlp: 2 nodes, 1 connections, words #2d9102
 projects/triangles/triangle/view.vlp: 1 nodes, 0 connections, words #65cffc28a26c8a5d; kept [], read from 0 files; 0 folders no node's
 projects/wallpapers/wallpapers/view.vlp: 6 nodes, 1 connections, words #9f99313f04650bf4; kept [], read from 0 files; 0 folders no node's
 projects/wave/view.vlp: 2 nodes, 1 connections, words #9f7751dcb66012ca; kept [], read from 0 files; 0 folders no node's
-src/runtime/recipes/vulpen/cli/view.vlp: 12 nodes, 0 connections, words #ed22083ffe2edba1; kept [agent changes command-line declare editor files inspect library projects search], read from 21 files; 0 folders no node's
-src/runtime/recipes/vulpen/ide/view.vlp: 63 nodes, 70 connections, words #302efeef1b647da9; kept [bar desks docking docking-marks docking-pointer fill font git-status glyphs hit image join keys list menu menus modes palette panel panes rects stand-ins tooltip viewport], read from 74 files; 0 folders no node's
+src/runtime/recipes/vulpen/cli/view.vlp: 12 nodes, 0 connections, words #a80a650917b55017; kept [agent changes command-line declare editor files inspect library projects search], read from 21 files; 0 folders no node's
+src/runtime/recipes/vulpen/ide/view.vlp: 63 nodes, 70 connections, words #25b09f29b8045b32; kept [bar desks docking docking-marks docking-pointer fill font git-status glyphs hit image join keys list menu menus modes palette panel panes rects stand-ins tooltip viewport], read from 74 files; 0 folders no node's
 src/runtime/recipes/vulpen/library/components/stack/view.vlp: 3 nodes, 0 connections, words #5f64f961654d4bd3; kept [switch switch-tabs], read from 4 files; 0 folders no node's
 src/runtime/recipes/vulpen/library/components/still-image/view.vlp: 3 nodes, 2 connections, words #d1674753a5f18834; kept [image still], read from 4 files; 0 folders no node's
 src/runtime/recipes/vulpen/library/ide/agent/view.vlp: 1 nodes, 0 connections, words #909a76d7d09f14de; kept [], read from 0 files; 0 folders no node's
@@ -56,7 +56,7 @@ src/runtime/recipes/vulpen/library/ide/files/view.vlp: 2 nodes, 0 connections, w
 src/runtime/recipes/vulpen/library/ide/fill/view.vlp: 1 nodes, 0 connections, words #dddda5e40fcfd7d0; kept [], read from 0 files; 0 folders no node's
 src/runtime/recipes/vulpen/library/ide/find-bar/view.vlp: 4 nodes, 3 connections, words #feb465cba71334d3; kept [command-line glyphs rects], read from 6 files; 0 folders no node's
 src/runtime/recipes/vulpen/library/ide/folders/view.vlp: 1 nodes, 0 connections, words #5bc0a1b27b2074d1; kept [], read from 0 files; 0 folders no node's
-src/runtime/recipes/vulpen/library/ide/font/view.vlp: 1 nodes, 0 connections, words #a950e05cae5ac5df; kept [], read from 0 files; 0 folders no node's
+src/runtime/recipes/vulpen/library/ide/font/view.vlp: 1 nodes, 0 connections, words #ca8aa1d065624b5a; kept [], read from 0 files; 0 folders no node's
 src/runtime/recipes/vulpen/library/ide/git-status/view.vlp: 1 nodes, 0 connections, words #df4db070bff9d7b5; kept [], read from 0 files; 0 folders no node's
 src/runtime/recipes/vulpen/library/ide/glyphs/view.vlp: 1 nodes, 0 connections, words #f8296a6e529abfa6; kept [], read from 0 files; 0 folders no node's
 src/runtime/recipes/vulpen/library/ide/graph-editor/view.vlp: 16 nodes, 20 connections, words #90c8d62c0e864ae1; kept [bar curves glyphs graph hit list previews rects relations tooltip], read from 26 files; 0 folders no node's
@@ -77,7 +77,7 @@ src/runtime/recipes/vulpen/library/ide/panel/view.vlp: 6 nodes, 6 connections, w
 src/runtime/recipes/vulpen/library/ide/panes/view.vlp: 1 nodes, 0 connections, words #1d456eba6ec7aa83; kept [], read from 0 files; 0 folders no node's
 src/runtime/recipes/vulpen/library/ide/pins/view.vlp: 1 nodes, 0 connections, words #f59cfe61cdc3e884; kept [], read from 0 files; 0 folders no node's
 src/runtime/recipes/vulpen/library/ide/previews/view.vlp: 1 nodes, 0 connections, words #8429aeed2f1c9abf; kept [], read from 0 files; 0 folders no node's
-src/runtime/recipes/vulpen/library/ide/projects/view.vlp: 1 nodes, 0 connections, words #d26636cc412f3ecd; kept [], read from 0 files; 0 folders no node's
+src/runtime/recipes/vulpen/library/ide/projects/view.vlp: 1 nodes, 0 connections, words #fc13f291b2cd506f; kept [], read from 0 files; 0 folders no node's
 src/runtime/recipes/vulpen/library/ide/rects/view.vlp: 1 nodes, 0 connections, words #562815e4a945d179; kept [], read from 0 files; 0 folders no node's
 src/runtime/recipes/vulpen/library/ide/relations/view.vlp: 1 nodes, 0 connections, words #aadd4f1d943e8449; kept [], read from 0 files; 0 folders no node's
 src/runtime/recipes/vulpen/library/ide/screen/view.vlp: 1 nodes, 0 connections, words #802066ca943053f2; kept [], read from 0 files; 0 folders no node's
