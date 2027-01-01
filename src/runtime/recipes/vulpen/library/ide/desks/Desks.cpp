@@ -235,6 +235,7 @@ class Desks final : public VP::Operator {
       send(frame, line); // a refusal names itself in the log
     show_asked(frame);
     show(frame);
+    run_pictureless(frame);
     if (std::exchange(_changed, false)) {
       gain(frame);
       check_chains(frame);
@@ -796,6 +797,16 @@ class Desks final : public VP::Operator {
       return start && !VP::draws_into_window(*start);
     }
     return !draws(frame, view);
+  }
+
+  // A project that draws nothing has no picture for a panel to show, so nothing would
+  // keep it from resting, and a first compute of a person's would never run with no word
+  // why. The desk shown asks after it each frame, as a graph's box does of an image, so
+  // it runs as it does where the cli alone hosts it (RV10); one no desk shows rests.
+  void run_pictureless(VP::Cook &frame) {
+    const Desk *const shown = desk_named(_shown);
+    if (shown && !shown->view.empty() && pictureless(frame, shown->view))
+      frame.preview(shown->view, {});
   }
 
   // Whether the view, or a view it hosts, draws into the window.
