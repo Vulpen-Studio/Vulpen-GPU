@@ -41,12 +41,13 @@ public:
   // left, by panel hide, which takes it: the last tab closed closes the panel; a deck
   // brought back holding none of the projects it held, as they came back not, goes too.
   // The manifest's own editor and deck hide so, while each is all its panel holds, the
-  // deck once a preview beside it holds no file either. A file an editor comes to show,
-  // opened rather than left by a close, shows its panel again, as a person who opens a
-  // file looks at it. An editor's files are read each frame, without allocating; a
-  // deck's views and a preview's file change only with an edit, so they are read after
-  // a rebuild. Never while its own node goes, as with its desk as its project closes,
-  // whose editor's files go to another desk: what it would hide goes with it.
+  // deck once a preview beside it holds no file either, and not while pins there do. A
+  // file an editor comes to show, opened rather than left by a close, shows its panel
+  // again, as a person who opens a file looks at it. An editor's files are read each
+  // frame, without allocating; a deck's views and a preview's file change only with an
+  // edit, so they are read after a rebuild. Never while its own node goes, as with its
+  // desk as its project closes, whose editor's files go to another desk: what it would
+  // hide goes with it.
   void sweep(VP::Cook &frame, const Desk &desk) {
     const VP::View *const now = frame.view(desk.view_name);
     if (!desk.manifest || !now ||
@@ -122,7 +123,9 @@ public:
         const bool holding =
             preview || !desk.held(frame.view(), *frame.view(""), node.name).empty();
         const DeckSeen was = std::exchange(_decks_seen[node.name], {holding, preview});
-        if ((!holding && was.holding && (!own || alone(frame.view(), node.name))) ||
+        if ((!holding && was.holding &&
+             (!own || (alone(frame.view(), node.name) &&
+                       pins_beside(frame.view(), node.name).empty()))) ||
             (!own && param_value(node, holds_param).empty()))
           emptied.push_back(node.name);
         else if (preview && !was.preview)

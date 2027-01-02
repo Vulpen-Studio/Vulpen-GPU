@@ -90,6 +90,15 @@ struct Outermost {
   std::string room;
 };
 
+// Where a panel lists a tab: the content that does, how many that one lists, and the
+// stack it is in, innermost, with its half; no stack for a content alone in its panel.
+struct TabAt {
+  Content content;
+  std::size_t count = 0;
+  std::string stack;
+  std::size_t half = 0;
+};
+
 // What a line to the docks may read (RV11): which docking it goes to, what that one's
 // host connects, and the panels as its docks laid them out last. The docking fills it as
 // it binds and lays its docks out; its commands read it and write none of it, as what a
@@ -264,6 +273,14 @@ struct Desk {
       return std::ranges::find(seated, seating.split) != seated.end() &&
              cut_written(view, seating.split)->along == along;
     });
+  }
+
+  // Whether a dock gives a half none as a person hid what it seats, which stays so till a
+  // show; what a maximize hid comes back as that ends.
+  bool put_away(const VP::View &view, const Seating &seating, std::size_t half) const {
+    const std::vector<std::string> given = maximized_in(view, docking);
+    return seating.gives_none(half) &&
+           std::ranges::find(given, seating.split) == given.end();
   }
 
   std::vector<HeldDock> held_docks(const VP::View &view) const {
@@ -442,6 +459,68 @@ struct Desk {
     }
   }
 
+  // What names each tab of a content to a line that moves it (tab_word), in the order its
+  // strip lists them.
+  std::vector<std::string>
+  words_of(const VP::View &view, const VP::View &top, const Content &content) const {
+    VP_VIEW::Items tabs;
+    tabs_in(view, top, content, false, tabs);
+    std::vector<std::string> words;
+    for (const VP_VIEW::Item &tab : tabs)
+      if (const std::string_view word = tab_word(tab); !word.empty())
+        words.emplace_back(word);
+    return words;
+  }
+
+  // Where a content, or a half of the stack it is, lists the tab named; none for none.
+  std::optional<TabAt> listing(const VP::View &view,
+                               const VP::View &top,
+                               TabAt at,
+                               std::string_view word) const {
+    const std::vector<std::string> words = words_of(view, top, at.content);
+    if (std::ranges::find(words, word) == words.end())
+      return std::nullopt;
+    at.count = words.size();
+    const std::string stack = stack_of(view, at.content);
+    if (stack.empty())
+      return at;
+    for (std::size_t half = 0; half < half_ports.size(); ++half)
+      if (const std::optional<Content> each = half_of(view, stack, half))
+        if (std::optional<TabAt> inside = listing(
+                view, top, {.content = *each, .stack = stack, .half = half}, word))
+          return inside;
+    return std::nullopt;
+  }
+
+  // The last a test finds of what a content holds, a stack's second half before its
+  // first, so a tab handed to it stands last in the strip; none for none.
+  template <class Test>
+  auto last_in(const VP::View &view,
+               const Content &content,
+               const Test &test) const -> decltype(test(content)) {
+    const std::string stack = stack_of(view, content);
+    if (stack.empty())
+      return test(content);
+    for (std::size_t half = half_ports.size(); half-- > 0;)
+      if (const std::optional<Content> each = half_of(view, stack, half))
+        if (const auto found = last_in(view, *each, test))
+          return found;
+    return nullptr;
+  }
+
+  // The first node of its own using a recipe that a content's room reaches, as the deck
+  // or the pins of an output panel's; none for none.
+  const VP::Node *
+  node_of(const VP::View &view, const Content &content, std::string_view recipe) const {
+    std::vector<std::string> room;
+    for (const VP::Endpoint &to : content.area)
+      room.push_back(to.node);
+    const auto found = std::ranges::find_if(view.nodes, [&](const VP::Node &node) {
+      return node.recipe == recipe && owns(node.name) && reaches(view, room, node.name);
+    });
+    return found == view.nodes.end() ? nullptr : &*found;
+  }
+
   // The tabs of an output panel's content: the views its deck holds, then, in the other
   // half of the switch between them, the picture file open and the pins, each by the line
   // the deck, the pins and the switch's tabs give it.
@@ -450,17 +529,8 @@ struct Desk {
                    const Content &content,
                    bool front,
                    VP_VIEW::Items &tabs) const {
-    std::vector<std::string> room;
-    for (const VP::Endpoint &to : content.area)
-      room.push_back(to.node);
-    const auto held_of = [&](std::string_view recipe) {
-      const auto found = std::ranges::find_if(view.nodes, [&](const VP::Node &node) {
-        return node.recipe == recipe && owns(node.name) && reaches(view, room, node.name);
-      });
-      return found == view.nodes.end() ? nullptr : &*found;
-    };
-    const VP::Node *const deck = held_of(deck_recipe);
-    const VP::Node *const pins = held_of(pins_recipe);
+    const VP::Node *const deck = node_of(view, content, deck_recipe);
+    const VP::Node *const pins = node_of(view, content, pins_recipe);
     const std::string switcher(pins ? param_value(*pins, "switch") : std::string_view());
     const VP::Node *const both = deck && pins ? view.node(switcher) : nullptr;
     const bool second = both ? param_value(*both, shown_param) == half_ports[1] : !deck;

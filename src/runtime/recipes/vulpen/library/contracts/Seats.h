@@ -25,15 +25,14 @@ inline constexpr std::string_view middle = "middle";
 inline constexpr float even = 0.5f;
 inline constexpr float edge_share = 0.25f;
 
-// A panel a dock seats, where it shows, and its tab strip, which a drag takes it by, and
-// where the view lists its bar, which orders the buttons; what kind it holds, so a drag
-// offers a drop into it only to a panel of that kind; its marks, in the cells at the end
-// of its strip that its tabs leave free: its close mark, which a press hides it by, and
-// before it its plus, which adds a tab of its kind, each with no extent while its strip
-// has no room for it, the plus on a panel taking no tab too; and, as the last press on
-// its strip found them, what that press gives the keys, the node reading them in what the
-// panel shows, none while the panel holds them, and whether a move to its own edge
-// splits it.
+// A panel a dock seats, where it shows, and its tab strip, and where the view lists its
+// bar, which orders the buttons; what kind it holds, so a drag offers a drop into it only
+// to a panel of that kind; its marks, in the cells at the end of its strip that its tabs
+// leave free: its close mark, which a press hides it by, and before it its plus, which
+// adds a tab of its kind, each with no extent while its strip has no room for it, the
+// plus on a panel taking no tab too; and, as the last press on its strip found it, what
+// that press gives the keys, the node reading them in what the panel shows, none while
+// the panel holds them.
 struct Seated {
   std::string panel;
   Rect area{};
@@ -43,9 +42,8 @@ struct Seated {
   std::size_t listed = 0;
   std::string kind;
   std::string reader;
-  bool adds = false;   // whether its plus adds a tab of its kind
-  bool bare = false;   // whether its bar leaves it no strip, as the desks' panel's
-  bool splits = false; // whether it holds several, or what it holds copies
+  bool adds = false; // whether its plus adds a tab of its kind
+  bool bare = false; // whether its bar leaves it no strip, as the desks' panel's
 };
 
 // The seam under the bar a docking part's area is the rest of, as the menubar's, which a
@@ -61,16 +59,16 @@ struct Parting {
   std::uint32_t shown_rows = 0;
 };
 
-// A node a line gave the pointer, as panel move grab does: the panel holding it, whether
-// that one splits, how many such lines came, so each is taken once, and the cook of the
-// docking part it came after, so the node following the pointer takes it between the
-// same two frames' input.
+// What a line gave the pointer, as panel move grab does: a panel, and the node a panel
+// move names, that panel or one it holds, as a desk; that line's last word, the tab that
+// goes alone or the word for every tab, none for a panel of one; whether a drop at the
+// panel's own edge splits it; and how many such lines came, so each is taken once.
 struct Grabbed {
   std::string panel;
   std::string node;
+  std::string word;
   bool splits = false;
   std::uint64_t count = 0;
-  std::uint64_t after = 0;
 };
 
 // The panels a docking part seats, as it laid them out last, which the node following
@@ -78,8 +76,8 @@ struct Grabbed {
 // its docks share, the cell of the text its strips are rows of, and the dock seating
 // them all, which a drop near an edge goes beside; each panel in the order the view
 // lists them, and the seams between them; the one holding the node in focus; the seam
-// above the area; whether its list shows, when a press only shuts that; the node a line
-// gave the pointer; and how often it cooked.
+// above the area; whether its list shows, when a press only shuts that; and what a line
+// gave the pointer.
 struct Seats {
   Rect area{};
   glm::uvec2 cell{};
@@ -90,7 +88,6 @@ struct Seats {
   Parting parting;
   bool listing = false;
   Grabbed grab;
-  std::uint64_t cooks = 0;
 };
 
 // What of the seats a press takes: the first of these under it, and which of them, as

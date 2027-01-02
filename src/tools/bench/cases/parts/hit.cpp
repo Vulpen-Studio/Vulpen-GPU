@@ -20,7 +20,8 @@
 // it goes where it is let go, by its move and the last word of the one whose place it
 // takes, or, with a key, by the order of the list that shows them, as one goes that comes
 // to the strip where something dragged there was let go; one pulled off them all sends
-// its grab, once; a right press sends its menu; with twice=maximize, a double click's
+// its grab, once, and a panel's tab off its strip the line giving a docking that tab; a
+// right press sends its menu; with twice=maximize, a double click's
 // second press on an Item, but on its close mark, maximizes the panel the hit is in. A
 // press goes through the terminal's type, where one is registered, at the cook after the
 // press, unless typed=no, which sends it at once.
@@ -435,6 +436,92 @@ void cases(Bench &bench) {
          "b, with no grab, pressed and pulled off");
     step({pointer({10, 10}), left(true), left(false), pointer({10, 40})},
          "a pressed and let go, then the pointer off the strip");
+  });
+
+  // With drags=yes, in a panel: a tab dragged along its strip sends nothing, off it that
+  // tab to the docking, once, by its key, or its move's last word; the strip beside its
+  // tabs the panel, as soon as it drags, and a tab nothing names so too; a close mark,
+  // one at the strip's end, and a press off the strip nothing. Only where a dock seats
+  // the panel, and with drags=no nowhere.
+  bench.check("Hit.cpp/Hit::drag_out, a panel's strip", [](Rows &rows) {
+    struct Seat {
+      std::string_view drags, from;
+    };
+    for (const auto &[drags, from] :
+         {Seat{"yes", "ide.dock.split"}, {"yes", "ide.room"}, {"yes", ""}, {"no", ""}}) {
+      Framed frame({{"typed", "no"}, {"waits", "yes"}, {"drags", std::string(drags)}},
+                   "ide.graph-panel.hit");
+      if (!from.empty())
+        frame.node.bind.in_view.connections.push_back(
+            {.name = "room",
+             .from = {std::string(from), "first"},
+             .to = {{"ide.graph-panel.bar", "area"}}});
+      frame.node.bound();
+      VP_VIEW::Items &items = frame.node.port<VP_VIEW::Items>("items");
+      items[1].key = "7";
+      items[2] = {.label = "c", .move = "tab move \"/a b.cpp\""};
+      items[3] = {.label = "d", .command = "open d"};
+      items.push_back({.label = "end", .command = "end", .end = true});
+      frame.node.port<VP_VIEW::Rects>("rects").push_back(
+          {.offset = {160, 0}, .extent = {20, 20}});
+      for (const auto &[x, what] : {std::pair<float, std::string_view>{10, "a"},
+                                    {40, "a's close mark"},
+                                    {60, "b, with a key"},
+                                    {110, "c, a path with a blank"},
+                                    {150, "d, which nothing names"},
+                                    {170, "a button at the end"},
+                                    {190, "the strip beside them"},
+                                    {300, "off the strip"}}) {
+        const std::string pressed =
+            frame.cooked({pointer({x, 10}), button("left", true)}, rows);
+        const std::string along =
+            frame.cooked({pointer({x < 100 ? x + 20 : x - 20, 10})}, rows);
+        const std::string off = frame.cooked({pointer({x, 60})}, rows);
+        const std::string let_go =
+            frame.cooked({pointer({x, 90}), button("left", false)}, rows);
+        rows.row(std::format(
+            "drags {}, its room from {}: {} pressed -> {}; along the strip -> {}; off "
+            "it -> {}; on, and let go -> {}",
+            drags,
+            from.empty() ? "nothing" : from,
+            what,
+            pressed,
+            along,
+            off,
+            let_go));
+      }
+    }
+  });
+
+  // A file's tab, which its content orders by its move, let go over the strip: it goes
+  // before the one there, and past the last it stays last.
+  bench.check("Hit.cpp/Hit::take_in, one its content orders", [](Rows &rows) {
+    for (const float at : {5.0f, 60.0f, 195.0f})
+      for (const std::string_view comes : {"tab move c", "other move c"}) {
+        Framed frame({{"typed", "no"}});
+        VP_VIEW::Items &items = frame.node.port<VP_VIEW::Items>("items");
+        VP_VIEW::Rects &rects = frame.node.port<VP_VIEW::Rects>("rects");
+        items = {{.label = "a", .move = "tab move a"},
+                 {.label = "b", .move = "tab move b"}};
+        rects = {{.offset = {0, 0}, .extent = {50, 20}},
+                 {.offset = {50, 0}, .extent = {50, 20}}};
+        frame.input.given = {pointer({100, 200}),
+                             button("left", true),
+                             pointer({at, 10}),
+                             button("left", false)};
+        frame.node.cooked();
+        frame.input.given.clear();
+        items.push_back({.label = "c", .move = std::string(comes)});
+        rects.push_back({.offset = {100, 0}, .extent = {50, 20}});
+        ++frame.node.cook.frame;
+        const std::string first = frame.cooked({}, rows);
+        ++frame.node.cook.frame;
+        rows.row(std::format("let go at {}, {} comes -> {}; after -> {}",
+                             at,
+                             comes,
+                             first,
+                             frame.cooked({}, rows)));
+      }
   });
 
   // Where a press goes: through type with a terminal's registered; with none, as typed,

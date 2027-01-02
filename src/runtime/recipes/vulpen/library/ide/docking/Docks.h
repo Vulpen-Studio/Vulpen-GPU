@@ -178,6 +178,19 @@ void rescaled(const VP::View &view,
           rescaled(view, to.node, rescale, depth + 1);
 }
 
+// The dock whose half a hide of a seat takes the room from: the nearest above it whose
+// other half shows, so nothing hidden keeps a seam; none while one above hides the seat
+// already, or where nothing else shows.
+std::optional<Seating> hiding(const VP::View &view, std::string_view seat) {
+  for (const Seating &seating : way_up(view, seat)) {
+    if (seating.gives_none(seating.half))
+      return std::nullopt;
+    if (!seating.gives_none(1 - seating.half))
+      return seating;
+  }
+  return std::nullopt;
+}
+
 // Whether a dock above a seat gives its half none, as a hide or a maximize does.
 bool hidden(const VP::View &view, std::string_view seat) {
   return std::ranges::any_of(way_up(view, seat), [](const Seating &seating) {
@@ -488,16 +501,22 @@ float ratio_beside(const VP::View &view, std::string_view target, std::string_vi
   return side == "left" || side == "top" ? edge_share : 1.0f - edge_share;
 }
 
-// The share of its room a panel moved beside takes, as a line's last word gives it: more
-// than 0 and less than 1, and only beside, as a move into a middle makes no dock. Kept
-// within the thousandths param set writes, so a share under one never hides a half, as
-// 0.0004 written 0.000 would (F-366).
+// The last word of a panel move that takes every tab of the panel, where a tab's own name
+// takes that tab alone.
+constexpr std::string_view every_tab = "all";
+
+// The share of its room a panel moved beside takes, as a line's last word gives it, one
+// that is no tab's and not every_tab: more than 0 and less than 1, and only beside, as a
+// move into a middle makes no dock. Kept within the thousandths param set writes, so a
+// share under one never hides a half, as 0.0004 written 0.000 would (F-366).
 float share_of(std::string_view word, std::string_view side) {
   const float share = VP::number_in<float>(word).value_or(0.0f);
   if (!(share > 0.0f) || !(share < 1.0f))
     throw std::runtime_error(std::format(
-        "share {}: a number more than 0 and less than 1, the room the one moved takes",
-        word));
+        "{} is no tab the panel moved holds, as its strip names it, nor {}, for every "
+        "tab, nor a share of the room, a number more than 0 and less than 1",
+        word,
+        every_tab));
   if (side == middle)
     throw std::runtime_error(
         std::format("a share {} goes beside, left, right, top or bottom: a move into the "

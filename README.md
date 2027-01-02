@@ -163,7 +163,7 @@ Type `ai` and your words at either terminal, and Claude Code answers there, on y
 <summary><b>More of the ide</b></summary>
 
 - <kbd>F2</kbd> to <kbd>F5</kbd> focus the terminal, the graph, the editor or the output panel.
-- Drag a panel's tab to move the panel.
+- Drag a tab to move it alone, or the empty part of a panel's tab strip to move the panel.
 - `graph preview` shows a node's image, or rows of a file, in its box in the graph.
 
 ![The ray-cubes example in perform mode, filling the window](docs/images/perform.png)

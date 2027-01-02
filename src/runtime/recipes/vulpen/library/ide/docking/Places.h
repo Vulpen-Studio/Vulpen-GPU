@@ -73,6 +73,18 @@ bool previews(const VP::View &view, std::string_view content) {
          });
 }
 
+// The pins holding a pin in the other half of the switch handing a deck its room, as an
+// output panel's; empty for none.
+std::string pins_beside(const VP::View &view, std::string_view deck) {
+  if (const VP::Connection *const room = feeding(view, deck))
+    for (const VP::Node &node : view.nodes)
+      if (node.recipe == pins_recipe &&
+          param_value(node, switch_param) == room->from.node &&
+          !param_value(node, holds_param).empty())
+        return node.name;
+  return {};
+}
+
 // How long a bar's strip of so many rows is, as the bar lays it out.
 std::int32_t strip_length(std::uint32_t rows, glm::uvec2 cell) {
   return static_cast<std::int32_t>(bar_length(rows, cell.y, ~0u));

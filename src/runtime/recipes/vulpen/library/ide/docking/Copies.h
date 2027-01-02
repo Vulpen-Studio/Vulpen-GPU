@@ -433,8 +433,8 @@ Copy add_copy(Edit &edit,
   return copy;
 }
 
-// A text-area like the editor's, in a panel of its own beside the target. Returns its
-// text node.
+// A text-area like the editor's, in a panel of its own beside the target, or in its
+// middle as a tab. Returns its text node.
 std::string add_editor(Edit &edit,
                        const VP_VIEW::Editor &editor,
                        const std::string &panel,
@@ -442,7 +442,7 @@ std::string add_editor(Edit &edit,
                        std::string_view side) {
   const Copy text = add_copy(
       edit, editor.name(), editors_port, edit.desk.editors->back()->name(), false);
-  seat_new(edit, text.content, panel, target, side);
+  seat_or_join(edit, text.content, panel, target, side);
   return text.node;
 }
 
@@ -498,14 +498,12 @@ void split(Edit &edit,
   seat_or_join(edit, copy.content, panel, panel, side);
 }
 
-// A copy of the terminal, holding no conversation's tab, in a panel of its own beside
-// the target, its prompt showing where the graph the terminal's shows is. Returns its
+// A copy of the terminal, holding no conversation's tab, where seat puts what a panel
+// holds of it, its prompt showing where the graph the terminal's shows is. Returns its
 // node in the chain.
-std::string add_terminal(Edit &edit,
-                         const VP_VIEW::Terminal &terminal,
-                         const std::string &panel,
-                         const std::string &target,
-                         std::string_view side) {
+template <class Seat>
+std::string
+add_terminal(Edit &edit, const VP_VIEW::Terminal &terminal, const Seat &seat) {
   if (std::ranges::count_if(*edit.desk.terminals, [&](const VP_VIEW::Terminal *seated) {
         return edit.desk.owns(seated->name());
       }) >= static_cast<std::ptrdiff_t>(most_terminals))
@@ -523,7 +521,7 @@ std::string add_terminal(Edit &edit,
                              edit.desk.terminals->back()->name(),
                              true,
                              chats_of(name));
-  seat_new(edit, copy.content, panel, target, side);
+  seat(copy.content);
   if (placed) {
     placed->to = {{copy.node, std::string(place_port)}};
     connect(edit, *placed);
@@ -540,7 +538,9 @@ void split_terminal(Edit &edit,
                     std::string_view side) {
   check_room(edit, panel, side);
   const bool alone = holds_chats_alone(edit.view(), terminal);
-  const std::string took = add_terminal(edit, terminal, panel, panel, side);
+  const std::string took = add_terminal(edit, terminal, [&](const Content &content) {
+    seat_new(edit, content, panel, panel, side);
+  });
   if (alone)
     send(edit, std::format("param set {} {} {}", took, on_param, on_window));
   send(edit, std::format("focus {}", took));

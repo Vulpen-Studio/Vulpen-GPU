@@ -2,10 +2,11 @@
 # tall off the top of the Rect its host connects to bar.area, and the content fills
 # bar.rest, so any recipe can sit in a panel. The strip shows the Items the content hands
 # tabs.items and hit.items, side by side, and a press on one sends its command as it is
-# let go, so a drag of the strip, which moves the panel, sends none: tabs are the
-# content's, so a panel registers no command. A tab dragged along the strip goes where a
-# line shows between two others, and tabs.order keeps the order. A double click on a tab maximizes the
-# panel, and another gives the others their room back; one on a tab's close mark only
+# let go, so a drag sends none: tabs are the content's, so a panel registers no command. A
+# tab dragged along the strip goes where a line shows between two others, and tabs.order
+# keeps the order; one dragged off it goes alone where a docking part drops it, and a drag
+# of the strip beside its tabs takes the panel whole. A double click on a tab maximizes
+# the panel, and another gives the others their room back; one on a tab's close mark only
 # closes it, so tabs closed one after another at one place maximize nothing. Its strip's
 # last four cells stay free of tabs, for the marks a docking part draws there: a plus,
 # which adds a tab of the panel's kind, and a close mark, which hides the panel. Another
@@ -38,6 +39,7 @@ recipe = glyphs
 [node "panel.hit"]
 recipe = hit
 param  = waits=yes
+param  = drags=yes
 param  = twice=maximize
 
 [connection "strip"]

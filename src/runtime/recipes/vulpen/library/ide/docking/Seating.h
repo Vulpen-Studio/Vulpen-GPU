@@ -334,19 +334,6 @@ void seat_new(Edit &edit,
   dock_in(edit, panel, target, side);
 }
 
-// A content made for a panel goes beside the target, at the side given, in a panel of
-// its own, or into its middle, stacked with what it holds, as a tab of its strip.
-void seat_or_join(Edit &edit,
-                  const Content &content,
-                  const std::string &panel,
-                  const std::string &target,
-                  std::string_view side) {
-  if (side == middle)
-    join(edit, content, target);
-  else
-    seat_new(edit, content, panel, target, side);
-}
-
 // A panel holding nothing holds the content: its room, and its tabs in place of what
 // fed the panel's while it held nothing, which goes on feeding the rest it fed.
 void fill(Edit &edit, const Content &content, const std::string &target) {
@@ -370,6 +357,52 @@ void fill(Edit &edit, const Content &content, const std::string &target) {
           {.name = free_name(edit, std::format("{}-{}", name, tabs_port)),
            .from = content.tabs,
            .to = {{tabs, std::string(items_port)}, {hit, std::string(items_port)}}});
+}
+
+// A content no panel holds goes beside the target, at the side given, in a panel of its
+// own, or into its middle, stacked with what it holds, as a tab of its strip, or alone in
+// one holding nothing.
+void seat_or_join(Edit &edit,
+                  const Content &content,
+                  const std::string &panel,
+                  const std::string &target,
+                  std::string_view side) {
+  if (side != middle)
+    seat_new(edit, content, panel, target, side);
+  else if (holds_nothing(edit.view(), target))
+    fill(edit, content, target);
+  else
+    join(edit, content, target);
+}
+
+// A content no panel holds takes the place of one that is held, in its panel or its
+// stack's half, which is left unconnected, for its new place.
+void take_place(Edit &edit, const Content &held, const Content &content) {
+  // Copied first: each edit replaces the view these point into.
+  const VP::View &view = edit.view();
+  VP::Connection room = *feeding(view, held.area.front().node);
+  const VP::Connection tabs = *connection_from(view, held.tabs.node, held.tabs.port);
+  std::erase_if(room.to, [&](const VP::Endpoint &to) {
+    return std::ranges::find(held.area, to) != held.area.end();
+  });
+  room.to.insert(room.to.begin(), content.area.begin(), content.area.end());
+  const std::string_view name = edit.desk.content_name(content);
+  send(edit, std::format("disconnect {}", room.name));
+  send(edit, std::format("disconnect {}", tabs.name));
+  room.name = free_name(edit, std::format("{}-area", name));
+  connect(edit, room);
+  connect(edit,
+          {.name = free_name(edit, std::format("{}-{}", name, tabs_port)),
+           .from = content.tabs,
+           .to = tabs.to});
+}
+
+// A seat hides in the nearest dock above it whose other half shows. Whether one does.
+bool hide_seat(Edit &edit, std::string_view seat) {
+  const std::optional<Seating> over = hiding(edit.view(), seat);
+  if (over)
+    send(edit, edit.desk.hides_line(over->split, over->half));
+  return over.has_value();
 }
 
 // Every dock listed before the panels, each after the dock seating it, from the
@@ -406,7 +439,8 @@ void order_docks(Edit &edit) {
 // of the target's place as it lay before, so the room the panel leaves goes to the
 // target, not to both. In the room a maximize holds each is of the place as it is now,
 // and the maximize's restore moves the seam to the same share of that room once every
-// panel shows (F-366). Only the panels under its place give it the room (make_room).
+// panel shows (F-366). Only the panels under its place give it the room (make_room). What
+// a person hid beside it stays hidden where it was.
 void move_beside(Edit &edit,
                  const std::string &panel,
                  const std::string &target,
@@ -415,9 +449,8 @@ void move_beside(Edit &edit,
   const Outermost outermost = edit.desk.outermost_of(view);
   const VP::Connection *const into = feeding(view, panel + std::string(bar_node));
   const std::string split = into->from.node;
-  const std::string_view other =
-      into->from.port == half_ports[0] ? half_ports[1] : half_ports[0];
-  const VP::Connection *const rest = connection_from(view, split, other);
+  const std::size_t other = into->from.port == half_ports[0] ? 1 : 0;
+  const VP::Connection *const rest = connection_from(view, split, half_ports[other]);
   const VP::Connection *const above = feeding(view, split);
   // Alone in a dock its desk's lines add, as the panel beside it closed: that dock
   // stays, both halves empty, for the kinds those lines seat there (F-381).
@@ -444,6 +477,8 @@ void move_beside(Edit &edit,
   const VP::Connection into_panel = *into, into_target = *feeding(view, seat),
                        into_rest = *rest, into_split = *above;
   const bool sibling = into_target.name == into_rest.name;
+  const std::optional<Seating> was = seating_of(view, panel + std::string(bar_node));
+  const bool hid = !sibling && was && edit.desk.put_away(view, *was, other);
   forget_place(edit, panel);
   send(edit, std::format("disconnect {}", into_panel.name));
   send(edit, std::format("disconnect {}", into_rest.name));
@@ -458,6 +493,8 @@ void move_beside(Edit &edit,
   // Its dock comes with it, showing both, whichever half it hid where it was.
   if (!held_param(edit.view(), split, hides_param).empty())
     send(edit, std::format("param unset {} {}", split, hides_param));
+  if (hid)
+    hide_seat(edit, into_rest.to.front().node);
   // In a whole, of its place read as the lines left it.
   const VP::View &moved = edit.view();
   const auto [from, to] = place_now(moved, split, along);
@@ -472,15 +509,16 @@ void move_beside(Edit &edit,
   make_room(edit, panel);
 }
 
-// The dock seating the panel goes, its other half taking its place. One its desk's
-// lines add stays, its half empty, which gets none of its room: those lines seat
-// their kind there as it comes back, and the desks part a desk's room in its root.
+// The dock seating the panel goes, its other half taking its place, hidden there where a
+// person hid it. One its desk's lines add stays, its half empty, which gets none of its
+// room: those lines seat their kind there as it comes back, and the desks part a desk's
+// room in its root.
 void leave(Edit &edit, const std::string &panel) {
   const VP::View &view = edit.view();
   const std::string split = feeding(view, panel + std::string(bar_node))->from.node;
   const std::string_view half = feeding(view, panel + std::string(bar_node))->from.port;
-  const VP::Connection *const rest =
-      connection_from(view, split, half == half_ports[0] ? half_ports[1] : half_ports[0]);
+  const std::size_t other = half == half_ports[0] ? 1 : 0;
+  const VP::Connection *const rest = connection_from(view, split, half_ports[other]);
   if (edit.desk.manifest && edit.desk.in_manifest(parent_of(split)))
     return;
   const VP::Connection *const above = feeding(view, split);
@@ -489,10 +527,14 @@ void leave(Edit &edit, const std::string &panel) {
         std::format("{} seats {} alone, or has no Rect", split, panel));
   const VP::Connection seats = *above;
   const VP::Endpoint kept = rest->to.front();
+  const std::optional<Seating> was = seating_of(view, panel + std::string(bar_node));
+  const bool hid = was && edit.desk.put_away(view, *was, other);
   send(edit, std::format("node remove keep {}", parent_of(split)));
   if (named(edit.view(), seats.name))
     send(edit, std::format("disconnect {}", seats.name));
   reseat(edit, seats, split, kept);
+  if (hid)
+    hide_seat(edit, kept.node);
 }
 
 // A stack lets go of a half's content, which it returns unconnected, for its new

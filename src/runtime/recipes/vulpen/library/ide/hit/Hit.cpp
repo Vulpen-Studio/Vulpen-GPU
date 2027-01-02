@@ -37,8 +37,10 @@ constexpr std::uint64_t coming_frames = 3;
 // it, and a right press sends its menu. Handed the strip its Items stand in, it sorts
 // them as they are dragged along it. One dragged off them all sends its grab once, as a
 // project tab gives its desk to a docking to drop, its line waiting for a let-go
-// undragged. Connecting it makes anything laid out as Rects pressable, so no drawing part
-// reads the pointer, and what is drawn is what is pressed.
+// undragged; in a panel's strip one dragged off the strip gives the docking that tab, and
+// a drag of the strip beside its tabs the panel. Connecting it makes anything laid out as
+// Rects pressable, so no drawing part reads the pointer, and what is drawn is what is
+// pressed.
 class Hit final : public VP::Operator {
   void bind(VP::Bind &node) override {
     const std::string typed = node.param<std::string>("typed");
@@ -50,13 +52,18 @@ class Hit final : public VP::Operator {
     const std::string waits = node.param<std::string>("waits");
     check_word("waits", waits, {"yes", "no"});
     _waits = waits == "yes";
+    const std::string drags = node.param<std::string>("drags");
+    check_word("drags", drags, {"yes", "no"});
     const std::string twice = node.param<std::string>("twice");
     check_word("twice", twice, {"maximize", "none"});
     _name = node.name();
     _view = node.view_name();
-    _twice = twice == "maximize"
-                 ? std::format("panel maximize {}", _name.substr(0, _name.rfind('.')))
+    const std::string panel = _name.substr(0, _name.rfind('.'));
+    _drags = drags == "yes" && docked(node.view(), panel)
+                 ? std::format("{}: panel move grab {}", _view, panel)
                  : std::string();
+    _twice =
+        twice == "maximize" ? std::format("panel maximize {}", panel) : std::string();
     _items = &node.input<VP_VIEW::Items>("items");
     _rects = &node.input<VP_VIEW::Rects>("rects");
     _marks = &node.input<VP_VIEW::Rects>("marks");
@@ -109,6 +116,7 @@ class Hit final : public VP::Operator {
   void drop_none() {
     _moving.clear();
     _grabbing.clear();
+    _dragged.clear();
     _pressing.clear();
     _away = false;
   }
@@ -123,6 +131,7 @@ class Hit final : public VP::Operator {
         !pressed.empty() && (_waiting ? undragged : !_grabbing.empty()))
       run(frame, std::move(pressed));
     _grabbing.clear();
+    _dragged.clear();
     const std::string moving = std::exchange(_moving, {});
     const bool away = std::exchange(_away, false);
     if (undragged || !_strip || !VP_VIEW::contains(*_strip, _pointer))
@@ -201,7 +210,8 @@ class Hit final : public VP::Operator {
   }
 
   // Something dragged from elsewhere was let go over the strip: the tabs there now, as
-  // they show, and between which of them that was, for those it brings.
+  // they show, and between which of them that was, for those it brings; and of those
+  // their content orders, their moves and the one after that place.
   void wait_for_tabs(VP::Cook &frame) {
     const std::span<const VP_VIEW::Item> items = sorted_of(*_items);
     const std::vector<std::size_t> sequence = shown_order(frame, items);
@@ -212,15 +222,32 @@ class Hit final : public VP::Operator {
         _coming->before += at < gap.before ? 1 : 0;
         _coming->keys.push_back(key);
       }
+    for (const VP_VIEW::Item &item : items)
+      _coming->moves.push_back(item.move);
+    if (gap.before < sequence.size())
+      _coming->onto = items[sequence[gap.before]].move;
   }
 
   // The tabs that came since go where the drag was let go, in the order they came in, the
-  // others as they stood: an answer to the line that brought them, so undo takes back
-  // both. Nothing where they came there by themselves, and none once a few frames passed.
+  // others as they stood, or one its content orders by its move: an answer to the line
+  // that brought them, so undo takes back both. Nothing where they came there by
+  // themselves, and none once a few frames passed.
   void take_in(VP::Cook &frame) {
     if (!_coming)
       return;
     const std::span<const VP_VIEW::Item> items = sorted_of(*_items);
+    if (const auto moved = std::ranges::find_if(
+            items,
+            [&](const VP_VIEW::Item &item) {
+              return item.key.empty() && moves_alike(item.move, _coming->onto) &&
+                     std::ranges::find(_coming->moves, item.move) == _coming->moves.end();
+            });
+        moved != items.end()) {
+      const std::string onto = std::move(_coming->onto);
+      _coming.reset();
+      frame.commands().send(std::format("{} {}", moved->move, last_word(onto)));
+      return;
+    }
     std::vector<std::string> now;
     std::vector<std::string> came;
     for (const std::size_t at : shown_order(frame, items))
@@ -277,6 +304,7 @@ class Hit final : public VP::Operator {
     const std::optional<std::size_t> at = under();
     _moving.clear();
     _grabbing.clear();
+    _dragged.clear();
     _pressing.clear();
     _waiting = false;
     _coming.reset();
@@ -284,8 +312,11 @@ class Hit final : public VP::Operator {
     _away = _strip && !VP_VIEW::contains(*_strip, _pointer);
     if (presses <= 1)
       _first = {};
-    if (!at)
+    if (!at) {
+      if (_strip && !_away)
+        _dragged = _drags;
       return;
+    }
     const VP_VIEW::Item &item = (*_items)[*at];
     const bool marked =
         *at < _marks->size() && VP_VIEW::contains((*_marks)[*at], _pointer);
@@ -293,6 +324,10 @@ class Hit final : public VP::Operator {
       const VP_VIEW::Item &tab = (*_items)[tab_of(*_items, *at)];
       _moving = tab.key.empty() ? tab.move : tab.key;
       _grabbing = item.grab;
+      if (_strip && !_drags.empty() && !tab.end)
+        _dragged = tab_word(tab).empty()
+                       ? _drags
+                       : std::format("{} {}", _drags, VP::quoted(tab_word(tab)));
     }
     // A line a press sends may move the tabs along under the pointer, so the presses
     // after it in a row are on what they first pressed: a close mark one comes onto so
@@ -306,6 +341,7 @@ class Hit final : public VP::Operator {
                       : !_twice.empty() && (_first_marked || named != _first)) {
       _moving.clear();
       _grabbing.clear();
+      _dragged.clear();
       return;
     }
     // With twice=maximize, a double click's second press on a tab maximizes the panel the
@@ -350,11 +386,23 @@ class Hit final : public VP::Operator {
   }
 
   // Past a few pixels from the press and off every Item, once: what takes it then, as a
-  // docking the desk, follows the pointer from there.
+  // docking the desk, follows the pointer from there. A panel's tab goes once off the
+  // strip, where it moves among the others, and the panel, by its strip, at once.
   void drag_out(VP::Cook &frame) {
-    if (_grabbing.empty() || glm::distance(_pointer, _from) <= drag_from || under())
+    if (glm::distance(_pointer, _from) <= drag_from)
       return;
-    frame.commands().send(std::exchange(_grabbing, {}));
+    if (!_grabbing.empty() && !under())
+      frame.commands().send(std::exchange(_grabbing, {}));
+    if (!_dragged.empty() && (_moving.empty() || !VP_VIEW::contains(*_strip, _pointer)))
+      frame.commands().send(std::exchange(_dragged, {}));
+  }
+
+  // Whether a dock seats a panel, so a docking part moves it: its bar's room comes from a
+  // dock's split.
+  static bool docked(const VP::View &view, std::string_view panel) {
+    const VP::Connection *const room =
+        connection_into(view, std::format("{}.bar", panel), "area");
+    return room && room->from.node.ends_with(".split");
   }
 
   // Once as the pointer comes onto an Item, so resting on it sends nothing more. Where an
@@ -383,6 +431,7 @@ class Hit final : public VP::Operator {
   std::string _name;
   std::string _view;                   // the one it runs in, where an order's line goes
   std::string _twice;                  // a double click's line, the node after it
+  std::string _drags;                  // the line giving a docking its panel, or none
   bool _typed = true;                  // a press goes through the terminal's type
   bool _hold = false;                  // it holds the pointer while its Rects show
   bool _waits = false;                 // a press's line waits for a let-go undragged
@@ -396,16 +445,19 @@ class Hit final : public VP::Operator {
   std::pair<std::string, std::size_t> _first;
   bool _first_marked = false;
   std::string _grabbing;          // its grab, until let go or sent
+  std::string _dragged;           // the line giving a docking it, or its panel, so too
   std::string _pressing;          // the line of one with a grab, until let go
   glm::vec2 _from{};              // where that press was
   std::vector<std::string> _held; // the lines this frame's presses run at the next
   // The tabs of the strip as something dragged there was let go, as it showed them, by
   // their keys, how many of them stood before that place, and the last frame one that
-  // comes goes there; none for none.
+  // comes goes there; and by their moves, with that of the one after it; none for none.
   struct Coming {
     std::uint64_t until = 0;
     std::size_t before = 0;
     std::vector<std::string> keys;
+    std::vector<std::string> moves;
+    std::string onto;
   };
   std::optional<Coming> _coming;
 };

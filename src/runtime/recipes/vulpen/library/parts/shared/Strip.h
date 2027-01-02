@@ -140,6 +140,14 @@ inline std::string_view last_word(std::string_view line) {
   return words.empty() ? std::string_view() : words.back();
 }
 
+// What names a tab to a line that moves it: its key, or, for one its content orders, the
+// last word of its move, as a file's path; empty for one nothing names, as an editor's
+// that holds no file.
+inline std::string_view tab_word(const VP_VIEW::Item &item) {
+  return item.key.empty() ? VP::unquoted(last_word(item.move))
+                          : std::string_view(item.key);
+}
+
 // Whether two moves are of one kind, as two files' tab move, by all but their last word.
 inline bool moves_alike(std::string_view one, std::string_view other) {
   const std::string_view word = last_word(one);

@@ -12,6 +12,7 @@
 #include "runtime/Operator.h"
 #include "runtime/View.h"
 #include "shared/Paths.h"
+#include "shared/Strip.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -26,9 +27,9 @@
 
 // Only Docking.cpp includes this header, as Desk.h, so what it holds stays in the unnamed
 // namespace of the one file that builds the part. What a panel move does, by what the
-// panel holds: it goes whole, or the tab, the file, the pin or the view it shows goes
-// alone, beside another panel or into one of its kind; and the lines that put a panel
-// where it is.
+// panel holds: it goes whole, or the tab, the file, the pin or the view named, or the one
+// it shows, goes alone, beside another panel or into one of its kind; and the lines that
+// put a panel where it is.
 namespace {
 
 // "For in him we live, and move, and have our being; as certain also of your own poets
@@ -131,68 +132,141 @@ void check_target(Edit &edit,
                                          into));
 }
 
-// A panel dropped in another's middle merges into it, every tab it holds going there:
-// a terminal a split added that holds conversations' tabs alone hands them to the
-// terminal there, and pins a move added hand theirs to the pins there, and each goes, so
-// a split folds back; any other content, a stack whole, joins the target's in a stack,
-// under one strip of tabs. So does a terminal with a tab of its own, one cli new added
-// too: a person typed there, and nobody asked to close it.
+// What a test finds last in what the target's middle holds, which a tab dropped there
+// goes to; none at an edge, or where it holds none.
+template <class Test>
+auto taking(const Edit &edit,
+            const std::string &target,
+            std::string_view side,
+            const Test &test) -> decltype(test(Content{})) {
+  const VP::View &view = edit.view();
+  const std::optional<Content> there =
+      side == middle ? content_of(view, target) : std::nullopt;
+  return there ? edit.desk.last_in(view, *there, test) : nullptr;
+}
+
+// So too the terminal, the editor, and the node of a recipe, a deck or pins.
+VP_VIEW::Terminal *
+terminal_taking(const Edit &edit, const std::string &target, std::string_view side) {
+  return taking(edit, target, side, [&](const Content &each) {
+    return edit.desk.terminal_in(each);
+  });
+}
+VP_VIEW::Editor *
+editor_taking(const Edit &edit, const std::string &target, std::string_view side) {
+  return taking(
+      edit, target, side, [&](const Content &each) { return edit.desk.editor_of(each); });
+}
+std::string node_taking(const Edit &edit,
+                        const std::string &target,
+                        std::string_view side,
+                        std::string_view recipe) {
+  const VP::Node *const found = taking(edit, target, side, [&](const Content &each) {
+    return edit.desk.node_of(edit.view(), each, recipe);
+  });
+  return found ? found->name : std::string();
+}
+
+// Whether a node has the keys, which then go where its tab goes.
+bool has_keys(const Edit &edit, std::string_view node) {
+  return edit.desk.typed && edit.desk.typed->focus == node;
+}
+
+// The switch handing a node its room shows it, as a press on its tab has it; nothing for
+// a node behind none, or one that shows.
+void show_half(Edit &edit, const std::string &node) {
+  const VP::Connection *const room = feeding(edit.view(), node);
+  if (!room || std::ranges::find(half_ports, room->from.port) == half_ports.end() ||
+      held_param(edit.view(), room->from.node, shown_param) == room->from.port)
+    return;
+  send(edit,
+       std::format("param set {} {} {}", room->from.node, shown_param, room->from.port));
+}
+
+// A deck or pins hold one more, after the others, and show it.
+void hold_more(Edit &edit, const std::string &into, const std::string &moved) {
+  std::vector<std::string> holds =
+      split_names(param_value(*edit.view().node(into), holds_param));
+  std::erase(holds, moved);
+  holds.push_back(moved);
+  send(edit, std::format("param set {} {} {}", into, holds_param, joined_names(holds)));
+  send(edit, std::format("param set {} {} {}", into, shown_param, moved));
+  show_half(edit, into);
+}
+
+// A content that hands its tabs on and goes, rather than stand in a stack: a terminal a
+// split added that holds conversations' tabs alone, to the last terminal the target's
+// middle holds, and pins a move added, to the last pins there, so a split folds back.
+// Whether it did.
+bool fold(Edit &edit, const Content &held, const std::string &target) {
+  const VP::View &view = edit.view();
+  VP_VIEW::Terminal *const terminal = edit.desk.terminal_in(held);
+  if (VP_VIEW::Terminal *const into = terminal_taking(edit, target, middle);
+      terminal && into && edit.desk.added(terminal->name()) &&
+      holds_chats_alone(view, *terminal)) {
+    fold_terminal(edit, *terminal, *into);
+    return true;
+  }
+  const VP::Node *const pins = view.node(held.tabs.node);
+  const std::string into = node_taking(edit, target, middle, pins_recipe);
+  if (!pins || pins->recipe != pins_recipe || !edit.desk.owns(pins->name) ||
+      edit.desk.in_manifest(pins->name) || into.empty())
+    return false;
+  fold_pins(edit, pins->name, into);
+  return true;
+}
+
+// A panel merges into another's middle, every tab it holds going there: it folds into
+// what is there, or what it holds, a stack whole, joins that in a stack, under one strip
+// of tabs. So does a terminal with a tab of its own, one cli new added too: a person
+// typed there, and nobody asked to close it.
 void merge(Edit &edit, const std::string &panel, const std::string &target) {
   const VP::View &view = edit.view();
   const std::optional<Content> held = content_of(view, panel);
-  const std::optional<Content> there = content_of(view, target);
-  if (!held || (!there && !holds_nothing(view, target)))
+  if (!held || (!content_of(view, target) && !holds_nothing(view, target)))
     throw std::runtime_error(
         std::format("{} holds nothing to merge into {}", panel, target));
-  if (!there) {
-    const Content going = *held;
-    if (seating_of(view, panel + std::string(bar_node)))
-      leave(edit, panel);
-    send(edit, std::format("node remove keep {}", panel));
-    return fill(edit, going, target);
-  }
-  // Into the terminal the panel shows, of a stack of several there.
-  VP_VIEW::Terminal *const terminal = edit.desk.terminal_in(*held);
-  const std::optional<Content> shown = shown_content(view, target);
-  if (VP_VIEW::Terminal *const taking = shown ? edit.desk.terminal_in(*shown) : nullptr;
-      terminal && taking && edit.desk.added(terminal->name()) &&
-      holds_chats_alone(view, *terminal))
-    return fold_terminal(edit, *terminal, *taking);
-  if (const VP::Node *const pins = view.node(held->tabs.node);
-      pins && pins->recipe == pins_recipe && edit.desk.owns(pins->name) &&
-      !edit.desk.in_manifest(pins->name))
-    if (const std::string into = edit.desk.pins_of(view, target); !into.empty()) {
-      fold_pins(edit, pins->name, into);
-      return;
-    }
   const Content going = *held;
-  if (seating_of(view, panel + std::string(bar_node)))
+  if (fold(edit, going, target))
+    return;
+  if (seating_of(edit.view(), panel + std::string(bar_node)))
     leave(edit, panel);
   send(edit, std::format("node remove keep {}", panel));
-  join(edit, going, target);
+  seat_or_join(edit, going, panel, target, middle);
 }
 
-// The conversation's tab a terminal shows goes to a panel of its own beside the target,
-// a terminal holding conversations' tabs alone, which shows it, as a press on its tab
-// there would. The terminal it left lets the tab go, so a conversation has one tab,
-// and the keys go with it where it had them. Each terminal is named in its chats param
-// by a line, as the terminals move a tab when a conversation goes on in another desk.
+// A conversation's tab goes to the last terminal the target's middle holds, or, at an
+// edge, to one of its own there, holding conversations' tabs alone, and shows, as a press
+// on it there would show it. The terminal it left lets the tab go, so a conversation has
+// one tab, and the keys go with it where that one had them. Each terminal is named in its
+// chats param by a line, as the terminals move a tab when a conversation goes on in
+// another desk.
 void move_chat(Edit &edit,
                const VP_VIEW::Terminal &terminal,
+               std::size_t chat,
                const std::string &panel,
                const std::string &target,
                std::string_view side) {
   // Copied first: each edit replaces the view, and binds the terminals anew.
-  const std::size_t chat = terminal.shown();
+  const VP::View &view = edit.view();
   const std::string leaving = terminal.name();
   const std::string showing = chat_line_of(edit, terminal, chat);
-  std::vector<std::string> rest = chats_held(edit.view(), terminal);
+  std::vector<std::string> rest = chats_held(view, terminal);
   std::erase(rest, std::to_string(chat));
-  const bool typed_here = edit.desk.typed && edit.desk.typed->focus == leaving;
-  const std::string took = add_terminal(edit, terminal, panel, target, side);
-  send(edit, std::format("param set {} {} {}", took, on_param, chats_alone));
+  const bool typed_here = has_keys(edit, leaving);
+  const VP_VIEW::Terminal *const into = terminal_taking(edit, target, side);
+  std::string took = into ? into->name() : std::string();
+  std::vector<std::string> chats =
+      into ? chats_held(view, *into) : std::vector<std::string>();
+  if (!into) {
+    took = add_terminal(edit, terminal, [&](const Content &content) {
+      seat_or_join(edit, content, panel, target, side);
+    });
+    send(edit, std::format("param set {} {} {}", took, on_param, chats_alone));
+  }
+  chats.push_back(std::to_string(chat));
   send(edit, chats_line(leaving, rest));
-  send(edit, chats_line(took, {std::to_string(chat)}));
+  send(edit, chats_line(took, chats));
   // As a press on the tab sends it, once the terminals bound anew hold their tabs as
   // these lines left them: sent now, it would reach the one the tab left, which still
   // held it.
@@ -201,31 +275,60 @@ void move_chat(Edit &edit,
     send(edit, std::format("focus {}", took));
 }
 
-// The file the editor shows goes into a new editor, in a panel of its own beside the
-// target; then it closes in the editor it left, so a file is open in one editor at a
-// time. A file with changes stays, as closing it would drop them; so does one not on
-// disk, as a tab new's with no name yet, which the new editor could not read: a tab of
-// its own with no name yet opens there instead, as tab new opens one, once the new
-// editor is bound, as it is none before.
+// A terminal's own tab goes with the terminal, whose rows it shows, and the keys: one
+// more takes the place it had, holding the conversations' tabs beside it, which stay,
+// and showing the one that showed.
+void move_own(Edit &edit,
+              const VP_VIEW::Terminal &terminal,
+              const Content held, // copied: an edit may rebind what it was read from
+              const std::string &panel,
+              const std::string &target,
+              std::string_view side) {
+  const std::string leaving = terminal.name();
+  const std::vector<std::string> chats = chats_held(edit.view(), terminal);
+  if (const std::size_t chat = terminal.shown(); chat > 0)
+    edit.later.showing = {.line = chat_line_of(edit, terminal, chat),
+                          .binds = edit.desk.binds};
+  const std::string stays = add_terminal(
+      edit, terminal, [&](const Content &content) { take_place(edit, held, content); });
+  send(edit, std::format("param set {} {} {}", stays, on_param, chats_alone));
+  send(edit, chats_line(leaving, {}));
+  send(edit, chats_line(stays, chats));
+  seat_or_join(edit, held, panel, target, side);
+}
+
+// A file goes to the last editor the target's middle holds, or, at an edge, to one of its
+// own there, and shows, the keys with it; it closes in the editor it left, so a file is
+// open in one editor at a time. A file with changes stays, as closing it would drop them.
+// One not on disk, as a tab new's with no name yet, no other editor could read: a tab
+// with no name yet opens there instead, as tab new opens one.
 void move_file(Edit &edit,
                VP_VIEW::Editor &editor,
+               const std::string file, // copied: an edit may drop the tab naming it
                const std::string &panel,
                const std::string &target,
                std::string_view side) {
-  const std::string file(editor.shown());
-  if (editor.changed())
+  if (editor.changed() && file == editor.shown())
     throw std::runtime_error(
         std::format("{} has changes: write saves them before it moves", file));
-  const std::string text = add_editor(edit, editor, panel, target, side);
-  const std::filesystem::path path(file);
-  if (!listed_file(edit.call.files(), path)) {
-    edit.later.showing = {.line =
-                              std::format("{}: tab new {}", edit.desk.view_name, text),
-                          .binds = edit.desk.binds};
-    return;
-  }
-  send(edit, std::format("param set {} file {}", text, VP::quoted(file)));
+  const bool typed_here = has_keys(edit, editor.name());
+  const bool listed = listed_file(edit.call.files(), file);
+  VP_VIEW::Editor *const into = editor_taking(edit, target, side);
+  // First, as one with changes behind another tab refuses it, before anything else went.
   send(edit, std::format("close {}", VP::quoted(file)));
+  const std::string took =
+      into ? into->name() : add_editor(edit, editor, panel, target, side);
+  const std::string unnamed = std::format("{}: tab new {}", edit.desk.view_name, took);
+  if (into && listed)
+    into->show(edit.call.files(), file, {});
+  else if (into)
+    edit.call.commands().send(unnamed);
+  else if (listed)
+    send(edit, std::format("param set {} file {}", took, VP::quoted(file)));
+  else // once the new editor is bound, as it is none before
+    edit.later.showing = {.line = unnamed, .binds = edit.desk.binds};
+  if (typed_here)
+    send(edit, std::format("focus {}", took));
 }
 
 // A content a stack holds in a half, as a desk, goes: the stack lets go of it, the
@@ -238,35 +341,34 @@ void move_held(Edit &edit,
   check_target(edit, holder.panel, target, side);
   const auto &[stack, half] = holder.halves.front();
   const Content going = let_go(edit, stack, half);
-  if (side != middle)
-    seat_new(edit, going, holder.panel, target, side);
-  else if (holds_nothing(edit.view(), target))
-    fill(edit, going, target);
-  else
-    join(edit, going, target);
+  seat_or_join(edit, going, holder.panel, target, side);
   order_docks(edit);
 }
 
-// The pin a pins node shows goes into pins of their own, in a new output panel beside
-// the target, as a deck's view goes; they keep it in view as the ones it left did,
-// drawn by previews of their own. The pins it left show the next they hold, or,
-// holding none, give the switch's half back to the project, or, added by a move, go
-// with their panel.
+// A pin goes to the last pins the target's middle holds, or, at an edge, to pins of their
+// own, in a new output panel there, and shows, as a deck's view does; they keep it in
+// view as the ones it left did, drawn by previews of their own. The pins it left show the
+// next they hold where it showed, or, holding none, give the switch's half back to the
+// project, or, added by a move, go with their panel.
 void move_pin(Edit &edit,
               const std::string &pins,
+              const std::string moved, // copied: each edit replaces the view it is from
               const std::string &panel,
               const std::string &target,
               std::string_view side) {
-  // Copied first: each edit replaces the view these point into.
   const VP::View &view = edit.view();
   const VP::Node &node = *view.node(pins);
-  const std::string moved(param_value(node, shown_param));
   const std::string project(param_value(node, project_param));
   const std::string switcher(param_value(node, switch_param));
+  const bool showed = param_value(node, shown_param) == moved;
   std::vector<std::string> left = split_names(param_value(node, holds_param));
   std::erase(left, moved);
   const bool own = edit.desk.in_manifest(pins) != nullptr;
-  add_pins(edit, project, moved, panel, target, side);
+  if (const std::string into = node_taking(edit, target, side, pins_recipe);
+      !into.empty())
+    hold_more(edit, into, moved);
+  else
+    add_pins(edit, project, moved, panel, target, side);
   if (left.empty() && !own) {
     remove_pins(edit, pins);
     return;
@@ -275,6 +377,8 @@ void move_pin(Edit &edit,
        left.empty()
            ? std::format("param unset {} {}", pins, holds_param)
            : std::format("param set {} {} {}", pins, holds_param, joined_names(left)));
+  if (!showed)
+    return;
   send(edit,
        left.empty() ? std::format("param unset {} {}", pins, shown_param)
                     : std::format("param set {} {} {}", pins, shown_param, left.front()));
@@ -282,34 +386,27 @@ void move_pin(Edit &edit,
     send(edit, std::format("param set {} {} {}", switcher, shown_param, project_half));
 }
 
-// The view a deck shows goes into a deck of its own, in a new panel beside the target,
-// as a file an editor shows goes into another editor: the decks' holds and shown params
-// follow, and the connection bringing the view's pane its room then comes from the deck
-// holding it, so the pane, and what it holds, as a frame held still, stay. The new deck
-// takes what the deck the view left takes, but its room, as the keys part's typed, and
-// is named for the kind of the panel the view left, which it takes as its kind, so its
-// panel is of that kind too.
-void move_view(Edit &edit,
-               const std::string &deck,
-               const std::string &panel,
-               const std::string &target,
-               std::string_view side) {
-  const VP::View &view = edit.view();
+// The view a deck shows; empty for none.
+std::string view_shown(Edit &edit, const std::string &deck) {
   const VP::View &top = *edit.call.view("");
-  const auto hosts = [&](std::string_view name) {
+  return deck_shows(*edit.view().node(deck), shown_by(edit.view()), [&](auto name) {
     return std::ranges::any_of(
         projects(top, edit.desk.view_name),
         [&](const VP::Child &child) { return child.name == name; });
-  };
-  const VP::Node &node = *view.node(deck);
-  // Copied first: each edit replaces the view these point into.
-  const std::string moved = deck_shows(node, shown_by(view), hosts);
-  if (moved.empty())
-    throw std::runtime_error(std::format("{} shows no view to move", deck));
-  std::vector<std::string> left = split_names(param_value(node, holds_param));
-  std::erase(left, moved);
-  const VP::Connection *const room = connection_from(view, deck, moved);
-  const std::optional<VP::Connection> pane = room ? std::optional(*room) : std::nullopt;
+  });
+}
+
+// A deck in the target's place, holding a view: it takes what the one the view left
+// takes, but its room, as the keys part's typed, and is named for the kind of the panel
+// the view left, which it takes as its kind, so its panel is of that kind too. Returns
+// its node.
+std::string add_deck(Edit &edit,
+                     const std::string &deck,
+                     const std::string &moved,
+                     const std::string &panel,
+                     const std::string &target,
+                     std::string_view side) {
+  const VP::View &view = edit.view();
   const std::string kind(kind_of(panel));
   const std::string into = free_node(view, std::format("{}.{}", parent_of(target), kind));
   std::vector<VP::Connection> grown;
@@ -334,12 +431,39 @@ void move_view(Edit &edit,
   send(edit, std::format("node move {} {}", into, edit.desk.docking));
   for (const VP::Connection &connection : grown)
     connect(edit, connection);
-  seat_new(
+  seat_or_join(
       edit,
       {.area = {{into, std::string(area_port)}}, .tabs = {into, std::string(tabs_port)}},
       panel,
       target,
       side);
+  return into;
+}
+
+// A view goes to the last deck the target's middle holds, or, at an edge, to a deck of
+// its own, in a new panel there, as a file goes to another editor: the decks' holds and
+// shown params follow, and the connection bringing the view's pane its room then comes
+// from the deck holding it, so the pane, and what it holds, as a frame held still, stay.
+// Pins behind the switch of a deck left with none show in its place.
+void move_view(Edit &edit,
+               const std::string &deck,
+               const std::string moved, // copied: each edit replaces the view it is from
+               const std::string &panel,
+               const std::string &target,
+               std::string_view side) {
+  if (moved.empty())
+    throw std::runtime_error(std::format("{} shows no view to move", deck));
+  // Copied first: each edit replaces the view these point into.
+  const VP::View &view = edit.view();
+  std::vector<std::string> left = split_names(param_value(*view.node(deck), holds_param));
+  std::erase(left, moved);
+  const VP::Connection *const room = connection_from(view, deck, moved);
+  const std::optional<VP::Connection> pane = room ? std::optional(*room) : std::nullopt;
+  std::string into = node_taking(edit, target, side, deck_recipe);
+  if (into.empty())
+    into = add_deck(edit, deck, moved, panel, target, side);
+  else
+    hold_more(edit, into, moved);
   send(edit,
        left.empty()
            ? std::format("param unset {} {}", deck, holds_param)
@@ -348,6 +472,9 @@ void move_view(Edit &edit,
     send(edit, std::format("disconnect {}", pane->name));
     connect(edit, {.name = pane->name, .from = {into, moved}, .to = pane->to});
   }
+  if (left.empty())
+    if (const std::string pins = pins_beside(edit.view(), deck); !pins.empty())
+      show_half(edit, pins);
 }
 
 // At an edge, an output panel's pin or view goes, as a tab of its own, into a panel of
@@ -369,13 +496,14 @@ bool move_output(Edit &edit,
       add_pins(
           edit, std::string(param_value(node, project_param)), {}, panel, panel, side);
     else
-      move_pin(edit, pins, panel, target, side);
+      move_pin(
+          edit, pins, std::string(param_value(node, shown_param)), panel, target, side);
     return true;
   }
   if (deck.empty())
     return false;
   if (edit.desk.held(view, *edit.call.view(""), deck).size() >= 2) {
-    move_view(edit, deck, panel, target, side);
+    move_view(edit, deck, view_shown(edit, deck), panel, target, side);
     return true;
   }
   if (!itself)
@@ -385,12 +513,107 @@ bool move_output(Edit &edit,
   return true;
 }
 
+// The tab named goes alone, whatever its panel shows, and stands last in the strip of the
+// panel it goes into, whose kept order then names it no more, and shows there. What holds
+// it alone, as a graph, leaves the stack it is in with it; of what holds several, the tab
+// moves as its kind does.
+void move_tab(Edit &edit,
+              const TabAt &from,
+              const std::string &word,
+              const std::string &panel,
+              const std::string &target,
+              std::string_view side) {
+  if (const std::string list = target + std::string(tabs_node); side == middle) {
+    std::vector<std::string> order =
+        split_names(held_param(edit.view(), list, order_param));
+    if (std::erase(order, word) > 0)
+      send(edit,
+           order.empty()
+               ? std::format("param unset {} {}", list, order_param)
+               : std::format(
+                     "param set {} {} {}", list, order_param, joined_names(order)));
+  }
+  if (from.count == 1) {
+    if (side != middle || !fold(edit, from.content, target))
+      seat_or_join(edit, let_go(edit, from.stack, from.half), panel, target, side);
+    return;
+  }
+  const VP::View &view = edit.view();
+  if (const VP_VIEW::Terminal *const terminal = edit.desk.terminal_in(from.content)) {
+    if (word == tab_key(terminal->name()))
+      move_own(edit, *terminal, from.content, panel, target, side);
+    else
+      move_chat(edit,
+                *terminal,
+                VP::number_in<std::size_t>(word).value_or(0),
+                panel,
+                target,
+                side);
+    return;
+  }
+  if (VP_VIEW::Editor *const editor = edit.desk.editor_of(from.content))
+    return move_file(edit, *editor, word, panel, target, side);
+  const auto holding = [&](std::string_view recipe) {
+    const VP::Node *const node = edit.desk.node_of(view, from.content, recipe);
+    const std::vector<std::string> holds =
+        node ? split_names(param_value(*node, holds_param)) : std::vector<std::string>();
+    return std::ranges::find(holds, word) == holds.end() ? std::string() : node->name;
+  };
+  if (const std::string deck = holding(deck_recipe); !deck.empty())
+    return move_view(edit, deck, word, panel, target, side);
+  if (const std::string pins = holding(pins_recipe); !pins.empty())
+    return move_pin(edit, pins, word, panel, target, side);
+  throw std::runtime_error(std::format(
+      "{} shows the picture file open in {}, and stays there: {} as the last word moves "
+      "the panel whole",
+      word,
+      panel,
+      every_tab));
+}
+
+// A line's last word named a tab of the panel, or every tab: that one goes alone, and the
+// panel whole for every tab, or for its only one. Returns what it did, as its answer.
+std::string move_named(Edit &edit,
+                       const std::string &panel,
+                       const std::string &word,
+                       const std::string &target,
+                       std::string_view side) {
+  const VP::View &view = edit.view();
+  const std::optional<Content> held = content_of(view, panel);
+  if (!held || !seating_of(view, panel + std::string(bar_node)))
+    throw std::runtime_error(
+        std::format("{} is no panel a dock seats; ls lists the nodes", panel));
+  const std::optional<TabAt> from =
+      edit.desk.listing(view, *edit.call.view(""), {.content = *held}, word);
+  const bool whole =
+      !from || edit.desk.words_of(view, *edit.call.view(""), *held).size() < 2;
+  if (panel == target && (whole || side == middle))
+    throw std::runtime_error(std::format(
+        "{} is in {} already, which {}",
+        word,
+        panel,
+        whole ? "holds nothing beside it: it goes beside or into another"
+              : "it leaves for a panel beside it, left, right, top or bottom"));
+  check_target(edit, panel, target, side);
+  if (!whole)
+    move_tab(edit, *from, word, panel, target, side);
+  else if (side == middle)
+    merge(edit, panel, target);
+  else
+    move_beside(edit, panel, target, side);
+  order_docks(edit);
+  const std::string what = from ? std::format("{} of {}", word, panel) : panel;
+  return side == middle ? std::format("moved {} into {}", what, target)
+                        : std::format("moved {} to the {} of {}", what, side, target);
+}
+
 // The panels are its own view's, whichever view the line addressed, and every edit
 // names that view, in one group. Into another panel's middle a panel merges whole, and
 // into its own it gets a new tab; at an edge, a panel holding one content moves whole,
 // beside the target, a panel or a dock, and one holding several, as a stack, lets go of
 // the one it shows, which goes into a panel of its own beside it. A node a panel holds,
-// as a desk, moves as that panel, or out of the stack holding it, though it hides.
+// as a desk, moves as that panel, or out of the stack holding it, though it hides. A last
+// word naming a tab, or every tab, says instead what goes (move_named), as a drag does.
 // Returns what it did, as its answer.
 std::string move(Edit &edit) {
   std::string panel(edit.call.arguments()[0]);
@@ -413,8 +636,17 @@ std::string move(Edit &edit) {
                     panel,
                     edit.desk.docking,
                     target));
-  if (edit.call.arguments().size() > 3)
-    edit.share = share_of(edit.call.arguments()[3], side);
+  if (edit.call.arguments().size() > 3) {
+    const VP::View &view = edit.view();
+    const std::string word(VP::unquoted(edit.call.arguments()[3]));
+    const std::optional<Holder> holder = holding(view, panel);
+    const std::string from = holder ? holder->panel : panel;
+    const std::optional<Content> held = content_of(view, from);
+    if (word == every_tab ||
+        (held && edit.desk.listing(view, *edit.call.view(""), {.content = *held}, word)))
+      return move_named(edit, from, word, target, side);
+    edit.share = share_of(word, side);
+  }
   const std::string moved =
       side == middle    ? std::format("moved {} into {}", panel, target)
       : panel == target ? std::format("split {}, a new panel at its {}", panel, side)
@@ -488,11 +720,11 @@ std::string move(Edit &edit) {
         std::format("{} is no panel a dock seats; ls lists the nodes", panel));
   if (VP_VIEW::Editor *const editor = edit.desk.editor_of(*held);
       editor && editor->count() > 1) {
-    move_file(edit, *editor, panel, target, side);
+    move_file(edit, *editor, std::string(editor->shown()), panel, target, side);
   } else if (graph && panel == target) {
     split(edit, graph->name(), panel, side);
   } else if (chat_shown) {
-    move_chat(edit, *terminal, panel, target, side);
+    move_chat(edit, *terminal, terminal->shown(), panel, target, side);
   } else if (more) {
     split_terminal(edit, *terminal, panel, side);
   } else if (!stack_of(view, *held).empty()) {

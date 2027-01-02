@@ -384,16 +384,11 @@ void hide_panel(Edit &edit, const std::string &panel) {
     throw std::runtime_error(std::format("{} is no panel a dock seats", panel));
   const std::vector<HeldDock> docks = edit.desk.held_docks(view);
   keep_places(edit, std::span(&panel, 1));
-  for (const Seating &seating : way) {
-    if (seating.gives_none(seating.half))
-      return;
-    if (!seating.gives_none(1 - seating.half)) {
-      send(edit, edit.desk.hides_line(seating.split, seating.half));
-      rescale_held(edit, docks, edit.desk.maximize_holds(edit.view()), nullptr);
-      return;
-    }
-  }
-  give_back_hiding(edit, way, docks);
+  const std::string seat = panel + std::string(bar_node);
+  if (hide_seat(edit, seat))
+    rescale_held(edit, docks, edit.desk.maximize_holds(edit.view()), nullptr);
+  else if (!hidden(edit.view(), seat))
+    give_back_hiding(edit, way, docks);
 }
 
 // A copy a split or a plus added, named by the panel holding it or, in a stack, by its

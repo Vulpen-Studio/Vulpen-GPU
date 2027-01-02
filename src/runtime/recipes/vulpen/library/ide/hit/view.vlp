@@ -8,7 +8,9 @@
 # terminal's type; with typed=no it sends it as it is. With hold=yes, while its Rects
 # show, presses reach only the nodes inside the one it is in, as for a list dropped over
 # panels. With waits=yes a press's line runs only as it is let go where it was, so a drag
-# runs none. With twice=maximize a double click on a tab, but on its close mark, sends
+# runs none. With drags=yes, in a panel a dock seats, a tab dragged off the strip sends
+# panel move grab of the panel the hit is in and that tab, and a drag of the strip beside
+# its tabs that of the panel alone. With twice=maximize a double click on a tab, but on its close mark, sends
 # panel maximize of the node the hit is in, as a panel's tab maximizes its panel; an Item
 # at the strip's end is a button, whose line each press sends. Where a press moved the
 # tabs along, those after it in a row close nothing it brought under the pointer.
@@ -21,4 +23,5 @@ version = 1
 param = typed=yes
 param = hold=no
 param = waits=no
+param = drags=no
 param = twice=none

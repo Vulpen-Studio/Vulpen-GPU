@@ -662,6 +662,96 @@ void cases(Bench &bench) {
     };
     tell(rows, stories);
   });
+  // A tab named goes alone, in front or not, into the middle, last, or beside; every tab
+  // by the word for them; and what a person hid stays hidden as the panel beside it goes.
+  bench.check("Docking.cpp/panel move, a tab named", [](Rows &rows) {
+    static constexpr Story stories[] = {
+        {"a conversation into another terminal, and back",
+         "param set ~.terminal.command-line chats 1,2,3; ai #2; panel move "
+         "~.terminal-panel ~.terminal-panel right 2; panel move ~.terminal-panel "
+         "~.terminal2-panel middle 1; panel move ~.terminal-panel ~.terminal2-panel "
+         "middle 3; param set ~.terminal-panel.tabs order 2,terminal.command-line; panel "
+         "move ~.terminal2-panel ~.terminal-panel middle 2"},
+        {"the terminal's own among them",
+         "param set ~.terminal.command-line chats 1,2; panel focus terminal; panel move "
+         "~.terminal-panel ~.graph-panel bottom terminal.command-line; panel move "
+         "~.terminal-panel ~.terminal2-panel middle terminal.command-line"},
+        {"the terminal's own into another terminal, a conversation in front",
+         "panel move ~.terminal-panel ~.terminal-panel right; param set "
+         "~.terminal.command-line chats 1,2; ai #2; panel move ~.terminal-panel "
+         "~.terminal2-panel middle terminal.command-line"},
+        {"the last conversation beside another terminal",
+         "panel move ~.terminal-panel ~.terminal-panel right; panel move "
+         "~.terminal-panel "
+         "~.terminal-panel right; param set ~.terminal2.command-line chats 5,6; panel "
+         "move ~.terminal2-panel ~.terminal-panel middle all; panel move "
+         "~.terminal-panel ~.terminal3-panel middle terminal2.command-line; panel move "
+         "~.terminal-panel ~.terminal3-panel middle 5; panel move ~.terminal-panel "
+         "~.terminal3-panel middle 6"},
+        {"the only one, and every one",
+         "panel move ~.terminal-panel ~.graph-panel bottom terminal.command-line; panel "
+         "move ~.terminal-panel ~.terminal-panel right terminal.command-line; param set "
+         "~.terminal.command-line chats 1; panel move ~.terminal-panel ~.tree-panel "
+         "bottom all; panel move ~.terminal-panel ~.terminal-panel right all"},
+        {"every one into another",
+         "panel move ~.terminal-panel ~.terminal-panel right; param set "
+         "~.terminal2.command-line chats 3,4; panel move ~.terminal2-panel "
+         "~.terminal-panel middle all"},
+        {"a file into another editor, and the last one",
+         "files ~.editor.text a.cpp b.cpp c.cpp; panel move ~.editor-panel "
+         "~.editor-panel right <cwd>/a.cpp; panel move ~.editor-panel ~.editor2-panel "
+         "middle <cwd>/b.cpp; panel move ~.editor-panel ~.editor2-panel middle "
+         "<cwd>/c.cpp"},
+        {"a file with changes",
+         "files ~.editor.text a.cpp b.cpp; changed ~.editor.text; panel move "
+         "~.editor-panel ~.graph-panel left <cwd>/b.cpp"},
+        {"a graph out of its stack, and in",
+         "panel move ~.graph-panel ~.graph-panel middle; panel move ~.graph-panel "
+         "~.graph-panel right graph.graph; panel move ~.graph2-panel ~.graph-panel "
+         "middle graph.graph"},
+        {"pins and views",
+         "host wave; host spin; param set ~.projects holds wave,spin; param set ~.pins "
+         "holds a.one,b.two; param set ~.pins shown a.one; param set ~.output shown "
+         "second; panel move ~.output-panel ~.output-panel right b.two; panel move "
+         "~.output-panel ~.output2-panel middle a.one; panel move ~.output-panel "
+         "~.graph-panel left wave; panel move ~.output-panel ~.output3-panel middle "
+         "spin; panel move ~.output3-panel ~.output2-panel middle spin; panel move "
+         "~.output2-panel ~.output-panel middle a.one"},
+        {"the last view, pins beside it",
+         "host wave; param set ~.projects holds wave; param set ~.pins holds a.one; "
+         "panel "
+         "move ~.output-panel ~.graph-panel left wave"},
+        {"the picture file open",
+         "host wave; param set ~.projects holds wave; param set ~.preview-file file "
+         "a.png; panel move ~.output-panel ~.graph-panel left "
+         "desks.cli.preview-file; panel move ~.output-panel ~.graph-panel left "
+         "cli.preview-file"},
+        {"refused",
+         "param set ~.terminal.command-line chats 1,2; panel move ~.terminal-panel "
+         "~.graph-panel left 3; panel move ~.terminal-panel ~.graph-panel middle 1; "
+         "panel move ~.terminal-panel ~.terminal-panel middle 1; panel move ~.none "
+         "~.graph-panel left all; panel move ~.terminal-panel ~.tree-panel middle 0.5"},
+    };
+    tell(rows, stories);
+  });
+  bench.check("Docking.cpp/what a person hid stays hidden", [](Rows &rows) {
+    static constexpr Story stories[] = {
+        {"as the panel beside it merges into another",
+         "panel move ~.terminal-panel ~.terminal-panel right; panel move "
+         "~.terminal-panel ~.editor-panel bottom; panel hide ~.editor-panel; panel move "
+         "~.terminal-panel ~.terminal2-panel middle all; panel show ~.editor-panel"},
+        {"as it moves beside another",
+         "panel hide ~.tree-panel; panel move ~.editor-panel ~.graph-panel right; panel "
+         "show ~.tree-panel"},
+        {"as a copy beside it closes",
+         "panel move ~.graph-panel ~.graph-panel right; panel hide ~.graph-panel; panel "
+         "close ~.graph2-panel; panel show ~.graph-panel"},
+        {"but what a maximize hid comes back",
+         "panel move ~.graph-panel ~.graph-panel right; panel maximize ~.graph2-panel; "
+         "panel close ~.graph2-panel; panel maximize ~.graph-panel"},
+    };
+    tell(rows, stories);
+  });
   bench.check("Docking.cpp/a graph more", [](Rows &rows) {
     static constexpr Story stories[] = {
         {"split off, maximized, hidden, shown and closed",

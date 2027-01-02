@@ -174,9 +174,14 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
                          "editor's a file with no name yet, an "
                          "output panel empty pins; given a node a panel holds, as a "
                          "desk, moves that node, out of its stack too, shown or not, "
-                         "and as the target, means that panel; a last word more than 0 "
-                         "and less than 1 is the share of the room the one moved takes "
-                         "beside, as hosted.log's lines give a desk's");
+                         "and as the target, means that panel; a last word naming a tab "
+                         "of the panel, as its strip does, a conversation by its "
+                         "number, a file by its path, takes that tab alone, shown or "
+                         "not, into the middle too, where it stands last, as a drag of "
+                         "it does; all takes every tab, at an edge too, as a drag of "
+                         "the strip beside its tabs; and one more than 0 and less than "
+                         "1 is the share of the room the one moved takes beside, as "
+                         "hosted.log's lines give a desk's");
     _lines = node.command("panel lines <node>",
                           "answers the panel move lines that put what the panels beside "
                           "a panel hold where it is now, from that panel holding it all, "
@@ -184,11 +189,13 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
                           "beside each other for the next start; given a node a panel "
                           "holds, as a desk, means that panel and keeps that node where "
                           "it is; one saying so when nothing is beside it");
-    _grab = node.command("panel move grab <node>",
-                         "the pointer takes the node a panel holds while the left button "
-                         "is held, as a project tab dragged off the menubar gives it its "
-                         "desk: letting go moves the node where a drag drops a panel; "
-                         "answers nothing, as a drag sends it");
+    _grab = node.command("panel move grab <node> [<value>]",
+                         "the pointer takes a panel, or the node one holds, while the "
+                         "left button is held, as a project tab dragged off the menubar "
+                         "gives it its desk, and a strip dragged beside its tabs its "
+                         "panel; or the tab of it named, as one dragged off its strip: "
+                         "letting go sends the panel move that puts it there; answers "
+                         "nothing, as a drag sends it");
     _hide = node.command("panel hide <node>",
                          "gives a panel no room, its dock hiding its half, or the "
                          "dock's own hiding the dock when nothing beside it shows, each "
@@ -341,8 +348,14 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       // Before this frame's press, which the list's hit takes first.
       _list.follow(cell, _pointer, _cooks);
     }
-    for (const VP::Event &event : frame.input().events())
+    bool pressed = _pressing;
+    for (const VP::Event &event : frame.input().events()) {
       follow(frame, event, cell);
+      pressed = pressed || _pressing;
+    }
+    // A grab is of a press that held as this frame began, or came in it.
+    if (std::exchange(_grabbing, false) && pressed)
+      ++_given.count;
     // The focus a docking part first finds, after a start or a rebuild of it, is where
     // the desk's replay left it: recorded only, so no terminal's own tab is shown for it.
     // A focus that moves afterwards is a person's, and its terminal shows its own tab.
@@ -424,15 +437,14 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   // What the node following the pointer and the one drawing over its panels read beside
   // its seats and the seams between them, which seat_all hands out as it lays them out,
   // and the seam above the area, which find_divider does: the area and the cell, the
-  // panel holding the node in focus, whether its list shows, the node a line gave the
-  // pointer, and how often it cooked (RV11).
+  // panel holding the node in focus, whether its list shows, and what a line gave the
+  // pointer (RV11).
   void hand_out(VP::Cook &frame, glm::uvec2 cell) {
     _seats->area = *_area;
     _seats->cell = cell;
     _seats->framed = focused(frame.view());
     _seats->listing = _list.shows();
     _seats->grab = _given;
-    _seats->cooks = _cooks;
   }
 
   // From the dock its room's connection hands the same Rect, the outermost, as far down
@@ -462,7 +474,9 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   }
 
   // A dock's half that seats no panel, as its desk left one out, gets no room, its other
-  // half all of it, as a hide gives it, its ratio kept for a panel coming back there.
+  // half all of it, as a hide gives it, its ratio kept for a panel coming back there. But
+  // one whose other half a person hid stays so, and hides in the dock above it, whose
+  // other half takes the room, so no panel hidden comes up as the one beside it goes.
   // Only with kinds listed, whose desk may leave one out. Read in the view as the changes
   // so far left it, which the line acts on, each line replacing it: a desk laid anew this
   // frame under the same names, as the desks part lays one its kept file left in error,
@@ -476,11 +490,17 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
         return;
       const bool first = seats(*now, seam.split, half_ports[0]);
       const std::size_t empty = first ? 1 : 0;
-      if (first == seats(*now, seam.split, half_ports[1]) ||
-          Seating{.ratio = cut_written(*now, seam.split)->ratio}.gives_none(empty))
+      std::optional<Seating> none =
+          Seating{.split = seam.split,
+                  .half = empty,
+                  .ratio = cut_written(*now, seam.split)->ratio};
+      if (first == seats(*now, seam.split, half_ports[1]) || none->gives_none(empty))
         continue;
-      frame.commands().send(
-          std::format("{}: {}", _desk.view_name, _desk.hides_line(seam.split, empty)));
+      if (_desk.put_away(*now, *none, 1 - empty))
+        none = hiding(*now, seam.split);
+      if (none)
+        frame.commands().send(std::format(
+            "{}: {}", _desk.view_name, _desk.hides_line(none->split, none->half)));
     }
   }
 
@@ -569,8 +589,9 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   // its split's drag moves, moves the panels beside it as it goes, their strips and marks
   // with them, as the split works out its ratio, which it sets as it is let go; a press
   // while its list shows shuts that; and a press on a panel's strip finds what the node
-  // following the pointer reads of that panel in its seats: what to give the keys, and
-  // whether a move to its own edge splits it, as what the panel holds is then.
+  // following the pointer reads of that panel in its seats: what to give the keys, as
+  // what the panel holds is then. A press that takes a seam or a mark drags nothing else,
+  // so no grab is of it.
   void follow(VP::Cook &frame, const VP::Event &event, glm::uvec2 cell) {
     using On = VP_VIEW::Pressed::On;
     if (event.kind == VP::Event::Kind::pointer) {
@@ -604,9 +625,9 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       // its hit's, and presses no mark, seam or strip of a panel under it.
       _list.pressed();
     } else if (event.kind == VP::Event::Kind::button && event.name == "left") {
-      _pressing = event.down;
       const VP_VIEW::Pressed pressed =
           event.down ? VP_VIEW::pressed(*_seats, _pointer) : VP_VIEW::Pressed{};
+      _pressing = event.down && (pressed.on == On::nothing || pressed.on == On::strip);
       if (!event.down && _slid) {
         _slid->held = false;
       } else if (pressed.on == On::seam) {
@@ -614,9 +635,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       } else if (pressed.on == On::strip) {
         Seated &seated = _desk.laid_out[pressed.at];
         seated.reader = _desk.keys_for(frame.view(), seated.panel);
-        seated.splits = _desk.splits(frame.view(), *frame.view(""), seated.panel);
         _seats->seated[pressed.at].reader = seated.reader;
-        _seats->seated[pressed.at].splits = seated.splits;
       }
     } else if (event.kind == VP::Event::Kind::focus && !event.down && _slid &&
                _slid->held) {
@@ -831,28 +850,38 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       frame.commands().send(std::format("{}: focus {}", _desk.view_name, reader));
   }
 
-  // The pointer takes the panel holding the node, as a press on its strip would, while
-  // the press that sent the line still holds, and a drop moves the node, so a project
-  // tab dragged off the menubar moves its desk: asked of the node following the pointer,
-  // in its seats. Refused for a node no panel it seats holds; nothing for a press let go
-  // already, as in the frame that sent it.
+  // The pointer takes a panel, or the one holding the node, while the press that sent the
+  // line holds, and a drop moves it, so a project tab dragged off the menubar moves its
+  // desk: asked of the node following the pointer, in its seats, by this part's next
+  // cook, which knows whether a press is held. Of a panel of several tabs the one named
+  // goes alone, and with none named every tab; a panel of one goes as it is. Refused for
+  // a node no panel it seats is or holds, and for a tab the panel holds none of.
   void grab(VP::Call &call, const std::string &node) override {
     const VP::View &view = *call.view(_desk.view_name);
+    const VP::View &top = *call.view("");
     const std::optional<Holder> holder = holding(view, node);
-    const auto seated =
-        holder ? std::ranges::find(_desk.laid_out, holder->panel, &Seated::panel)
-               : _desk.laid_out.end();
-    if (seated == _desk.laid_out.end())
+    const std::string &panel = holder ? holder->panel : node;
+    if (std::ranges::find(_desk.laid_out, panel, &Seated::panel) == _desk.laid_out.end())
       throw std::runtime_error(std::format(
           "{} is in no panel {} seats; ls lists the nodes", node, _desk.docking));
-    if (!_pressing)
-      return;
-    _given = {.panel = seated->panel,
+    const std::optional<Content> held = content_of(view, panel);
+    const std::vector<std::string> tabs =
+        held && !holder ? _desk.words_of(view, top, *held) : std::vector<std::string>();
+    std::string word;
+    if (call.arguments().size() > 1)
+      word = VP::unquoted(call.arguments()[1]);
+    if (!word.empty() && std::ranges::find(tabs, word) == tabs.end())
+      throw std::runtime_error(
+          std::format("{} holds no tab {}; it holds {}", panel, word, VP::joined(tabs)));
+    const bool one = !word.empty() && tabs.size() > 1;
+    _given = {.panel = panel,
               .node = node,
-              .splits = _desk.splits(view, *call.view(""), seated->panel),
-              .count = _given.count + 1,
-              .after = _cooks};
-    _seats->grab = _given;
+              .word = one               ? VP::quoted(word)
+                      : tabs.size() > 1 ? std::string(every_tab)
+                                        : std::string(),
+              .splits = one || (tabs.size() < 2 && _desk.splits(view, top, panel)),
+              .count = _given.count};
+    _grabbing = true;
   }
 
   // Its copies param names what its node holds beyond its own, as the line that ran left
@@ -957,8 +986,10 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   std::optional<Laid> _laid_out;
   std::uint32_t _shown_size = 1; // the bar above the area: its size while it showed last
   glm::vec2 _pointer{};
-  bool _pressing = false;  // the left button is down, as events said
-  VP_VIEW::Grabbed _given; // the node a line gave the pointer last
+  // The left button is down, as events said, and its press took no seam and no mark.
+  bool _pressing = false;
+  VP_VIEW::Grabbed _given; // what a line gave the pointer last
+  bool _grabbing = false;  // and that line came since the last cook
 };
 
 } // namespace

@@ -76,15 +76,16 @@ public:
   const VP_VIEW::Items &tabs() const override {
     _tabs.clear();
     for (const std::string &file : files)
-      _tabs.push_back(
-          {.command = std::format("open {}", file), .current = file == front});
+      _tabs.push_back({.command = std::format("open {}", file),
+                       .current = file == front,
+                       .move = std::format("tab move {}", file)});
     return _tabs;
   }
   std::string_view unsaved() const override {
     return edited ? std::string_view(front) : std::string_view();
   }
-  void show(FilePort &, std::string_view, File) override {
-    unanswered("editor", "show");
+  void show(FilePort &, std::string_view path, File) override {
+    open(std::string(path));
   }
   void write(Call &, bool) override {
     unanswered("editor", "write");

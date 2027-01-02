@@ -3,9 +3,6 @@
 #include "contracts/Seats.h"
 #include "runtime/Operator.h"
 #include "shared/Halves.h"
-#include "shared/Strip.h"
-
-#include <glm/geometric.hpp>
 
 #include <algorithm>
 #include <array>
@@ -62,10 +59,11 @@ VP_VIEW::Rect part_at(const VP_VIEW::Rect &area, std::string_view side, float sh
 
 // Follows the pointer over the panels a docking part seats, from the seats that part
 // hands it, and changes them only by the lines it sends, each as a person's, so undo
-// takes it back as one step (RV11): a press on a strip grabs its panel, giving what it
-// shows the keys, a drag past a few pixels takes it, and letting go on another panel
-// moves it there, or near an edge of the docks' area beside every panel at that side; a
-// press on a panel's close mark hides it, as its button does, and one on its plus adds a
+// takes it back as one step (RV11): a press on a strip gives what its panel shows the
+// keys; a tab, or a panel whole, that panel move grab gave the pointer, as the strip's
+// hit sends it once dragged, follows it, and letting go on another panel moves it there,
+// or near an edge of the docks' area beside every panel at that side; a press on a
+// panel's close mark hides it, as its button does, and one on its plus adds a
 // tab of its kind, as panel move into its own middle; the seam above the area, dragged
 // and let go, hides the bar above it or shows it. A seam between panels pressed is the
 // split's and the docking part's, and a press while that part's list shows only shuts
@@ -80,18 +78,14 @@ class DockingPointer final : public VP::Operator {
   }
 
   void cook(VP::Cook &frame) override {
-    // A node a line gave the pointer since it looked last: before this frame's input
-    // when the line came before the docking part read it, else after. One given before
-    // its own first look, as before a live build of this part, is over.
-    const VP_VIEW::Grabbed &grab = _seats->grab;
-    const bool given = _given && *_given < grab.count;
-    _given = grab.count;
-    if (given && grab.after < _seats->cooks)
-      take(grab);
+    // What a line gave the pointer since it looked last, before this frame's input, which
+    // may let go of it. One given before its own first look, as before a live build of
+    // this part, is over.
+    if (const std::uint64_t given = _seats->grab.count; _given.value_or(given) != given)
+      _grabbed = _seats->grab;
+    _given = _seats->grab.count;
     for (const VP::Event &event : frame.input().events())
       follow(frame, event);
-    if (given && grab.after >= _seats->cooks)
-      take(grab);
     _pointed->at = _pointer;
     _pointed->parting = _dividing;
     const std::optional<Drop> drop = dropped();
@@ -103,22 +97,11 @@ class DockingPointer final : public VP::Operator {
     _pointed->tipped = _tipped;
   }
 
-  // The pointer takes the panel holding a node, as a press on its strip would, and a
-  // drop moves that node, so a project tab dragged off the menubar moves its desk.
-  void take(const VP_VIEW::Grabbed &grab) {
-    _grabbed = grab.panel;
-    _gripped = grab.node;
-    _splits = grab.splits;
-    _dragging = true;
-  }
-
   void follow(VP::Cook &frame, const VP::Event &event) {
     if (event.kind == VP::Event::Kind::pointer || event.kind == VP::Event::Kind::button)
       _moved_at = frame.index();
     if (event.kind == VP::Event::Kind::pointer) {
       _pointer = event.at;
-      _dragging =
-          _dragging || (!_grabbed.empty() && glm::distance(_pointer, _from) > drag_from);
     } else if (event.kind == VP::Event::Kind::button && event.down && _seats->listing) {
       // While the list shows, a press only shuts it, as a menu's does: a pick on it is
       // its hit's, and presses no mark, seam or strip of a panel under it.
@@ -137,9 +120,7 @@ class DockingPointer final : public VP::Operator {
   // The window lost the focus, and lets go of the button next, which nobody did: what
   // was dragged stays where it was, as when the desk switches.
   void drop_none() {
-    _grabbed.clear();
-    _gripped.clear();
-    _dragging = false;
+    _grabbed = {};
     _dividing = false;
   }
 
@@ -148,38 +129,29 @@ class DockingPointer final : public VP::Operator {
   void press(VP::Cook &frame) {
     using On = VP_VIEW::Pressed::On;
     const VP_VIEW::Pressed pressed = VP_VIEW::pressed(*_seats, _pointer);
-    _grabbed.clear();
     if (pressed.on == On::parting) {
       _dividing = true;
     } else if (pressed.on == On::close || pressed.on == On::plus) {
       mark_line(_tip, _seats->seated[pressed.at], pressed.on == On::close);
       frame.commands().send_typed(_tip, {});
-    } else if (pressed.on != On::seam) {
-      _gripped.clear();
-      _splits = false;
-      _from = _pointer;
-      if (pressed.on != On::strip)
-        return;
-      const Seated &seated = _seats->seated[pressed.at];
-      _grabbed = seated.panel;
-      _splits = seated.splits;
-      if (!seated.reader.empty())
-        frame.commands().send(std::format("{}: focus {}", _view, seated.reader));
+    } else if (pressed.on == On::strip) {
+      if (const std::string &reader = _seats->seated[pressed.at].reader; !reader.empty())
+        frame.commands().send(std::format("{}: focus {}", _view, reader));
     }
   }
 
-  // The button let go drops the panel dragged where the drag shows it would go.
+  // The button let go drops what is dragged where the drag shows it would go.
   void let_go(VP::Cook &frame) {
     const std::optional<Drop> drop = dropped();
-    const std::string line = drop ? std::format("{}: panel move {} {} {}",
+    const std::string line = drop ? std::format("{}: panel move {} {} {}{}{}",
                                                 _view,
-                                                _gripped.empty() ? _grabbed : _gripped,
+                                                _grabbed.node,
                                                 drop->target,
-                                                drop->side)
+                                                drop->side,
+                                                _grabbed.word.empty() ? "" : " ",
+                                                _grabbed.word)
                                   : std::string();
-    _grabbed.clear();
-    _gripped.clear();
-    _dragging = false;
+    _grabbed = {};
     if (!line.empty())
       frame.commands().send_typed(line, {});
   }
@@ -216,7 +188,8 @@ class DockingPointer final : public VP::Operator {
   // With the pointer at rest over a mark, rest_frames since it last moved or pressed, the
   // line a press there sends, in _tip, and that mark. Whether it rests on one.
   bool tip_at(VP::Cook &frame) {
-    if (!_moved_at || frame.index() < *_moved_at + rest_frames || _dragging || _dividing)
+    if (!_moved_at || frame.index() < *_moved_at + rest_frames ||
+        !_grabbed.panel.empty() || _dividing)
       return false;
     for (const Seated &seated : _seats->seated)
       for (const bool closes : {true, false}) {
@@ -230,7 +203,7 @@ class DockingPointer final : public VP::Operator {
     return false;
   }
 
-  // Where a drag would drop the panel taken: near an edge of the docks' area, beside the
+  // Where a drag would drop what it took: near an edge of the docks' area, beside the
   // outermost dock, so beside every panel at that side, in edge_share of the room; else
   // on the panel under the pointer, by the edge of it the pointer is nearest, in half its
   // place; onto itself only at an edge, of a panel that splits there, but never on its
@@ -238,14 +211,15 @@ class DockingPointer final : public VP::Operator {
   // one of its kind, as panel move refuses the rest, and into its strip too, where its
   // hit puts the tabs that come between the two the pointer is between; over the middle
   // of another kind's it goes beside that panel, at the edge the pointer is nearest, so
-  // the middle, where a drag aims, shows where the drop goes too. A tab grabbed
-  // outside the area, as a project tab, let go there again, as along the menubar, drops
-  // nowhere.
+  // the middle, where a drag aims, shows where the drop goes too. A node a panel holds,
+  // grabbed outside the area, as by a project tab, let go there again, as along the
+  // menubar, drops nowhere.
   std::optional<Drop> dropped() const {
     const std::vector<Seated> &seated = _seats->seated;
-    const auto grabbed = std::ranges::find(seated, _grabbed, &Seated::panel);
-    if (!_dragging || grabbed == seated.end() ||
-        (!_gripped.empty() && _pointer.y < static_cast<float>(_seats->area.offset.y)))
+    const auto grabbed = std::ranges::find(seated, _grabbed.panel, &Seated::panel);
+    if (grabbed == seated.end() ||
+        (_grabbed.node != _grabbed.panel &&
+         _pointer.y < static_cast<float>(_seats->area.offset.y)))
       return std::nullopt;
     if (const std::optional<std::string_view> side = edge_near())
       return Drop{.target = _seats->outermost,
@@ -255,7 +229,7 @@ class DockingPointer final : public VP::Operator {
       const VP_VIEW::Rect &area = each.area;
       if (!VP_VIEW::contains(area, _pointer))
         continue;
-      if (each.panel != _grabbed && each.kind == grabbed->kind &&
+      if (each.panel != _grabbed.panel && each.kind == grabbed->kind &&
           VP_VIEW::contains(each.strip, _pointer))
         return Drop{.target = each.panel, .side = middle, .place = into_at(each.strip)};
       const glm::vec2 in = (_pointer - glm::vec2(area.offset)) / glm::vec2(area.extent);
@@ -264,8 +238,8 @@ class DockingPointer final : public VP::Operator {
       const std::string_view side = *nearest > middle_from && each.kind == grabbed->kind
                                         ? middle
                                         : sides[nearest - near.begin()];
-      if (each.panel == _grabbed &&
-          (!_splits || side == middle || VP_VIEW::contains(each.strip, _pointer)))
+      if (each.panel == _grabbed.panel &&
+          (!_grabbed.splits || side == middle || VP_VIEW::contains(each.strip, _pointer)))
         return std::nullopt;
       return Drop{.target = each.panel, .side = side, .place = part_at(area, side, even)};
     }
@@ -318,14 +292,8 @@ class DockingPointer final : public VP::Operator {
   std::string _tip;
   VP_VIEW::Rect _tipped{};
   bool _dividing = false; // the seam above the area was pressed, and is not let go yet
-  glm::vec2 _from{};      // where the press that grabbed a panel was
-  // The panel a press on its strip took, and the node of it a line gave the pointer in
-  // its place, which a drop then moves; empty for none.
-  std::string _grabbed;
-  std::string _gripped;
-  bool _splits = false;   // it holds several, so a drop on itself splits it
-  bool _dragging = false; // it went far enough from the press to drag
-  // How many lines gave it a node as it looked last; none before its first look.
+  VP_VIEW::Grabbed _grabbed; // what it drags; no panel for none
+  // How many lines gave it something as it looked last; none before its first look.
   std::optional<std::uint64_t> _given;
 };
 
