@@ -373,7 +373,8 @@ void add_like(Edit &edit,
 // the chain, with its find bar, whose host is then the copy: each takes what the one
 // copied takes but its room, its place in the chain and a graph's place, and, given
 // params, the copied one's params but the one named without, as a graph's where it is,
-// and not a terminal's conversations, and, given none, its kind alone. The copy goes in
+// and not a terminal's conversations, and, given none, its kind and its project alone,
+// as an editor's copy opens none of the files of the one copied. The copy goes in
 // the chain just before the last, which answers the kind's commands, so that one stays
 // (Chains.h). Returns its node in the chain, as ide.graph2.graph for ide.graph.graph,
 // and what a panel holds of it: the room of its find bar, else its own, and its tabs.
@@ -399,12 +400,15 @@ Copy add_copy(Edit &edit,
     if (param.key == host_param)
       param.value = node;
   // A copy given no params still takes its kind, so the rules for its chain hold for
-  // its panel too, as an editor's unsaved files keep it.
-  const std::string kind_key =
-      std::format("{}.{}", chained.substr(content.size() + 1), kind_param);
+  // its panel too, as an editor's unsaved files keep it, and its project, so it answers
+  // for its own desk alone: one naming none answers for every desk (Presented.h).
+  const std::string_view own = chained.substr(content.size() + 1);
+  const std::array<std::string, 2> kept{std::format("{}.{}", own, kind_param),
+                                        std::format("{}.{}", own, project_param)};
   std::vector<VP::Param> given = view.node(content)->params;
   std::erase_if(given, [&](const VP::Param &param) {
-    return param.key == without || (!params && param.key != kind_key);
+    return param.key == without ||
+           (!params && std::ranges::find(kept, param.key) == kept.end());
   });
   // The find bar first, as the manifest lists its own before what it finds in.
   if (!finder.empty())
