@@ -1,6 +1,9 @@
 <p align="center"><i>"And God said, Let there be light: and there was light."</i> Genesis 1:3</p>
 <br />
-<p align="center"><img src="src/runtime/icon/vulpen.png" alt="Vulpen's logo: a white V on a disc, a low light behind it running from gold to night blue in dots" width="96" /></p>
+<p align="center"><picture>
+  <source srcset="docs/images/logo.avif" type="image/avif" />
+  <img src="src/runtime/icon/vulpen.png" alt="Vulpen's logo: a white V on a disc, a low light behind it running from gold to night blue in dots, swelling and sinking" width="96" />
+</picture></p>
 <h1 align="center">Vulpen-GPU</h1>
 
 
@@ -236,7 +239,11 @@ The projects in [`projects/triangles/`](projects/triangles) draw the same turnin
 <a id="wire"></a>
 ## Wire them as a graph
 
-![Animated: in the wallpapers example, disconnect typed in the terminal takes the wire off the sunset lake, and the output panel goes black; connect joins the city's canvas to the screen's picture, and the wire shows in the graph, the connection in the manifest and the city in the output panel; view save keeps it; then the same lines bring the lake back](docs/images/wire.png)
+<picture>
+  <source srcset="docs/images/wire.avif" type="image/avif" />
+  <img src="docs/images/wire.png" alt="Animated: in the wallpapers example, its scenes moving, disconnect typed in the terminal takes the wire off the sunset lake, and the output panel goes black; connect joins the city's canvas to the screen's picture, and the wire shows in the graph, the connection in the manifest and the city in the output panel; view save keeps it; then the same lines bring the lake back" width="100%" />
+</picture>
+
 *A project is a view: one manifest, `view.vlp`, and a folder for each node. A connection, a wire in the graph, carries a GPU buffer, an image or a C++ object from one node's port to another's: `connect` makes one while the project runs, and `view save` keeps it. Here it moves the screen from the sunset lake of [`wallpapers`](projects/wallpapers) to the city, and back.*
 
 - **Barriers come from the graph.** Each node declares what it reads and writes, and Vulpen places the Vulkan barriers between passes. The graph's `steps` button numbers each node by them: what waits for what, and what may run at the same time.

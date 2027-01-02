@@ -20,11 +20,14 @@ as it moves, frame by frame, encoded by ffmpeg into docs/images/hero.avif. With
 --change-avif, by hand too, it records a shader edited and saved while its project runs
 into docs/images/change.avif, and its first frame into change.png. Only a live build
 swaps a saved shader in, and it builds the tree it stands in, so that run builds the copy
-and takes no binary. With --by-hand, it takes instead the pictures no build takes, whose
+and takes no binary. With --wire-avif, by hand too, it records a wire moved from one
+scene to another while both play into docs/images/wire.avif, and its first frame into
+wire.png. With --by-hand, it takes instead the pictures no build takes, whose
 bytes differ from run to run, as what each node costs; run it on lavapipe
 (VK_DRIVER_FILES), as the build would.
 
-Usage: python3 src/tools/update-readme-images.py [--binary PATH [--hero-avif | --by-hand]]
+Usage: python3 src/tools/update-readme-images.py
+       [--binary PATH [--hero-avif | --wire-avif | --by-hand]]
        python3 src/tools/update-readme-images.py --change-avif
 """
 import argparse
@@ -270,26 +273,21 @@ CLEARED_MS = 1200
 Scenes = dict[str, list[str | tuple[str, ...]]]
 
 
-def typing(name: str, first: list[str], lines: list[str],
-           settle: int = 0, held: int = -1) -> tuple[Scenes, tuple[int, ...]]:
+def typing(name: str, first: list[str],
+           lines: list[str]) -> tuple[Scenes, tuple[int, ...]]:
     """A terminal's pictures, named and numbered on, and how long each shows: the cleared
-    prompt, after the lines that lay its window out, then a stroke or an enter each. After
-    an enter, settle lines that change nothing pass before its picture, for an answer that
-    takes frames to show, as a file an editor reads again. The answer of the line held
-    shows the longest, the last line's where none is named."""
+    prompt, after the lines that lay its window out, then a stroke or an enter each. The
+    last answer shows the longest."""
     scenes: Scenes = {f"{name}-0": [*first, SHORT_WAIT, *park(0), *CLEAR[:-1], (CLEAR[-1],)]}
     delays = [CLEARED_MS]
-    answers = []
     for line in lines:
         for stroke in strokes(line):
             scenes[f"{name}-{len(scenes)}"] = [(f"input text {stroke}",)]
             delays.append(STROKE_MS)
         delays[-1] = BEFORE_ENTER_MS
-        scenes[f"{name}-{len(scenes)}"] = ["input key down enter", *[SHORT_WAIT] * settle,
-                                           ("input key up enter",)]
-        answers.append(len(delays))
+        scenes[f"{name}-{len(scenes)}"] = ["input key down enter", ("input key up enter",)]
         delays.append(ANSWERED_MS)
-    delays[answers[held]] = HELD_MS
+    delays[-1] = HELD_MS
     return scenes, tuple(delays)
 
 
@@ -303,9 +301,9 @@ def typing(name: str, first: list[str], lines: list[str],
 # the saves alone. The build between a save and its swap takes as long as it takes, while
 # a recording's time counts frames, so the picture shows that wait shorter than it is, and
 # the README says so. Taken by hand, as the frame a swap lands in differs from run to run.
-CHANGE_RATE = 30              # frames a second
-CHANGE_FRAMES = 14 * CHANGE_RATE
-CHANGE_CRF = 38               # about 2 MB, the text still sharp
+CLIP_RATE = 30                # frames a second, this clip's and the wire's
+CLIP_CRF = 38                 # two to three MB each, the text still sharp
+CHANGE_FRAMES = 14 * CLIP_RATE
 STROKE_FRAMES = 4             # from a key to the next, as STROKE_MS
 OLD, NEW = "1.0", "0.2"
 SAVE = ("control", "s")
@@ -440,21 +438,29 @@ PREVIEWING = (("graph-0", 1200, None), ("graph-0", MENU_MS, TONE),
               ("graph-5", MENU_MS, MENU[0]), ("graph-6", MENU_MS, MENU[1]),
               ("graph-7", 700, MENU[2]), ("graph-8", 900, MENU[2]))
 TILES = {**PREVIEW, **CODE, **TERMINAL}
-# How a wire is moved, a run of its own, moving: wallpapers, whose scenes each fill an image
-# and whose screen shows the one wired to it, every loop held, its graph over its manifest,
-# the picture beside them, the terminal under all. The graph shows the two scenes the wire
-# goes between and the screen alone, so they read, its boxes placed by hand, as a box's
-# ports show only while a wire may take them, and boxes left to the graph would move as they
-# grow. The wire is taken off the lake, and the picture goes black; connect gives it to the
-# city, and its picture shows, the manifest in the editor naming it; view save keeps it,
-# which is held. Then the same lines give the wire back to the lake: the loop's end is its
-# start but for the terminal, which clears. The first lines take the wire off and put it
-# back once, so the editor has read the manifest again and its caret stands where every
-# later save leaves it.
+# How a wire is moved, docs/images/wire.avif, which the README shows over its first frame,
+# wire.png: wallpapers, whose scenes each fill an image and whose screen shows the one wired
+# to it, its graph over its manifest, the picture beside them, the terminal under all. The
+# graph shows the two scenes the wire goes between and the screen alone, so they read, its
+# boxes placed by hand, as a box's ports show only while a wire may take them, and boxes
+# left to the graph would move as they grow. The wire is taken off the lake, and the picture
+# goes black; connect gives it to the city, and its picture shows, the manifest in the
+# editor naming it; view save keeps it. Then the same lines give the wire back to the lake,
+# and the terminal clears as far before the clip's end as it did before its first frame.
+# The two scenes play all the while, twice round in the clip, so its end is its start. The
+# first lines take the wire off and put it back once, so the editor has read the manifest
+# again and its caret stands where every later save leaves it. Taken by hand, as the frame
+# a line lands in differs from run to run.
 WP = "ide.desks.wallpapers"
 WP_GRAPH = f"{WP}.graph.graph"
 SCENES = ("lake", "aurora", "city", "torii", "falls")
-SCENES_AT_REST = [f"param set {scene} frames_per_loop 0" for scene in SCENES]
+WIRE_LOOP = 14 * CLIP_RATE    # frames a scene takes round: twelve seconds as it ships
+WIRE_FRAMES = 2 * WIRE_LOOP
+WIRE_HOLD = CLIP_RATE // 10   # frames a scene's picture stays, ten a second as it ships
+TYPED_FRAME = 24              # a half's first stroke's
+ENTER_FRAMES = 10             # from a line's last stroke to its enter
+READ_FRAMES = (30, 45, 0)     # from each line's enter to the next line
+CLEARED_FRAMES = 30           # from the cleared prompt to the clip's first frame
 
 
 def dragged(x: int, y: int, down: int) -> list[str]:
@@ -470,21 +476,36 @@ def rewired(scene: str) -> list[str]:
     return ["disconnect canvas", f"connect {scene}.canvas screen.picture", "view save"]
 
 
-WIRE, WIRE_DELAYS = typing(
-    "wire", [*CLEAR, "view load wallpapers", *SCENES_AT_REST, "open",
-             *panels("hide", "tree", desk=WP),
-             f"ide: panel move {WP}.graph-panel {WP}.editor-panel top 0.62",
-             *ratio("top", 0.36, WP), *ratio("dock", 0.74, WP), *zoom(4),
-             f"ide: param set {WP_GRAPH} extras no", f"ide: param set {WP_GRAPH} relations flow",
-             f"ide: param set {WP_GRAPH} isolate lake,city,screen",
-             *arrange(WP_GRAPH), *home(WP), "ide: find from = lake.canvas",
-             f"ide: focus {WP_GRAPH}", "input key down control", "input key down a",
-             "input key up a", "input key up control", *dragged(225, 121, 10),
-             "input key down escape", "input key up escape", *dragged(225, 358, -55),
-             "input key down escape", "input key up escape",
-             f"ide: focus {WP}.terminal.command-line",
-             *itertools.chain(*map(typed, rewired("lake"))), *[SHORT_WAIT] * 4],
-    [*rewired("city"), *rewired("lake")], settle=4, held=2)
+def rewiring(first: int, scene: str) -> dict[int, tuple[str, ...]]:
+    """Those lines typed from a frame on, each answered before the next."""
+    beats: dict[int, tuple[str, ...]] = {}
+    for line, read in zip(rewired(scene), READ_FRAMES):
+        enter = first + len(strokes(line)) * STROKE_FRAMES + ENTER_FRAMES
+        beats |= {**texts(first, line), **hits(enter, ("enter",))}
+        first = enter + read
+    return beats
+
+
+WIRE = Run({"wire": [
+    *CLEAR, "view load wallpapers",
+    *(f"param set {scene} {key} {value}" for scene in ("lake", "city")
+      for key, value in (("frames_per_loop", WIRE_LOOP), ("hold", WIRE_HOLD))), "open",
+    *panels("hide", "tree", desk=WP),
+    f"ide: panel move {WP}.graph-panel {WP}.editor-panel top 0.62",
+    *ratio("top", 0.36, WP), *ratio("dock", 0.74, WP), *zoom(4),
+    f"ide: param set {WP_GRAPH} extras no", f"ide: param set {WP_GRAPH} relations flow",
+    f"ide: param set {WP_GRAPH} isolate lake,city,screen",
+    *arrange(WP_GRAPH), *home(WP), "ide: find from = lake.canvas",
+    f"ide: focus {WP_GRAPH}", "input key down control", "input key down a",
+    "input key up a", "input key up control", *dragged(225, 121, 10),
+    "input key down escape", "input key up escape", *dragged(225, 358, -55),
+    "input key down escape", "input key up escape",
+    f"ide: focus {WP}.terminal.command-line",
+    *itertools.chain(*map(typed, rewired("lake"))),
+    *[f": param set cli.snapshot wait {CLEARED_FRAMES}"] * 4, *park(0), *CLEAR[:-1],
+    (CLEAR[-1],)]},
+    beats={**rewiring(TYPED_FRAME, "city"), **rewiring(WIRE_LOOP + TYPED_FRAME, "lake"),
+           **hits(WIRE_FRAMES - CLEARED_FRAMES - 1, ("control", "l"))})
 # The command line, typed, in the sections' run: the terminal alone in the window, as
 # ./run.sh --cli gives it alone at a terminal.
 CLI, CLI_DELAYS = typing(
@@ -606,6 +627,7 @@ GRAPHS = {f"triangles-{name}": [*(["view close"] if at else []), f"view load {na
           for at, name in enumerate(TRIANGLES)}
 # The strip of the wallpapers: the five scenes, each held where its loop starts, in
 # perform mode in a window a fifth of the strip, which shows each scene's middle.
+SCENES_AT_REST = [f"param set {scene} frames_per_loop 0" for scene in SCENES]
 WALLPAPERS = {
     "scene-lake": ["view load wallpapers", *SCENES_AT_REST, "ide: mode perform",
                    "ide: focus"],
@@ -624,7 +646,7 @@ LIFE_WHOLE = {"life": ["view load life", LIFE_AT_REST, "param set engine generat
                        "ide: mode perform", "ide: focus"]}
 THE_TRIANGLE = {"upright": ["view load triangle", "param set triangle frames_per_turn 0",
                             "ide: mode perform", "ide: focus"]}
-README = Pictures(IMAGES, (Run(HERO, size=WIDE), Run(TILES, size="1200x1200"), Run(WIRE),
+README = Pictures(IMAGES, (Run(HERO, size=WIDE), Run(TILES, size="1200x1200"),
                            Run(DETAILS), Run(IDE_AT_WORK), Run(DIVE, size=WIDE),
                            Run(GRAPHS, size="340x300"), Run(WALLPAPERS, size="480x432"),
                            Run(CLOSING, size="{}x{}".format(*CLOSING_SIZE)),
@@ -632,7 +654,6 @@ README = Pictures(IMAGES, (Run(HERO, size=WIDE), Run(TILES, size="1200x1200"), R
                   {"tile-graph": Animation(*zip(*PREVIEWING)),
                    "tile-code": Animation(tuple(CODE), CODE_DELAYS),
                    "tile-terminal": Animation(tuple(TERMINAL), TERMINAL_DELAYS),
-                   "wire": Animation(tuple(WIRE), WIRE_DELAYS),
                    "cli": Animation(tuple(CLI), CLI_DELAYS),
                    "dive": Animation(tuple(DIVE), 2200)},
                   {"strip-triangles": Row(tuple(GRAPHS), top=32, bottom=28),
@@ -958,13 +979,14 @@ def write_hero_avif(binary: Path) -> None:
         save(IMAGES / "hero.avif", avif(picture, Path(folder), LOOP_RATE, LOOP_FRAMES, AV1_CRF))
 
 
-def write_change_avif() -> None:
+def write_clip(binary: Path | None, run: Run, frames: int) -> None:
+    """A run's one scene recorded into docs/images/ as an AVIF by its name, and its first
+    frame as a PNG beside it, which shows where no AVIF plays."""
+    (name,) = run.scenes
     with tempfile.TemporaryDirectory(prefix="vulpen-images-") as folder:
-        picture = take(None, CHANGE, Path(folder), CHANGE_FRAMES)["change"]
-        save(IMAGES / "change.avif",
-             avif(picture, Path(folder), CHANGE_RATE, CHANGE_FRAMES, CHANGE_CRF))
-        save(IMAGES / "change.png",
-             Path(recorded(picture, CHANGE_FRAMES) % 1).read_bytes())
+        picture = take(binary, run, Path(folder), frames)[name]
+        save(IMAGES / f"{name}.avif", avif(picture, Path(folder), CLIP_RATE, frames, CLIP_CRF))
+        save(IMAGES / f"{name}.png", Path(recorded(picture, frames) % 1).read_bytes())
 
 
 def main() -> None:
@@ -977,14 +999,21 @@ def main() -> None:
                         help="record a shader changed while its project runs into "
                              "docs/images/change.avif, by hand, on a copy it builds: "
                              "needs ffmpeg with SVT-AV1")
+    parser.add_argument("--wire-avif", action="store_true",
+                        help="record a wire moved between two scenes that play into "
+                             "docs/images/wire.avif, by hand: needs ffmpeg with SVT-AV1")
     parser.add_argument("--by-hand", action="store_true",
                         help="take the pictures whose bytes differ from run to run, by "
                              "hand, in place of the others")
     arguments = parser.parse_args()
-    if (arguments.hero_avif or arguments.by_hand) and not arguments.binary:
-        parser.error("--hero-avif and --by-hand take with the vulpen --binary names")
+    if (arguments.hero_avif or arguments.wire_avif or arguments.by_hand) and \
+            not arguments.binary:
+        parser.error("--hero-avif, --wire-avif and --by-hand take with the vulpen --binary "
+                     "names")
     if arguments.change_avif:
-        write_change_avif()
+        write_clip(None, CHANGE, CHANGE_FRAMES)
+    elif arguments.wire_avif:
+        write_clip(arguments.binary.resolve(), WIRE, WIRE_FRAMES)
     elif arguments.hero_avif:
         write_hero_avif(arguments.binary.resolve())
     elif arguments.by_hand:
