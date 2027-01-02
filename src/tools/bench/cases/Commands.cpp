@@ -156,6 +156,7 @@ public:
   }
   std::vector<std::string> asked;
   std::vector<std::string> unkept_files; // what unkept() answers for each view
+  std::vector<std::string> left_files;   // and once put back: those too large to keep
   bool game_hosted = true;               // false once a close took it, as view close does
   bool played_alone = false;             // what played() answers: no app hosted
   std::string adds;                      // to a step's answer
@@ -178,6 +179,7 @@ public:
   }
   void put_back(std::string_view name) override {
     asked.push_back(std::format("put back {}", shown(name)));
+    unkept_files = left_files;
   }
   void replace(std::string_view name, View) override {
     asked.push_back(std::format("replace {}", shown(name)));
@@ -921,6 +923,12 @@ void cases(Bench &bench) {
            port.port.aside_by([]() -> std::optional<std::string> {
              throw std::runtime_error("u.log: cannot be written");
            });
+         },
+         "quit force"},
+        {"quit force over them, one too large to keep",
+         [](Port &port) {
+           port.views.unkept_files = {"a.txt", "clip.bin"};
+           port.views.left_files = {"clip.bin"};
          },
          "quit force"},
         {"quit force, every project kept",
