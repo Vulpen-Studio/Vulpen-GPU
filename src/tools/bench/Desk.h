@@ -444,12 +444,13 @@ private:
       text.replace(at, word.size(), by);
     return text;
   }
-  // The desk's node as ~ in a story, and in what it tells; and <cwd> as a row has the
-  // folder a case runs in.
+  // The desk's node as ~ in a story, and in what it tells; and <cwd>/ as a row has the
+  // folder a case runs in, ended as the system ends one, as a tab is named by its file's
+  // path to the letter.
   static std::string in_full(std::string line) {
     return replaced(replaced(line, "~", desk_node),
-                    "<cwd>",
-                    std::filesystem::current_path().string());
+                    "<cwd>/",
+                    (std::filesystem::current_path() / "").string());
   }
   static std::string shortened(std::string text) {
     return replaced(text, desk_node, "~");
