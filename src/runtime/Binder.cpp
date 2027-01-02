@@ -1061,9 +1061,9 @@ bool Schedule::keep(Bound &bound, Bound &old, Schedule &replaced) {
   return true;
 }
 
-// In a sanitizer's build a node kept binds once more all the same, and what it asks for
-// and is given must be what it had: a bind that depends on more than binds_alike asks
-// about is an error of its node there, in every test that build runs.
+// In a sanitizer's build, all but asan-kept's, a node kept binds once more all the same,
+// and what it asks for and is given must be what it had: a bind that depends on more than
+// binds_alike asks about is an error of its node there, in every test that build runs.
 void Schedule::prove_kept(Bound &bound) {
   if (!bound.op)
     return;

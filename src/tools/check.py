@@ -49,7 +49,8 @@ running vulpen's builds hold it, so a build of the tree another started is waite
 and the run says so; the tests that follow let it go, as their vulpens build too.
 What each said is kept in out/check/<tier>-<time>/, with a report of each step's result
 and, for one that failed, its errors and its last lines.
-full, nightly and release run the Linux presets (asan, tsan) and Linux's tools.
+full, nightly and release run the Linux presets (asan, and in the last two asan-kept and
+tsan) and Linux's tools.
 
 Usage: python3 src/tools/check.py quick|full|nightly|release|install-hook
 """
@@ -513,7 +514,9 @@ def steps(tier: str, out: Path, window: dict[str, str] | None) -> list[Step]:
         built = sum(1 for step in listed if step.chain is None)
         return [*listed[:built], Step("reviewed", lambda log: reviewed(log, out),
                                       "build debug"), *listed[built:]]
-    presets = ("debug", "release", "asan", "tsan")
+    # asan-kept beside asan: a node kept through a rebuild is bound once more in asan, which
+    # mends a stale pointer it holds before anything reads through it.
+    presets = ("debug", "release", "asan", "asan-kept", "tsan")
     nightly = [*quick, *(step for name in presets[1:] for step in preset(name, window))]
     # The machine's own GPU, as its preset says, even where the caller named lavapipe for
     # the rest: harness.py drops the driver for the runs it starts, and this for a test

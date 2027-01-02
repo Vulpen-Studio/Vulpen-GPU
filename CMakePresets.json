@@ -25,6 +25,11 @@
       "cacheVariables": { "VULPEN_SANITIZERS": "address,undefined" }
     },
     {
+      "name": "asan-kept",
+      "inherits": "asan",
+      "cacheVariables": { "VULPEN_BINDS_AGAIN": "OFF" }
+    },
+    {
       "name": "tsan",
       "inherits": "debug",
       "cacheVariables": { "VULPEN_SANITIZERS": "thread" }
@@ -52,6 +57,7 @@
     { "name": "release", "configurePreset": "release", "configuration": "Release" },
     { "name": "live", "configurePreset": "live", "configuration": "Release" },
     { "name": "asan", "configurePreset": "asan", "configuration": "Debug" },
+    { "name": "asan-kept", "configurePreset": "asan-kept", "configuration": "Debug" },
     { "name": "tsan", "configurePreset": "tsan", "configuration": "Debug" },
     { "name": "odd", "configurePreset": "odd", "configuration": "Debug" },
     { "name": "coverage", "configurePreset": "coverage", "configuration": "Debug" }
@@ -88,6 +94,7 @@
       }
     },
     { "name": "asan", "inherits": ["debug", "sanitizers"], "configurePreset": "asan" },
+    { "name": "asan-kept", "inherits": "asan", "configurePreset": "asan-kept" },
     { "name": "tsan", "inherits": ["debug", "sanitizers"], "configurePreset": "tsan" },
     { "name": "coverage", "inherits": "debug", "configurePreset": "coverage" },
     {

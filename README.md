@@ -326,7 +326,7 @@ The ide adds its panels' commands, such as `panel move` and `cd`.
 | `./run.sh --release …` | `.\run.ps1 --release …` | the `release` preset, as it ships: every node linked in, and none swapped |
 | `./run.sh --install-desktop` | `.\run.ps1 --install-desktop` | Vulpen in the launcher, by its name and icon, which the dock and alt+tab show too; on Windows a Start menu entry, as `vulpen.exe` carries its icon itself. It writes the files it names, and nothing else |
 | `cmake --build --preset debug` | `cmake --build --preset debug` | builds everything the tests run, while `./run.sh` builds only `vulpen` and the projects it opens |
-| `ctest --preset debug` | `ctest --preset debug` | the tests, after that build; also `release` and `gpu-validation` (on a GPU, since lavapipe cannot run it), and on Linux `asan` and `tsan` |
+| `ctest --preset debug` | `ctest --preset debug` | the tests, after that build; also `release` and `gpu-validation` (on a GPU, since lavapipe cannot run it), and on Linux `asan`, `asan-kept` and `tsan` |
 | `python3 src/tools/check.py quick` | `python src\tools\check.py quick` | configure, build and test, as CI does on every push, and on Linux the names MSVC would refuse, about a minute; `install-hook` runs it before each `git push` |
 | `python3 src/tools/check.py full` | | quick, every example made again by typing, every command swept in each state, every engine function's rows against the [bench](src/tools/bench/bench.py)'s records, and the `asan` preset, side by side, about twenty minutes |
 | `python3 src/tools/check.py nightly` | | every preset, GPU-assisted validation, the soaks, the long fuzz, the whole command sweep, and every engine function's rows in each context and build, some hours |

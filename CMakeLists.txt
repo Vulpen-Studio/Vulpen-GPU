@@ -146,12 +146,13 @@ target_compile_options(runtime PRIVATE "${warnings}")
 target_include_directories(runtime SYSTEM PRIVATE src/external-libraries)
 target_link_libraries(runtime PUBLIC baseclasses)
 set_target_properties(runtime PROPERTIES COMPILE_WARNING_AS_ERROR ON)
-# A sanitizer's build holds a node kept through a rebuild to what its bind would say.
-set(binds_again 0)
-if(VULPEN_SANITIZERS)
-  set(binds_again 1)
-endif()
-target_compile_definitions(runtime PRIVATE VP_BINDS_AGAIN=${binds_again})
+# A sanitizer's build holds a node kept through a rebuild to what its bind would say, by
+# binding it once more. That makes anew whatever pointer or copy of another node's the
+# kept one held, so a stale one never shows there: the preset asan-kept leaves it out.
+string(COMPARE NOTEQUAL "${VULPEN_SANITIZERS}" "" binds_again_default)
+option(VULPEN_BINDS_AGAIN "Bind a node kept through a rebuild once more, to compare"
+       ${binds_again_default})
+target_compile_definitions(runtime PRIVATE VP_BINDS_AGAIN=$<BOOL:${VULPEN_BINDS_AGAIN}>)
 # Started with no manifest, an exported program runs its view, beside it (RP02).
 target_compile_definitions(runtime PRIVATE VP_EXPORTED="${exported}")
 
