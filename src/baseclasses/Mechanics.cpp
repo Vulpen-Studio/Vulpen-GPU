@@ -96,7 +96,10 @@ VkDebugUtilsMessengerEXT create_messenger(VkInstance instance, const Log &log) {
   VkDebugUtilsMessengerEXT messenger = VK_NULL_HANDLE;
   const auto create = reinterpret_cast<PFN_vkCreateDebugUtilsMessengerEXT>(
       vkGetInstanceProcAddr(instance, "vkCreateDebugUtilsMessengerEXT"));
-  if (!validate || !create || !layer_installed(validation_layer))
+  // Apart from the if, which MSVC refuses on a constant, as validate is in a build that
+  // never checks a run.
+  const bool hears = validate && create && layer_installed(validation_layer);
+  if (!hears)
     return messenger;
   const VkDebugUtilsMessengerCreateInfoEXT info = messenger_info(log);
   check(create(instance, &info, nullptr, &messenger), "vkCreateDebugUtilsMessengerEXT");
