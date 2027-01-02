@@ -1,5 +1,6 @@
 #include "contracts/Mesh.h"
 #include "runtime/Operator.h"
+#include "shared/FileParam.h"
 
 // tinyobj has no switch that keeps its code to the file that includes it, as stb's
 // STATIC does, so copies of this part in two views would clash in one release binary: it
@@ -28,9 +29,7 @@ namespace {
 
 #include <algorithm>
 #include <cstdint>
-#include <filesystem>
 #include <format>
-#include <optional>
 #include <span>
 #include <stdexcept>
 #include <string_view>
@@ -107,37 +106,24 @@ std::vector<VP_VIEW::Triangle> triangles_of(std::string_view text) {
 // until it parses, so no other file's triangles show under its name.
 class MeshFile final : public VP::Operator {
   void bind(VP::Bind &node) override {
-    // Named whole in the log, from the node's folder where the param's path is
-    // relative (RP02), so a file not found says where it was looked for.
-    const std::string named = node.param<std::string>("file", "");
-    const std::string file =
-        named.empty()
-            ? named
-            : (std::filesystem::path(node.folder()) / named).lexically_normal().string();
-    // Each file counts its own versions, so the last parsed says nothing of another's.
-    if (std::exchange(_file, file) != file) {
-      _parsed.reset();
-      _mesh.clear();
-    }
     _most = node.param<std::uint32_t>("most");
     _name = node.name();
     _view = node.view_name();
     _triangles = node.upload<VP_VIEW::Triangle>("triangles", _most);
-    _watched = _file.empty() ? VP::File{} : node.file(named);
+    if (_file.bind(node))
+      _mesh.clear();
     _written = false; // a rebuild may make the buffer anew
   }
 
   void cook(VP::Cook &frame) override {
-    if (_file.empty())
+    if (_file.path().empty())
       return;
-    const std::uint64_t read = frame.files().version(_watched);
-    if (_parsed != read) {
-      _parsed = read; // parsed once, whether it parses or not, until it changes
+    if (_file.changed(frame)) {
       try {
-        _mesh = triangles_of(frame.files().text(_watched));
+        _mesh = triangles_of(_file.text(frame));
         _written = false;
       } catch (const std::runtime_error &failure) {
-        frame.log(VP::Level::error, std::format("{}: {}", _file, failure.what()));
+        frame.log(VP::Level::error, std::format("{}: {}", _file.path(), failure.what()));
       }
     }
     if (std::exchange(_written, true))
@@ -146,7 +132,7 @@ class MeshFile final : public VP::Operator {
       frame.log(VP::Level::error,
                 std::format("{} holds {} triangles, more than most = {}: {}param set {} "
                             "most {} makes room",
-                            _file,
+                            _file.path(),
                             _mesh.size(),
                             _most,
                             _view.empty() ? "" : _view + ": ",
@@ -155,17 +141,15 @@ class MeshFile final : public VP::Operator {
       return;
     }
     std::ranges::copy(_mesh, frame.write(_triangles, _mesh.size()).begin());
-    frame.log(VP::Level::info, std::format("{}: {} triangles", _file, _mesh.size()));
+    frame.log(VP::Level::info,
+              std::format("{}: {} triangles", _file.path(), _mesh.size()));
   }
 
-  std::string _file; // the param's, as an absolute path; empty for none
+  FileParam _file;
   std::uint32_t _most = 0;
   std::string _name;
   std::string _view; // the one it runs in, as a line names it; empty for vulpen's own
   VP::Upload<VP_VIEW::Triangle> _triangles;
-  VP::File _watched;
-  // The file's version the triangles hold; none until one parsed.
-  std::optional<std::uint64_t> _parsed;
   std::vector<VP_VIEW::Triangle> _mesh; // as last parsed, written again after a rebuild
   bool _written = false;
 };

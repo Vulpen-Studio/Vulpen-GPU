@@ -1,15 +1,10 @@
 #include "runtime/Operator.h"
+#include "shared/FileParam.h"
 #include "shared/Wave.h"
 
 #include <cstddef>
-#include <cstdint>
-#include <filesystem>
-#include <format>
-#include <optional>
 #include <stdexcept>
 #include <string>
-#include <string_view>
-#include <utility>
 #include <vector>
 
 namespace {
@@ -24,32 +19,21 @@ namespace {
 // yes, scaled by volume. A file it cannot read is named in the log, and it plays nothing.
 class SoundFile final : public VP::Operator {
   void bind(VP::Bind &node) override {
-    // Named whole in the log, from the node's folder where the param's path is
-    // relative (RP02), so a file not found says where it was looked for.
-    const std::string named = node.param<std::string>("file", "");
-    const std::string file =
-        named.empty()
-            ? named
-            : (std::filesystem::path(node.folder()) / named).lexically_normal().string();
-    if (std::exchange(_file, file) != file)
-      _decoded.reset();
     const std::string loop = node.param<std::string>("loop");
     if (loop != "yes" && loop != "no")
       VP::fail("loop = {} is not yes or no", loop);
     _loop = loop == "yes";
     _volume = node.param<float>("volume");
-    _watched = _file.empty() ? VP::File{} : node.file(named);
+    _file.bind(node);
   }
 
   void cook(VP::Cook &frame) override {
-    if (_file.empty())
+    if (_file.path().empty())
       return;
-    const std::uint64_t read = frame.files().version(_watched);
-    if (_decoded != read) {
-      _decoded = read; // decoded once, whether it decodes or not, until it changes
+    if (_file.changed(frame)) {
       _at = 0;
       try {
-        _samples = wave_read(frame.files().text(_watched), _file);
+        _samples = wave_read(_file.text(frame), _file.path());
       } catch (const std::runtime_error &failure) {
         _samples.clear();
         frame.log(VP::Level::error, failure.what());
@@ -67,12 +51,9 @@ class SoundFile final : public VP::Operator {
     sound.add(_frame);
   }
 
-  std::string _file; // the param's, as an absolute path; empty for none
+  FileParam _file;
   bool _loop = false;
   float _volume = 1.0f;
-  VP::File _watched;
-  // The file's version the samples are of; none until one decoded.
-  std::optional<std::uint64_t> _decoded;
   std::vector<float> _samples; // two channels, interleaved
   std::size_t _at = 0;         // the next sample to play
   std::vector<float> _frame;   // kept, so a frame allocates nothing once grown (CPP10)

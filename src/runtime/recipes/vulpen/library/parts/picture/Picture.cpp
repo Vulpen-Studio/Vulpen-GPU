@@ -1,12 +1,11 @@
 #include "runtime/Operator.h"
+#include "shared/FileParam.h"
 #include "shared/Picture.h"
 
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <filesystem>
 #include <format>
-#include <optional>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -36,28 +35,18 @@ std::uint32_t mip_levels(std::string_view text) {
 // no other file's picture shows under its name.
 class Picture final : public VP::Operator {
   void bind(VP::Bind &node) override {
-    // Named whole in the log, from the node's folder where the param's path is
-    // relative (RP02), so a file not found says where it was looked for.
-    const std::string named = node.param<std::string>("file", "");
-    const std::string file =
-        named.empty()
-            ? named
-            : (std::filesystem::path(node.folder()) / named).lexically_normal().string();
     const std::uint32_t levels = mip_levels(node.param<std::string>("mip_levels"));
-    // Each file counts its own versions, so the last decoded says nothing of another's.
-    const bool renamed = std::exchange(_file, file) != file;
-    if (std::exchange(_mip_levels, levels) != levels || renamed)
-      _decoded.reset();
     _name = node.name();
-    _asked = _asked && !renamed;
     _picture = node.texture<glm::u8vec4>("picture");
-    _watched = _file.empty() ? VP::File{} : node.file(named);
+    _asked = !_file.bind(node) && _asked;
+    if (std::exchange(_mip_levels, levels) != levels)
+      _file.read_again();
   }
 
   void cook(VP::Cook &frame) override {
     // No file named: its picture is clear, which a reader shows as black, so it says so
     // once, with the line that names one (A02).
-    if (_file.empty()) {
+    if (_file.path().empty()) {
       if (!std::exchange(_asked, true))
         frame.log(VP::Level::warn,
                   std::format("names no file, so its picture is clear: param set {} file "
@@ -65,18 +54,16 @@ class Picture final : public VP::Operator {
                               _name));
       return clear(frame);
     }
-    const std::uint64_t read = frame.files().version(_watched);
     // Emptied, as by image clear or a change of its format, it is filled again.
     const bool emptied = !_held.empty() && frame.empty(_picture);
-    if (_decoded == read && !emptied)
+    if (!_file.changed(frame) && !emptied)
       return;
     if (emptied)
       _held.clear();
-    _decoded = read; // decoded once, whether it decodes or not, until it changes
     try {
-      const Pixels pixels = decoded(frame.files().text(_watched), _file);
+      const Pixels pixels = decoded(_file.text(frame), _file.path());
       frame.upload(_picture, pixels.rgba, pixels.size, _mip_levels);
-      _held = _file;
+      _held = _file.path();
     } catch (const std::runtime_error &failure) {
       frame.log(VP::Level::error, failure.what());
       clear(frame);
@@ -86,21 +73,18 @@ class Picture final : public VP::Operator {
   // The picture of a file no longer named goes, for one clear pixel, which samples as a
   // Texture nothing fills does.
   void clear(VP::Cook &frame) {
-    if (_held.empty() || _held == _file)
+    if (_held.empty() || _held == _file.path())
       return;
     _held.clear();
     frame.upload(_picture, std::array{glm::u8vec4(0)}, {1, 1});
   }
 
-  std::string _file; // the param's, as an absolute path; empty for none
+  FileParam _file;
   std::string _name; // its node's, for the line that names a file
   bool _asked = false; // it said that no file is named, until one is
   std::string _held; // the file whose picture it holds; empty for none
   std::uint32_t _mip_levels = 1;
   VP::Texture<glm::u8vec4> _picture;
-  VP::File _watched;
-  // The file's version the picture holds; none until one decoded.
-  std::optional<std::uint64_t> _decoded;
 };
 
 } // namespace
