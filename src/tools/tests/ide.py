@@ -133,6 +133,7 @@ copy: --live says it has one, as only a live build makes the copy's code.
 
 Usage: python3 src/tools/tests/ide.py VULPEN
 """
+import os
 import re
 import shutil
 import sys
@@ -938,19 +939,39 @@ def docks() -> dict[str, float]:
 
 def frames(going: Run, folder: Path, count: int) -> None:
     """count frames at least: a log save each, typed once the one before wrote its
-    file, as standard input brings a frame what came since the last."""
+    file, as standard input brings a frame what came since the last. Where none comes it
+    says which, whether the run ended, stood or worked, and what it said last, as a wait
+    that runs out beside other work does so by chance and may not do it again."""
     sync = folder / "frame.log"
-    for _ in range(count):
+    after = going.last
+    for at in range(count):
         going.type(f"log save {sync}")
-        end = time.monotonic() + FRAME_S
+        began, worked = time.monotonic(), worked_s(going)
         while not sync.exists():
-            if going.process.poll() is not None or time.monotonic() > end:
+            waited = time.monotonic() - began
+            if going.process.poll() is not None or waited > FRAME_S:
+                why = (f"it ended, exit {going.process.returncode}"
+                       if going.process.poll() is not None else
+                       f"none came in {waited:.0f} s, in which it used "
+                       f"{worked_s(going) - worked:.1f} s of the CPU")
                 going.process.kill()
                 going.process.wait()
-                sys.exit("ide: expected a frame to save the log, got:\n"
-                         + "\n".join(going.problems))
+                sys.exit(f"ide: expected frame {at + 1} of {count} after {after!r} to save "
+                         f"the log, but {why}; the problems it met:\n"
+                         + "\n".join(map(str, going.problems)) + "\nwhat it said last:\n"
+                         + "\n".join(going.tail()))
             time.sleep(0.01)
         sync.unlink()
+
+
+def worked_s(going: Run) -> float:
+    """The CPU time the run has used, in seconds; 0 where the system keeps no such file."""
+    stat = Path(f"/proc/{going.process.pid}/stat")
+    if not stat.exists():
+        return 0
+    # The 14th and 15th field, counted past its name, which may hold blanks.
+    fields = stat.read_text().rpartition(")")[2].split()
+    return (int(fields[11]) + int(fields[12])) / os.sysconf("SC_CLK_TCK")
 
 
 def beside(folder: Path, lines: list[str]) -> list[int]:
