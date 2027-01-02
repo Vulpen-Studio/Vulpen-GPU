@@ -1,4 +1,5 @@
 #include "baseclasses/GpuLayout.glsl"
+#include "contracts/Still.glsl"
 
 layout(local_size_x = 64) in; // each invocation every pixel this many from its own
 
@@ -22,17 +23,6 @@ vec3 filmic(vec3 light) {
                0.0, 1.0);
 }
 
-// Light as the window encodes it, sRGB, and back, as the dither strays in its steps.
-vec3 encoded(vec3 light) {
-  return mix(1.055 * pow(light, vec3(1.0 / 2.4)) - 0.055, 12.92 * light,
-             lessThanEqual(light, vec3(0.0031308)));
-}
-
-vec3 decoded(vec3 tone) {
-  return mix(pow((tone + 0.055) / 1.055, vec3(2.4)), tone / 12.92,
-             lessThanEqual(tone, vec3(0.04045)));
-}
-
 // A number from 0 to 1 a pixel, the same every frame, so a still picture stands still
 // and a replay draws it alike (C01): the PCG hash of the pixel.
 float chance(uint pixel) {
@@ -50,6 +40,7 @@ void main() {
     const vec4 color = sample_linear(pass.picture, (vec2(pixel) + 0.5) / vec2(size));
     const vec3 light = filmic(max(color.rgb, vec3(0.0)) * pass.exposure);
     const float stray = (chance(i) - 0.5) * pass.dither / steps;
+    // Light as the window encodes it, and back, as the dither strays in its steps.
     const vec3 tone = clamp(encoded(light) + stray, 0.0, 1.0);
     store_rgba16f(pass.canvas, pixel, vec4(decoded(tone), color.a));
   }
