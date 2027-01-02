@@ -4,13 +4,13 @@
 #include "shared/Connections.h"
 #include "shared/HandOn.h"
 #include "shared/Ini.h"
+#include "shared/IniFile.h"
 #include "shared/Words.h"
 
 #include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <filesystem>
 #include <format>
 #include <optional>
 #include <span>
@@ -127,32 +127,18 @@ class Keys final : public VP::Operator {
     _name = node.name();
     _view = node.view_name();
     _start = node.param<std::string>("focus", "");
-    // The app's keymap, from the folder of the node's view, as the ide keeps its own
-    // (RV07); with none, keymap.ini in the node's folder.
-    const std::filesystem::path keymap =
-        node.sets("keymap")
-            ? node.view().file.parent_path() / node.param<std::string>("keymap")
-            : std::filesystem::path(keymap_file);
-    _keymap_name = keymap.filename().string();
-    _keymap = node.file(keymap.string());
+    _keymap.bind(node, "keymap", keymap_file);
     _typed = &node.output<VP_VIEW::Typed>(typed_port);
   }
 
   // The events go first, so a node stopped by its keymap hands on none again.
   void cook(VP::Cook &frame) override {
     _typed->events.clear();
-    const std::string_view keymap = frame.files().text(_keymap);
-    if (!_read || keymap != *_read) {
-      try {
-        _chords = chords_of(keymap, frame.input(), _keymap_name);
-      } catch (const std::runtime_error &mistake) {
-        if (!_read)
-          throw;
-        frame.log(VP::Level::error,
-                  std::format("{}; the keys stay as they were", mistake.what()));
-      }
-      _read.emplace(keymap);
-    }
+    const std::string mistake = _keymap.read(frame.files(), [&](std::string_view keymap) {
+      _chords = chords_of(keymap, frame.input(), _keymap.name());
+    });
+    if (!mistake.empty())
+      frame.log(VP::Level::error, std::format("{}; the keys stay as they were", mistake));
     give_focus(frame);
     const std::span<const VP::Event> events = frame.input().events();
     _waiting.insert(_waiting.end(), events.begin(), events.end());
@@ -278,9 +264,7 @@ class Keys final : public VP::Operator {
   std::string _start;               // the node its focus param names, if set
   bool _started = false;            // whether the param gave the focus yet
   std::optional<std::string> _next; // the node a focus line gave, for the next frame
-  VP::File _keymap;
-  std::string _keymap_name;         // as a mistake in it names it
-  std::optional<std::string> _read; // the keymap read last
+  IniFile _keymap;                  // the app's, else keymap.ini in the node's folder
   std::vector<Chord> _chords;
   Held _held = 0;                  // the modifiers down now
   std::vector<std::string> _chorded; // the keys down whose chord ran, till they go up

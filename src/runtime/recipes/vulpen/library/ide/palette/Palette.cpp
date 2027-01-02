@@ -1,6 +1,7 @@
 #include "contracts/Palette.h"
 #include "runtime/Operator.h"
 #include "shared/Ini.h"
+#include "shared/IniFile.h"
 
 #include <algorithm>
 #include <array>
@@ -82,30 +83,22 @@ Colors colors_of(std::string_view theme) {
 // to change does.
 class Palette final : public VP::Operator {
   void bind(VP::Bind &node) override {
-    _theme = node.file(theme_file);
+    _theme.bind(node, theme_file);
     _palette = node.upload<glm::vec4>("palette", roles);
   }
   // Written every frame, as it is a few bytes, so a buffer made anew for a connection
   // holds the colors too.
   void cook(VP::Cook &frame) override {
-    const std::string_view theme = frame.files().text(_theme);
-    if (!_read || theme != *_read) {
-      try {
-        _colors = colors_of(theme);
-      } catch (const std::runtime_error &mistake) {
-        if (!_read)
-          throw;
-        frame.log(VP::Level::error,
-                  std::format("{}; the colors stay as they were", mistake.what()));
-      }
-      _read.emplace(theme);
-    }
+    const std::string mistake = _theme.read(
+        frame.files(), [&](std::string_view theme) { _colors = colors_of(theme); });
+    if (!mistake.empty())
+      frame.log(VP::Level::error,
+                std::format("{}; the colors stay as they were", mistake));
     std::ranges::copy(_colors, frame.write(_palette).begin());
   }
 
-  VP::File _theme;
+  IniFile _theme;
   VP::Upload<glm::vec4> _palette;
-  std::optional<std::string> _read; // the theme read last
   Colors _colors{};
 };
 

@@ -12,6 +12,7 @@
 #include "runtime/View.h"
 #include "shared/Connections.h"
 #include "shared/Fields.h"
+#include "shared/IniFile.h"
 #include "shared/Links.h"
 #include "shared/Paths.h"
 #include "shared/Presented.h"
@@ -131,14 +132,7 @@ class Menus final : public VP::Operator {
     _view = node.view_name();
     _line = node.param<std::string>("line", "");
     _shows = node.param<std::string>("shows", "");
-    // The app's file of menu lines, from the folder of the node's view, as the ide keeps
-    // its own (RV07); with none, menu.ini in the node's folder.
-    const std::filesystem::path file =
-        node.sets("file")
-            ? node.view().file.parent_path() / node.param<std::string>("file")
-            : std::filesystem::path(menu_file);
-    _file_name = file.filename().string();
-    _file = node.file(file.string());
+    _file.bind(node, "file", menu_file);
     _typed = &node.input<VP_VIEW::Typed>("typed");
     const VP::View &view = node.view();
     _area = connected(view, _name, "area") ? &node.input<VP_VIEW::Rect>("area") : nullptr;
@@ -205,19 +199,13 @@ class Menus final : public VP::Operator {
   // As it changed, or for a line before the first frame, as a script's. A mistake in the
   // first reading is thrown; one after it waits for the next cook to say.
   void read(VP::FilePort &files) {
-    const std::string_view text = files.text(_file);
-    if (_read && text == *_read)
-      return;
-    try {
-      _lines = lines_of(text, _file_name);
+    std::string mistake = _file.read(files, [&](std::string_view text) {
+      _lines = lines_of(text, _file.name());
       _found.assign(_lines.size(), {});
       _written = false;
-    } catch (const std::runtime_error &mistake) {
-      if (!_read)
-        throw;
-      _mistake = mistake.what();
-    }
-    _read.emplace(text);
+    });
+    if (!mistake.empty())
+      _mistake = std::move(mistake);
   }
 
   // Shown at the corner given, its first column only, or none.
@@ -900,7 +888,7 @@ class Menus final : public VP::Operator {
           "menu press takes a section, the words of one of its lines that names what it "
           "is for and wants no word more, for and names, as menu press file remove for "
           "./notes.txt; {} gives {}",
-          _file_name,
+          _file.name(),
           sections());
     _subjects = std::move(names);
     hand(call, *line, std::nullopt);
@@ -941,7 +929,7 @@ class Menus final : public VP::Operator {
       if (std::ranges::none_of(_lines,
                                [&](const Line &line) { return line.section == section; }))
         VP::fail("no section of {} is named {}; it gives {}",
-                 _file_name,
+                 _file.name(),
                  section,
                  this->sections());
     std::string opened = "opened the menu of";
@@ -976,9 +964,7 @@ class Menus final : public VP::Operator {
   std::string _view;  // the view it runs in, where the panel it shows is
   std::string _line;  // the node whose line a begun one is typed into; none for none
   std::string _shows; // the panel holding it, or a node it holds; none for none
-  VP::File _file;
-  std::string _file_name;           // as a mistake in it names it
-  std::optional<std::string> _read; // the file read last
+  IniFile _file;      // the app's menu lines, else menu.ini in the node's folder
   std::vector<Line> _lines;
   const VP_VIEW::Typed *_typed = nullptr;
   const VP_VIEW::Terminals *_terminals =
