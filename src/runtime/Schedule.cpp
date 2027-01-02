@@ -1676,8 +1676,7 @@ void Schedule::log(Level level,
 }
 
 const Held *Schedule::held(std::string_view name) const {
-  const auto found = std::ranges::find(_objects, name, &Held::name);
-  return found == _objects.end() ? nullptr : &*found;
+  return found_in(_objects, name, &Held::name);
 }
 
 // In the view's order, as a scan of it finds them.

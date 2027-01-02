@@ -269,10 +269,9 @@ class Panes final : public VP::Operator {
                        return std::ranges::find(_closed, view) != _closed.end();
                      }) > 0;
     const auto holding = [&](std::string_view view) {
-      const auto found = std::ranges::find_if(decks, [&](const Held &deck) {
+      return VP::found_in(decks, [&](const Held &deck) {
         return std::ranges::find(deck.views, view) != deck.views.end();
       });
-      return found == decks.end() ? nullptr : &*found;
     };
     Held *const before = holding(_previous);
     Held &active = before ? *before : decks.front();

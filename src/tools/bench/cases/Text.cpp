@@ -9,9 +9,10 @@
 #include <string_view>
 #include <vector>
 
-// runtime/Text.h: the text helpers every engine file reads with. The engine makes
-// number_in for uint32_t, size_t and float, and joined for vectors and spans of strings
-// and of views, an array of views and a transform_view of usages, all the one loop.
+// runtime/Text.h: the helpers every engine file reads with, and found_in for a range. The
+// engine makes number_in for uint32_t, size_t and float, and joined for vectors and spans
+// of strings and of views, an array of views and a transform_view of usages, all the one
+// loop.
 
 namespace VP::bench {
 
@@ -41,6 +42,11 @@ std::vector<std::string_view> rows_as_said(std::string_view text) {
 std::vector<std::string_view> views_of(const std::vector<std::string> &names) {
   return {names.begin(), names.end()};
 }
+
+// One looked up by its name, as the engine's own are.
+struct Named {
+  std::string name;
+};
 
 } // namespace
 
@@ -118,6 +124,34 @@ void cases(Bench &bench) {
                 }
                 parts.push_back(text);
                 return std::ranges::equal(parts, names);
+              });
+
+  bench.holds("Text.h/found_in",
+              "the first whose member is the value, none for a value it holds not",
+              [](const std::vector<std::string> &names, std::string_view other) {
+                std::vector<Named> held;
+                for (const std::string &name : names)
+                  held.push_back({name});
+                const auto first_named = [&](std::string_view name) -> const Named * {
+                  const auto first = std::ranges::find(names, name);
+                  return first == names.end()
+                             ? nullptr
+                             : &held[static_cast<std::size_t>(first - names.begin())];
+                };
+                return found_in(held, other, &Named::name) == first_named(other) &&
+                       std::ranges::all_of(names, [&](const std::string &name) {
+                         return found_in(held, name, &Named::name) == first_named(name);
+                       });
+              });
+  bench.holds("Text.h/found_in",
+              "by a test, the first it fits, none where it fits none",
+              [](const std::vector<std::string> &names, std::string_view other) {
+                const auto longer = [&](const std::string &name) {
+                  return name.size() > other.size();
+                };
+                const auto first = std::ranges::find_if(names, longer);
+                const std::string *const found = found_in(names, longer);
+                return first == names.end() ? found == nullptr : found == &*first;
               });
 
   bench.sweep("Text.h/rows_in", rows_in, domain::FileText{});

@@ -657,13 +657,11 @@ class Desks final : public VP::Operator {
   }
 
   const Desk *desk_for(std::string_view view) const {
-    const auto found = std::ranges::find(_desks, view, &Desk::view);
-    return found == _desks.end() ? nullptr : &*found;
+    return VP::found_in(_desks, view, &Desk::view);
   }
 
   Desk *desk_named(std::string_view name) {
-    const auto found = std::ranges::find(_desks, name, &Desk::name);
-    return found == _desks.end() ? nullptr : &*found;
+    return VP::found_in(_desks, name, &Desk::name);
   }
 
   // Where a desk joins the others: the panel the seat param names while the view holds

@@ -87,8 +87,7 @@ const VP::Connection *feeding(const VP::View &view, std::string_view node) {
 }
 
 const VP::Connection *named(const VP::View &view, std::string_view name) {
-  const auto found = std::ranges::find(view.connections, name, &VP::Connection::name);
-  return found == view.connections.end() ? nullptr : &*found;
+  return VP::found_in(view.connections, name, &VP::Connection::name);
 }
 
 // A dock's split as the view the lines so far left holds it, as written, its dock's

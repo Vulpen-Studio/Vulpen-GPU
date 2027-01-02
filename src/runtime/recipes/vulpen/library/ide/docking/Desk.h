@@ -515,10 +515,9 @@ struct Desk {
     std::vector<std::string> room;
     for (const VP::Endpoint &to : content.area)
       room.push_back(to.node);
-    const auto found = std::ranges::find_if(view.nodes, [&](const VP::Node &node) {
+    return VP::found_in(view.nodes, [&](const VP::Node &node) {
       return node.recipe == recipe && owns(node.name) && reaches(view, room, node.name);
     });
-    return found == view.nodes.end() ? nullptr : &*found;
   }
 
   // The tabs of an output panel's content: the views its deck holds, then, in the other

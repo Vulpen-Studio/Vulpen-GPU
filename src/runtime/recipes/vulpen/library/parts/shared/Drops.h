@@ -46,8 +46,7 @@ struct Copy {
   std::vector<VP::Connection> connections;
 
   const Inner *find(std::string_view name) const {
-    const auto found = std::ranges::find(nodes, name, &Inner::name);
-    return found == nodes.end() ? nullptr : &*found;
+    return VP::found_in(nodes, name, &Inner::name);
   }
 };
 

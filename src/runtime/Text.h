@@ -4,6 +4,7 @@
 #include <charconv>
 #include <cmath>
 #include <cstddef>
+#include <iterator>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -12,9 +13,9 @@
 #include <utility>
 #include <vector>
 
-// The small text helpers the engine's files share, each written once (C02, C06): what
-// manifests, kept files and lines are read with, and what an error lists names with. At
-// the bottom of the include map, it includes nothing of ours.
+// The small helpers the engine's files share, each written once (C02, C06): what
+// manifests, kept files and lines are read with, what an error lists names with, and the
+// one found in a range. At the bottom of the include map, it includes nothing of ours.
 namespace VP {
 
 // "And he was clothed with a vesture dipped in blood: and his name is called The Word of
@@ -114,6 +115,21 @@ std::string joined(const Names &names, std::string_view between = ", ") {
   for (const auto &name : names) // a view of names may make each as it is read
     text.append(std::exchange(first, false) ? "" : between).append(name);
   return text;
+}
+
+// The one of a range whose member is the value, as a pointer that lasts as long as the
+// range does; none where it holds none. One call for the find, its test against the end
+// and the address, which a function looking one up by its name wrote out each time.
+template <class Range, class Value, class Member>
+auto found_in(Range &range, const Value &value, Member member) {
+  const auto found = std::ranges::find(range, value, member);
+  return found == std::ranges::end(range) ? nullptr : &*found;
+}
+
+// The first of a range the test fits, likewise.
+template <class Range, class Fits> auto found_in(Range &range, Fits fits) {
+  const auto found = std::ranges::find_if(range, fits);
+  return found == std::ranges::end(range) ? nullptr : &*found;
 }
 
 // A text's rows, the empty ones too, so counting them numbers each as an editor does,

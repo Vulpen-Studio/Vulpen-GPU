@@ -1,5 +1,9 @@
 # The rows of src/runtime/Text.h, a call each (src/tools/bench/bench.py).
 
+## Text.h/found_in
+holds: by a test, the first it fits, none where it fits none, over 227 rows
+holds: the first whose member is the value, none for a value it holds not, over 227 rows
+
 ## Text.h/joined<span<const string>>
 holds: as joined<vector<string>>, over 228 rows
 

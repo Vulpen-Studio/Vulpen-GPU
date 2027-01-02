@@ -153,8 +153,7 @@ public:
   Tab *of(std::size_t chat) {
     if (chat == 0)
       return nullptr;
-    const auto found = std::ranges::find(_kept, chat, &Tab::chat);
-    return found == _kept.end() ? nullptr : &*found;
+    return VP::found_in(_kept, chat, &Tab::chat);
   }
 
   // The conversations it holds a tab of, as its chats param named them when its tabs

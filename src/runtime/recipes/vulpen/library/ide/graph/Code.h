@@ -188,9 +188,8 @@ constexpr auto count_words = std::to_array<CountWord>(
 // 1024: which of count_words, none for what is no count, and the value.
 std::pair<const CountWord *, std::string_view> count_said(std::string_view said) {
   const std::size_t blank = std::min(said.find(' '), said.size());
-  const auto word =
-      std::ranges::find(count_words, said.substr(0, blank), &CountWord::word);
-  return {word == count_words.end() ? nullptr : &*word, VP::trim(said.substr(blank))};
+  return {VP::found_in(count_words, said.substr(0, blank), &CountWord::word),
+          VP::trim(said.substr(blank))};
 }
 
 // The numbers the runs of a count get, each its own, the last one less than the count; of

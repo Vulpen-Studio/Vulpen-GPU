@@ -190,8 +190,7 @@ inline constexpr std::string_view stored_format = "R8G8B8A8_UNORM";
 inline constexpr std::string_view window_format = "R8G8B8A8_SRGB";
 
 inline const PixelFormat *pixel_format(std::string_view name) {
-  const auto found = std::ranges::find(pixel_formats, name, &PixelFormat::name);
-  return found == pixel_formats.end() ? nullptr : &*found;
+  return found_in(pixel_formats, name, &PixelFormat::name);
 }
 
 // The format the node's image word gives its port, or fallback where it gives none; null
@@ -488,12 +487,10 @@ struct Bound {
     return shaders.at(static_cast<std::size_t>(named - shaders_named.begin()));
   }
   const Field *field(std::string_view name) const {
-    const auto found = std::ranges::find(fields, name, &Field::name);
-    return found == fields.end() ? nullptr : &*found;
+    return found_in(fields, name, &Field::name);
   }
   const Written *upload(std::string_view port) const {
-    const auto found = std::ranges::find(uploads, port, &Written::port);
-    return found == uploads.end() ? nullptr : &*found;
+    return found_in(uploads, port, &Written::port);
   }
   bool uploads_to(std::string_view port) const {
     return upload(port) != nullptr;
@@ -527,10 +524,9 @@ inline const std::string *saved_after_build(const Bound &bound) {
       return &bound.shaders_named[at];
   if (!bound.module_built)
     return nullptr;
-  const auto cpp = std::ranges::find_if(bound.node->files, [&](const std::string &file) {
+  return found_in(bound.node->files, [&](const std::string &file) {
     return file.ends_with(".cpp") && saved_after(file, *bound.module_built);
   });
-  return cpp == bound.node->files.end() ? nullptr : &*cpp;
 }
 
 inline bool saved_since_built(const Bound &bound) {

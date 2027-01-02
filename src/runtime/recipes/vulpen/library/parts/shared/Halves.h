@@ -500,8 +500,7 @@ constexpr std::array<std::pair<float, float>, 2> whole_place{
     {{0.0f, 1.0f}, {0.0f, 1.0f}}};
 
 inline const Spot *spot_of(const Spots &spots, std::string_view split) {
-  const auto found = std::ranges::find(spots, split, &Spot::split);
-  return found == spots.end() ? nullptr : &*found;
+  return VP::found_in(spots, split, &Spot::split);
 }
 
 // The splits whose seam lies elsewhere than before, as a line or a push moved it, or the
