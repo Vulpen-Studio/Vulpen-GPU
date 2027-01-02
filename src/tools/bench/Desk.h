@@ -428,9 +428,12 @@ private:
       replaced(text, "{view}", view);
       Kind &kind = all.emplace_back(name);
       std::istringstream lines(text);
-      for (std::string line; std::getline(lines, line);)
+      for (std::string line; std::getline(lines, line);) {
+        if (line.ends_with('\r')) // as git checks a text out on Windows
+          line.pop_back();
         if (!line.empty() && !line.starts_with('#'))
           kind.lines.push_back(line);
+      }
     }
     return all;
   }

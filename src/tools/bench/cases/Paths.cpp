@@ -152,13 +152,11 @@ void cases(Bench &bench) {
 
   // A folder in a folder, and one linked, whose own files stay.
   bench.check("Paths.h/remove_all", [](Rows &rows) {
+    if (!links(rows))
+      return;
     const std::filesystem::path root = planted_tree(rows);
     Watched files;
-    std::error_code failed;
-    std::filesystem::create_directory_symlink(
-        root / "library", root / "projects/a/lent", failed);
-    if (failed)
-      throw std::runtime_error("no link to a folder can be made here");
+    std::filesystem::create_directory_symlink(root / "library", root / "projects/a/lent");
     remove_all(files, root / "projects/a");
     rows.row(std::format(
         "projects/a, a link to library in it -> projects/a {}, library {}",

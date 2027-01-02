@@ -254,7 +254,7 @@ void cases(Bench &bench) {
   // leads to: the canaries outside stay whole. Before, each walked into the link, and the
   // prune and the remove in the trash deleted what it reached, with no line and no undo
   // (F-235).
-  bench.check("Files.cpp/Files::remove", [](Rows &rows) {
+  bench.check("Files.cpp/Files::remove, a link to a folder", [](Rows &rows) {
     Framed frame(rows);
     const std::filesystem::path old =
         frame.project / ".vulpen" / "trash" / "20261101T000000Z";
