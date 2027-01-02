@@ -1405,13 +1405,15 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     if (std::exchange(_greets, false) && !_greeting.empty())
       greet(frame);
     // A line typed in a conversation's tab the frame before waits for its answer there,
-    // and one typed in another terminal there.
+    // and one typed in another terminal there: one before this in the chain is asked,
+    // and one after it, which this is not handed, said so as its line was typed.
     Tab *const answered = _rows.pending.empty() ? nullptr : &_kept_tabs.shown();
     const bool elsewhere =
-        _terminals &&
-        std::ranges::any_of(*_terminals, [&](const VP_VIEW::Terminal *each) {
-          return each != this && each->answers(_frame);
-        });
+        _answered_after == _frame ||
+        (_terminals &&
+         std::ranges::any_of(*_terminals, [&](const VP_VIEW::Terminal *each) {
+           return each != this && each->answers(_frame);
+         }));
     for (const VP::Logged &line : frame.commands().log()) {
       if (ours(view_of, line))
         route(view, line, answered, elsewhere);
@@ -3905,6 +3907,10 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
       _rows.pending.push_back({.row = _rows.dropped + _rows.scrollback.size()});
       _rows.pending_frame = _frame;
       _answered_in = _frame + 1;
+      if (_terminals)
+        for (VP_VIEW::Terminal *const each : *_terminals)
+          if (each != this)
+            each->answers_after(_answered_in);
     }
     if (_rows.wrapped_to > 0)
       wrap_row(
@@ -5874,6 +5880,10 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     return _answered_in == frame;
   }
 
+  void answers_after(std::uint64_t frame) override {
+    _answered_after = frame;
+  }
+
   std::string new_chat_line() const override {
     return _sticky.empty() || _starts.empty()
                ? std::string()
@@ -6186,6 +6196,8 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   bool _unheld = false;
   // The frame whose log answers the line typed here last, which then shows here alone.
   std::uint64_t _answered_in = 0;
+  // And the frame a terminal after this one in the chain said its line's answer comes in.
+  std::optional<std::uint64_t> _answered_after;
   // The conversations whose claude asks the person, as type asks names them.
   std::vector<std::size_t> _asking;
   std::vector<std::size_t> _working; // whose tabs turn their #, as type wait named them

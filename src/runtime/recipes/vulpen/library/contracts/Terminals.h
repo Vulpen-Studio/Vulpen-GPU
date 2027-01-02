@@ -102,6 +102,10 @@ public:
   // command-line: the docking part's rules for terminals hold for the panels of that
   // kind (RV07).
   virtual std::string_view kind() const = 0;
+  // Told by a terminal after this one in the chain as a line is typed there: its answer
+  // comes in that frame's log. A terminal is handed those before it alone, so it asks
+  // them by answers and hears of the ones after it here.
+  virtual void answers_after(std::uint64_t) {}
 
 protected:
   ~Terminal() = default;
