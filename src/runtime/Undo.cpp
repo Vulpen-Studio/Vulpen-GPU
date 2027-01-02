@@ -726,8 +726,7 @@ FilePort &Undo::files() {
 }
 
 std::size_t Undo::done(std::string_view view) const {
-  return static_cast<std::size_t>(
-      std::ranges::count_if(_done, [&](const Step &step) { return step.view == view; }));
+  return static_cast<std::size_t>(std::ranges::count(_done, view, &Step::view));
 }
 
 namespace {
@@ -941,10 +940,10 @@ void Undo::check_others(const Step &step, bool again) const {
   }
   if (!first)
     return;
-  const auto runs = 1 + std::ranges::count_if(
-                            steps.begin() + (first - steps.data()) + 1,
-                            steps.end(),
-                            [&](const Step &later) { return later.view == first->view; });
+  const auto runs = 1 + std::ranges::count(steps.begin() + (first - steps.data()) + 1,
+                                           steps.end(),
+                                           first->view,
+                                           &Step::view);
   const Step &later = again ? step : *first;
   const Step &earlier = again ? *first : step;
   fail("{}, which undo {}; `{}: {}`{} {} first; nothing changed",
@@ -1076,8 +1075,7 @@ void Undo::take_back(Call &call,
   _joined.reset();
   _step.reset();
   std::vector<Step> &from = again ? _undone : _done;
-  const auto last = std::ranges::find_if(
-      from.rbegin(), from.rend(), [&](const Step &step) { return step.view == view; });
+  const auto last = std::ranges::find(from.rbegin(), from.rend(), view, &Step::view);
   if (last == from.rend())
     nothing(view, again, file);
   const auto at = std::prev(last.base());
