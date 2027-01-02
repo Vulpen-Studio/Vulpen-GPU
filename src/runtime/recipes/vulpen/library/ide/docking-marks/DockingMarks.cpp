@@ -307,9 +307,12 @@ class DockingMarks final : public VP::Operator {
     Labels written{frame.write(_labels),
                    frame.write(_characters),
                    static_cast<float>(_font->font.cell.x)};
+    // In whole numbers with a sign: the strip of a panel lower than a row of text, as a
+    // zoom in leaves a low one, is lower than the cell, and its mark's middle still is
+    // the strip's.
     const auto mark = [&](const VP_VIEW::Rect &at, std::string_view text) {
       if (at.extent.x > 0)
-        written.add({.offset = at.offset + glm::ivec2((at.extent - cell) / 2u),
+        written.add({.offset = at.offset + (glm::ivec2(at.extent) - glm::ivec2(cell)) / 2,
                      .extent = cell,
                      .role = VP_VIEW::contains(at, _pointed->at)
                                  ? VP_VIEW::role("text")
