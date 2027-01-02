@@ -56,6 +56,15 @@ yes, panes to add -> 1 ["ide: param set ide.deck holds p1,p2", "ide: node add id
 yes, the pictures interacting -> 1 []
 yes, the pictures not interacting -> 1 ["ide: param set ide.p1-pane.image interact yes", "ide: param set ide.p2-pane.image interact yes"]; 2 []
 
+## Panes.cpp/Panes::list_buttons
+after ide: param set ide.p2-pane.still hold yes -> interact > ide: param set ide.panes interact yes, toggles; hold > ide: param unset ide.p2-pane.still hold, current, toggles
+after ide: param unset ide.p2-pane.still hold -> interact > ide: param set ide.panes interact yes, toggles; hold > ide: param set ide.p2-pane.still hold yes, toggles
+no view hosted -> interact > ide: param set ide.panes interact yes, toggles
+p1's frame held, p2 presented -> interact > ide: param set ide.panes interact yes, toggles; hold > ide: param set ide.p2-pane.still hold yes, toggles
+p2 presented, nothing held -> interact > ide: param set ide.panes interact yes, toggles; hold > ide: param set ide.p2-pane.still hold yes, toggles
+p2's frame held -> interact > ide: param set ide.panes interact yes, toggles; hold > ide: param unset ide.p2-pane.still hold, current, toggles
+p2's frame held, no hold param -> interact > ide: param set ide.panes interact yes, toggles
+
 ## Panes.cpp/Panes::place
 a connection to another port of the panes, and to another node's typed, ahead of the keys' -> 1 ["ide: node add ide.p2-pane recipe=still-image", "ide: node move ide.p2-pane ide.p1-pane", "ide: connect p2-pane-room ide.deck.p2 ide.p2-pane.image.area ide.p2-pane.still.area", "ide: connect typed ide.keys.typed ide.p2-pane.image.typed ide.p2-pane.still.typed"]; 2 []
 a pane of a view no line hosts -> 1 ["ide: node remove keep ide.p2-pane"]; 2 []

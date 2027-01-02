@@ -12,11 +12,12 @@
 #include <utility>
 #include <vector>
 
-// The library's parts/still: a frame of its picture held still. Space, while its host
-// has the focus, or a double click in its area, holds the frame and either again lets it
-// go; its host is its host param, or the node its held reaches. The frame stays held
-// while what wrote it writes the picture, through its connection going and coming back;
-// a change of the window's size lets go. Its shader copies only the frame a hold begins.
+// The library's parts/still: a frame of its picture held still, while its hold param says
+// yes. Space, while its host has the focus, or a double click in its area, sends the line
+// that sets it and either again the one that unsets it; its host is its host param, or
+// the node its held reaches. The frame stays held while what wrote it writes the picture,
+// through its connection going and coming back; another writer's picture, or a window of
+// another size, is held from its first frame. Its shader copies only the frame it shoots.
 
 namespace VP::bench {
 
@@ -49,33 +50,46 @@ Event click(std::uint32_t presses) {
 struct Framed {
   Running<Still> node;
   FakeInput input;
+  FakeCommands commands;
 
   explicit Framed(Params params = {}, bool reaches = true) : node(std::move(params)) {
     node.bind.node_name = "still";
+    node.bind.view_named = "ide";
     node.bind.in_view.connections = {connection("win", "out", "still", "picture")};
     if (reaches)
       node.bind.in_view.connections.push_back(
           connection("still", "held", "img", "picture"));
     node.bound();
     node.cook.input_port = &input;
+    node.cook.command_port = &commands;
     node.cook.pass.resize(sizeof(std::uint32_t));
     node.cook.size = {640, 360};
     node.port<VP_VIEW::Rect>("area") = {.offset = {0, 0}, .extent = {100, 50}};
     node.port<VP_VIEW::Typed>("typed").focus = "img";
   }
   // A frame with these events, the keys the host's: whether it holds, whether its shader
-  // copies, and whether it reads the picture.
+  // copies, whether it reads the picture, and what it sent.
   std::string cooked(std::vector<Event> events) {
     node.port<VP_VIEW::Typed>("typed").events = events;
     input.given = std::move(events);
     node.cook.unread_ports.clear();
+    commands.sent.clear();
     node.cooked();
     std::uint32_t shoot = 0;
     std::memcpy(&shoot, node.cook.pass.data(), sizeof shoot);
-    return std::format("holds {}, shoots {}, unread {}",
+    std::string sent;
+    for (const std::string &line : commands.sent)
+      sent += std::format(", sent {}", line);
+    return std::format("holds {}, shoots {}, unread {}{}",
                        node.port<VP_VIEW::Still>("still").holds,
                        shoot,
-                       node.cook.unread_ports.empty() ? "none" : "picture");
+                       node.cook.unread_ports.empty() ? "none" : "picture",
+                       sent);
+  }
+  // Bound anew with this hold param, as a line that sets it does; empty for none.
+  void held(const std::string &hold) {
+    node.bind.params = hold.empty() ? Params{} : Params{{"hold", hold}};
+    node.bound();
   }
 };
 
@@ -106,6 +120,13 @@ void cases(Bench &bench) {
         } catch (...) {
           rows.row(std::format("{} -> {}", what, thrown()));
         }
+      }
+    for (const std::string_view hold : {"yes", "no", "maybe"})
+      try {
+        Framed frame({{"hold", std::string(hold)}});
+        rows.row(std::format("hold {} -> {}", hold, frame.cooked({})));
+      } catch (...) {
+        rows.row(std::format("hold {} -> {}", hold, thrown()));
       }
   });
 
@@ -147,6 +168,22 @@ void cases(Bench &bench) {
     view.connections.insert(view.connections.begin(),
                             connection("win", "out", "still", "picture"));
     step({}, "win writes it once more");
+    // The param set and unset by a line, as the button of a bar sends it, and by what the
+    // still itself sent, which changes nothing it did already.
+    Framed lined;
+    const auto line = [&](const std::string &hold, std::string_view what) {
+      lined.held(hold);
+      const std::string first = lined.cooked({}); // in order, as arguments have none
+      rows.row(std::format("{} -> {}; {}", what, first, lined.cooked({})));
+    };
+    line("yes", "hold set by a line, two frames");
+    line("yes", "bound anew while held");
+    line("", "hold unset by a line");
+    rows.row("space, then the line it sent -> " + lined.cooked({key(true), key(false)}));
+    line("yes", "the line taken");
+    rows.row("space again, then the line it sent -> " +
+             lined.cooked({key(true), key(false)}));
+    line("", "that line taken");
   });
 }
 

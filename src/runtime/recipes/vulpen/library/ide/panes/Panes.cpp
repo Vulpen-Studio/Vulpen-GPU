@@ -31,6 +31,9 @@ constexpr std::string_view room_suffix = "-room";
 // Its param, and its pane's picture's, that hands a view's pane the pointer to work in it
 // as perform mode would, its button named for it, as a param's is.
 constexpr std::string_view interact_param = "interact";
+// Its param that names the node inside a pane that holds a frame of its picture, and that
+// node's own, yes while it does, as the still part has it, which the button turns.
+constexpr std::string_view hold_param = "hold";
 
 // A port of a node inside a pane, as its params name them, as image.area: the node, and
 // the port.
@@ -73,17 +76,9 @@ class Panes final : public VP::Operator {
     const std::string interact = node.param<std::string>(interact_param, "no");
     check_word(interact_param, interact, {"yes", "no"});
     _interact = interact == "yes";
-    // The param is its own, so a change rebinds the node: the button is written here.
-    node.output<VP_VIEW::Items>("buttons") = {
-        {.label = std::string(interact_param),
-         .command = std::format("{}: param {} {} {}{}",
-                                _view,
-                                _interact ? "unset" : "set",
-                                _name,
-                                interact_param,
-                                _interact ? "" : " yes"),
-         .current = _interact,
-         .toggles = true}};
+    _hold = node.param<std::string>(hold_param, "");
+    _buttons = &node.output<VP_VIEW::Items>("buttons");
+    *_buttons = {button(interact_param, _name, _interact)};
     _dirty = true; // a rebuild may have moved a view to another deck
   }
 
@@ -140,6 +135,7 @@ class Panes final : public VP::Operator {
     }
     if (!std::exchange(_dirty, false))
       return;
+    list_buttons(*frame.view(_view));
     VP::CommandPort &commands = frame.commands();
     present_next(commands, *frame.view(_view));
     hold(commands, *frame.view(_view));
@@ -148,6 +144,36 @@ class Panes final : public VP::Operator {
     place(commands, *frame.view(_view));
     connect(commands, *frame.view(_view));
     interact(commands, *frame.view(_view));
+  }
+
+  // The button that turns a param of a node on or off, lit while it is on.
+  VP_VIEW::Item button(std::string_view param, std::string_view node, bool on) const {
+    return {.label = std::string(param),
+            .command = std::format("{}: param {} {} {}{}",
+                                   _view,
+                                   on ? "unset" : "set",
+                                   node,
+                                   param,
+                                   on ? "" : " yes"),
+            .current = on,
+            .toggles = true};
+  }
+
+  // Its own, and hold, of the pane that shows the view presented, lit while that pane
+  // holds a frame still, so a picture that stands says why and a press lets it go; none
+  // while no pane shows one.
+  void list_buttons(const VP::View &own) {
+    _buttons->resize(1);
+    if (_hold.empty() || _selected.empty())
+      return;
+    for (const Pane &pane : panes_in(own))
+      if (const VP::Node *const node = own.node(pane.node);
+          node && pane.view == _selected) {
+        const std::string_view held =
+            param_value(*node, std::format("{}.{}", _hold, hold_param));
+        _buttons->push_back(
+            button(hold_param, std::format("{}.{}", pane.node, _hold), held == "yes"));
+      }
   }
 
   // What of its view the panes, their rooms and the windows follow, as text: its decks'
@@ -486,6 +512,8 @@ class Panes final : public VP::Operator {
   std::vector<std::string> _rooms;    // the ports inside a pane its room reaches
   std::vector<std::string> _keys;     // and the keys part's typed
   std::vector<std::string> _pictures; // and its view's window
+  std::string _hold;                  // the node inside a pane that holds a frame
+  VP_VIEW::Items *_buttons = nullptr;
   std::vector<std::string> _hosted;   // the views hosted, as the frame before found them
   std::vector<std::string> _closed;   // those closed since the frame before
   std::vector<std::string> _joining;  // those hosted or presented since, which may join

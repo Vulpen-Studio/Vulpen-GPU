@@ -187,8 +187,9 @@ param  = fresh=graph.relations.folder
 # pans. With interact off, a drag moves the project's window and the wheel zooms it, as
 # in the graph. Either way, while the pane has the focus, h brings it home and space, as
 # a double click on it, holds the frame it shows, to look at while the project goes on,
-# and again lets it go; each pane keeps its own, through a switch to another tab and
-# back, a move of its panel, and perform mode, which shows the project itself.
+# and again lets it go, as a press on the hold button under it does, lit meanwhile; each
+# pane keeps its own, through a switch to another tab and back, a move of its panel, and
+# perform mode, which shows the project itself.
 [node "ide.panes"]
 recipe = panes
 param  = to=ide.screen.picture
@@ -196,6 +197,7 @@ param  = pane=still-image
 param  = rooms=image.area,still.area
 param  = keys=image.typed,still.typed
 param  = pictures=image.picture,still.picture
+param  = hold=still
 param  = interact=yes
 
 # The room below the menubar: the panel the desks sit in, with no strip, so a panel with

@@ -63,6 +63,7 @@ struct Setup {
   std::vector<std::string> windows;
   bool typed = true;
   bool interacting = false;        // each pane's picture's interact param set
+  std::string held;                // the view whose pane's still holds a frame
   std::vector<std::string> others; // nodes of other recipes
 };
 
@@ -92,6 +93,8 @@ View own_view(const Setup &setup) {
     Node made{.name = node, .recipe = "still-image"};
     if (setup.interacting)
       made.params.push_back({.key = "image.interact", .value = "yes"});
+    if (setup.held == pane.view)
+      made.params.push_back({.key = "still.hold", .value = "yes"});
     view.nodes.push_back(std::move(made));
     view.connections.push_back(
         {.name = std::format("{}-room", short_name(node)),
@@ -536,6 +539,41 @@ void cases(Bench &bench) {
          {"pane", "still-image"},
          {"rooms", "image.area"},
          {"pictures", "image.picture"}});
+  });
+
+  // The buttons as the view stands: hold, of the pane showing the view presented, lit
+  // while that pane holds a frame, and none while no pane shows one or no param names it.
+  bench.check("Panes.cpp/Panes::list_buttons", [](Rows &rows) {
+    Params holding = ide();
+    holding.emplace_back("hold", "still");
+    const auto run =
+        [&](std::string_view what, const Setup &setup, const Params &params) {
+          Framed frame(params);
+          frame.frames(rows, setup);
+          rows.row(std::format(
+              "{} -> {}", what, button_text(frame.node.port<VP_VIEW::Items>("buttons"))));
+        };
+    Setup settled{.current = "p2",
+                  .decks = {{"ide.deck", "p1,p2"}},
+                  .panes = {{.view = "p1"}, {.view = "p2"}},
+                  .presented = "p2"};
+    run("p2 presented, nothing held", settled, holding);
+    settled.held = "p2";
+    run("p2's frame held", settled, holding);
+    run("p2's frame held, no hold param", settled, ide());
+    settled.held = "p1";
+    run("p1's frame held, p2 presented", settled, holding);
+    run("no view hosted", {.hosted = {}, .decks = {{"ide.deck", ""}}}, holding);
+    Framed frame(holding);
+    frame.frames(rows, settled);
+    for (const std::string_view line : {"ide: param set ide.p2-pane.still hold yes",
+                                        "ide: param unset ide.p2-pane.still hold"}) {
+      frame.edit(line);
+      frame.frames(rows);
+      rows.row(std::format("after {} -> {}",
+                           line,
+                           button_text(frame.node.port<VP_VIEW::Items>("buttons"))));
+    }
   });
 
   // Each pane's picture handed the pointer as its interact param says, a pane added
