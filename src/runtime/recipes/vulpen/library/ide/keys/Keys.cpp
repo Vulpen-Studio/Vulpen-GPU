@@ -121,7 +121,8 @@ std::vector<Chord> chords_of(std::string_view keymap,
 // Its focus param, if set, names the node that has the focus at first, and the focus
 // command moves it, or with no node leaves no node in focus, when the keys go to a node
 // that reads those no node in focus takes. The keymap is read again once it changes; a
-// mistake in it stops the node, naming the line (A02).
+// mistake in it stops the node, naming the line (A02), but one saved into it later is an
+// error in the log, and the chords stay, as a keyboard gone could not mend it.
 class Keys final : public VP::Operator {
   void bind(VP::Bind &node) override {
     _focus = node.command("focus [<node>]",
@@ -146,7 +147,14 @@ class Keys final : public VP::Operator {
     _typed->events.clear();
     const std::string_view keymap = frame.files().text(_keymap);
     if (!_read || keymap != *_read) {
-      _chords = chords_of(keymap, frame.input(), _keymap_name);
+      try {
+        _chords = chords_of(keymap, frame.input(), _keymap_name);
+      } catch (const std::runtime_error &mistake) {
+        if (!_read)
+          throw;
+        frame.log(VP::Level::error,
+                  std::format("{}; the keys stay as they were", mistake.what()));
+      }
       _read.emplace(keymap);
     }
     give_focus(frame);
@@ -277,7 +285,7 @@ class Keys final : public VP::Operator {
   std::optional<std::string> _next; // the node a focus line gave, for the next frame
   VP::File _keymap;
   std::string _keymap_name;         // as a mistake in it names it
-  std::optional<std::string> _read; // the keymap the chords are from
+  std::optional<std::string> _read; // the keymap read last
   std::vector<Chord> _chords;
   Held _held = 0;                  // the modifiers down now
   std::vector<std::string> _chorded; // the keys down whose chord ran, till they go up

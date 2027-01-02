@@ -18,7 +18,8 @@
 // key, and text, goes to the node in focus, handed on at typed. Its focus param, if set,
 // gives the focus at the start, and the focus command moves it, to a node that reads its
 // keys only; the keymap is read again once it changes, and a mistake in it is refused
-// naming its line, though not a line no command takes, which is refused as it is sent.
+// naming its line, the chords staying where it was read before, though not a line no
+// command takes, which is refused as it is sent.
 
 namespace VP::bench {
 
@@ -232,8 +233,9 @@ void cases(Bench &bench) {
     }
   });
 
-  // Read again once its text changes: a chord added, then a mistake, which stops the
-  // node naming its line.
+  // Read again once its text changes: a chord added, then a mistake, which the log says
+  // once, naming its line, while the chords stay, then mended; one there from the start
+  // stops the node.
   bench.check("Keys.cpp/Keys::cook, the keymap edited", [](Rows &rows) {
     Framed frame(rows, "control+s = write\n");
     frame.cooked({}, rows);
@@ -242,6 +244,14 @@ void cases(Bench &bench) {
              frame.cooked({key("control"), key("f")}, rows));
     Files::save(frame.keymap.string(), "control+s = write\ncontrol+f find\n");
     rows.row("then a line with no = -> " + frame.cooked({}, rows));
+    frame.cooked({key("f", false)}, rows);
+    rows.row("control still held, f again -> " + frame.cooked({key("f")}, rows));
+    rows.row("logged " + show(frame.node.cook.said, rows.names()));
+    Files::save(frame.keymap.string(), "control+s = write\ncontrol+f = search\n");
+    frame.cooked({key("f", false)}, rows);
+    rows.row("then mended to search, f again -> " + frame.cooked({key("f")}, rows));
+    Framed broken(rows, "control+f find\n");
+    rows.row("a line with no = from the start -> " + broken.cooked({}, rows));
   });
 }
 

@@ -4,10 +4,14 @@
 ["file theme.ini", "upload palette of 16 bytes vec4, room 44"]
 
 ## Palette.cpp/Palette::cook
+broken from the start -> throws runtime_error: "theme.ini:9: 2 0 0 is no color: red, green and blue from 0 to 1, with alpha after when it is not opaque"
 its background edited to blue -> 44 colors, background (0 0 1 1)
+logged ["error: theme.ini:9: 2 0 0 is no color: red, green and blue from 0 to 1, with alpha after when it is not opaque; the colors stay as they were"]
+the frame after -> 44 colors, background (0 0 1 1)
 the library's theme -> 44 colors, background (0.01 0.01 0.01 1)
-then blue again -> 44 colors, background (0 0 1 1)
-then broken -> throws runtime_error: "theme.ini:9: 2 0 0 is no color: red, green and blue from 0 to 1, with alpha after when it is not opaque"
+then as it was -> 44 colors, background (0.01 0.01 0.01 1)
+then blue -> 44 colors, background (0 0 1 1)
+then broken -> 44 colors, background (0 0 1 1)
 
 ## Palette.cpp/colors_of
 -0 a channel -> 44 colors, background (-0 0 0 1)

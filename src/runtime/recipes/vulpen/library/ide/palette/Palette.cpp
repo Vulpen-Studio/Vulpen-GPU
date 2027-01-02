@@ -78,7 +78,9 @@ Colors colors_of(std::string_view theme) {
 }
 
 // Reads theme.ini again once it changes, so a theme edit reaches every panel while the
-// view runs. A mistake in it stops the node, naming the line (A02).
+// view runs. A mistake in it stops the node, naming the line (A02); one saved into it
+// later is an error in the log, and the colors stay, as the code a failed live build was
+// to change does.
 class Palette final : public VP::Operator {
   void bind(VP::Bind &node) override {
     _theme = node.file(theme_file);
@@ -89,7 +91,14 @@ class Palette final : public VP::Operator {
   void cook(VP::Cook &frame) override {
     const std::string_view theme = frame.files().text(_theme);
     if (!_read || theme != *_read) {
-      _colors = colors_of(theme);
+      try {
+        _colors = colors_of(theme);
+      } catch (const std::runtime_error &mistake) {
+        if (!_read)
+          throw;
+        frame.log(VP::Level::error,
+                  std::format("{}; the colors stay as they were", mistake.what()));
+      }
       _read.emplace(theme);
     }
     std::ranges::copy(_colors, frame.write(_palette).begin());
@@ -97,7 +106,7 @@ class Palette final : public VP::Operator {
 
   VP::File _theme;
   VP::Upload<glm::vec4> _palette;
-  std::optional<std::string> _read; // the theme the colors are from
+  std::optional<std::string> _read; // the theme read last
   Colors _colors{};
 };
 

@@ -1355,6 +1355,21 @@ the ide's menu.ini -> ["ground 13", "inside 12", "level 11", "node 17", "dropped
 03 menu.ini naming no command, the frame after 02: first nope > menu press node nope, hover menu point node nope
 03 menu.ini naming no command, the frame after 03: at (40,50)+(1,0), held 1
 04 menu node for a, then 01: answered "opened the menu of node for a"
+05 menu.ini with a line in no section, the frame after 01: first info > menu press node info, hover menu point node info
+05 menu.ini with a line in no section, the frame after 02: first nope > menu press node nope, hover menu point node nope
+05 menu.ini with a line in no section, the frame after 03: at (40,50)+(1,0), held 1
+06 menu node for a 1 line 01: answered "opened the menu of node for a"
+06 menu node for a 2 frame 01: first info > menu press node info, hover menu point node info
+06 menu node for a 2 frame 02: first nope > menu press node nope, hover menu point node nope
+06 menu node for a 2 frame 03: at (40,50)+(1,0), held 1
+07 another, read by the line first 1 line 01: answered "opened the menu of node for a"
+07 another, read by the line first 2 frame 01: first info > menu press node info, hover menu point node info
+07 another, read by the line first 2 frame 02: first nope > menu press node nope, hover menu point node nope
+07 another, read by the line first 2 frame 03: at (40,50)+(1,0), held 1
+08 a line in no section from the start 01: throws runtime_error: "menu.ini:1: a line comes under a section, as [node]"
+08 a line in no section from the start 02: at (0,0)+(0,0), held 0
+logged ["error: menu.ini:1: a line comes under a section, as [node]; the menus stay as they were"]
+logged ["error: menu.ini:1: a line comes under a section, as [node]; the menus stay as they were"]
 
 ## Menus.cpp/Menus::write
 01 menu node for a 1 line 01: answered "opened the menu of node for a"

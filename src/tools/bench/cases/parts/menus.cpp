@@ -812,8 +812,9 @@ void cases(Bench &bench) {
         rows, "06 menu press nope info for a", {"press", "nope", "info", "for", "a"});
   });
 
-  // menu.ini read again as it changes, while the menus show too; a mistake in it stops
-  // the node, naming the line.
+  // menu.ini read again as it changes, while the menus show too; a mistake in it is
+  // logged once, naming the line, and the menus open as they were, whether a frame or a
+  // line read it first; one there from the start stops the node.
   bench.check("Menus.cpp/Menus::read", [](Rows &rows) {
     Framed frame(rows);
     frame.opened(rows, "01 menu node for a", {"node", "for", "a"});
@@ -822,6 +823,16 @@ void cases(Bench &bench) {
     Files::save(frame.place / "menus" / "menu.ini", "[node]\ninfo {}\nnope {}\n");
     frame.frame(rows, "03 menu.ini naming no command, the frame after");
     frame.menu(rows, "04 menu node for a, then", {"node", "for", "a"});
+    Files::save(frame.place / "menus" / "menu.ini", "info {}\n[node]\nprobe stats {}\n");
+    frame.frame(rows, "05 menu.ini with a line in no section, the frame after");
+    frame.opened(rows, "06 menu node for a", {"node", "for", "a"});
+    rows.row("logged " + show(std::exchange(frame.node.cook.said, {}), rows.names()));
+    Files::save(frame.place / "menus" / "menu.ini", "probe {}\n");
+    frame.opened(rows, "07 another, read by the line first", {"node", "for", "a"});
+    rows.row("logged " + show(frame.node.cook.said, rows.names()));
+    Framed broken(rows);
+    Files::save(broken.place / "menus" / "menu.ini", "probe {}\n");
+    broken.frame(rows, "08 a line in no section from the start");
   });
 
   // A rebuild while the menus show binds the node again, which writes the columns anew

@@ -112,10 +112,11 @@ struct Look {
 // it runs as typed at the graph's folder, the log showing its answer. A part that knows
 // what was pressed opens a menu with menu <kind> [<section>...] for <name>..., as the
 // graph and a tab do. menu.ini says at its top what its lines may hold; a mistake in it
-// stops the node, naming the line (A02). Whether a command takes a line is asked as it
-// is pressed, as the panels whose commands its lines name may come after it, or go:
-// later than A02 asks, since at load it would refuse good lines; the command sweep
-// checks the lines the repository keeps.
+// stops the node, naming the line (A02), but one saved into it later is an error in the
+// log, and the menus stay as they were. Whether a command takes a line is asked as it is
+// pressed, as the panels whose commands its lines name may come after it, or go: later
+// than A02 asks, since at load it would refuse good lines; the command sweep checks the
+// lines the repository keeps.
 class Menus final : public VP::Operator {
   void bind(VP::Bind &node) override {
     _menu = node.command(
@@ -155,6 +156,10 @@ class Menus final : public VP::Operator {
 
   void cook(VP::Cook &frame) override {
     read(frame.files());
+    if (!_mistake.empty())
+      frame.log(
+          VP::Level::error,
+          std::format("{}; the menus stay as they were", std::exchange(_mistake, {})));
     for (const std::string &answer : std::exchange(_unseen, {}))
       frame.log(VP::Level::info, answer);
     // A line opening it for something came in before this frame's pointer reached this
@@ -197,15 +202,22 @@ class Menus final : public VP::Operator {
     }
   }
 
-  // As it changed, or for a line before the first frame, as a script's.
+  // As it changed, or for a line before the first frame, as a script's. A mistake in the
+  // first reading is thrown; one after it waits for the next cook to say.
   void read(VP::FilePort &files) {
     const std::string_view text = files.text(_file);
     if (_read && text == *_read)
       return;
-    _lines = lines_of(text, _file_name);
-    _found.assign(_lines.size(), {});
+    try {
+      _lines = lines_of(text, _file_name);
+      _found.assign(_lines.size(), {});
+      _written = false;
+    } catch (const std::runtime_error &mistake) {
+      if (!_read)
+        throw;
+      _mistake = mistake.what();
+    }
     _read.emplace(text);
-    _written = false;
   }
 
   // Shown at the corner given, its first column only, or none.
@@ -967,7 +979,7 @@ class Menus final : public VP::Operator {
   std::string _shows; // the panel holding it, or a node it holds; none for none
   VP::File _file;
   std::string _file_name;           // as a mistake in it names it
-  std::optional<std::string> _read; // the file the lines are from
+  std::optional<std::string> _read; // the file read last
   std::vector<Line> _lines;
   const VP_VIEW::Typed *_typed = nullptr;
   const VP_VIEW::Terminals *_terminals =
@@ -999,6 +1011,7 @@ class Menus final : public VP::Operator {
   bool _let_go = false;           // shut, it sent a line letting go of the focus it held
   glm::vec2 _pointer{};           // as the events so far left it
   bool _written = false;          // the columns are as the above say
+  std::string _mistake;           // of its file read again, for the next cook
   std::vector<std::string> _unseen; // answers no terminal showed, for the next cook
 };
 

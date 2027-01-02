@@ -14,7 +14,8 @@
 
 // The library's ide/palette: a color for each role, from theme.ini, a row a role as
 // role = red green blue, with alpha after when it is not opaque; read again once its
-// text changes. A mistake stops the node, naming the line; every role needs a color.
+// text changes. A mistake stops the node, naming the line, but one saved later is logged
+// and the colors stay; every role needs a color.
 
 namespace VP::bench {
 
@@ -103,8 +104,9 @@ void cases(Bench &bench) {
       rows.row(std::format("{} -> {}", what, Framed(rows, text).cooked()));
   });
 
-  // Read again only as its text changes: a theme edited, then broken, then as before the
-  // break.
+  // Read again only as its text changes: a theme edited, then broken, which the log says
+  // once while the colors stay, then as before the break; one broken from the start stops
+  // the node.
   bench.check("Palette.cpp/Palette::cook", [](Rows &rows) {
     const std::string theme = library_theme(rows);
     Framed frame(rows, theme);
@@ -114,8 +116,14 @@ void cases(Bench &bench) {
     rows.row("its background edited to blue -> " + frame.cooked());
     Files::save(frame.theme.string(), with_background(theme, "background = 2 0 0"));
     rows.row("then broken -> " + frame.cooked());
-    Files::save(frame.theme.string(), blue);
-    rows.row("then blue again -> " + frame.cooked());
+    rows.row("the frame after -> " + frame.cooked());
+    rows.row("logged " + show(frame.node.cook.said, rows.names()));
+    Files::save(frame.theme.string(), theme);
+    rows.row("then as it was -> " + frame.cooked());
+    Framed broken(rows, with_background(theme, "background = 2 0 0"));
+    rows.row("broken from the start -> " + broken.cooked());
+    Files::save(broken.theme.string(), blue);
+    rows.row("then blue -> " + broken.cooked());
   });
 }
 
