@@ -82,8 +82,8 @@ std::int64_t beat_of(std::string_view text) {
   return seconds_of(text, "beat ");
 }
 
-// The rest of the row an .about starts with the key, as the view its run started with;
-// none for none.
+// The rest of the first row that starts with the key, as the view an .about says its run
+// started with, or how a job's end says it ended; none for none.
 std::string_view row_of(std::string_view text, std::string_view key) {
   for (std::size_t at = 0; at < text.size();) {
     const std::size_t end = std::min(text.find('\n', at), text.size());

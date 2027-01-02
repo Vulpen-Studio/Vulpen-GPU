@@ -80,12 +80,6 @@ Code read_code(VP::FilePort &files, const std::filesystem::path &file) {
   return code;
 }
 
-// A path as the prompt shows a folder, from where vulpen started, as the files part names
-// one.
-std::string shown(const std::filesystem::path &path) {
-  return VP::named_from(path, std::filesystem::current_path()).generic_string();
-}
-
 // The words GLSL keeps, as a field's name a syntax error the build names only after the
 // line said it declared it (F-367): its keywords and the words it reserves (GLSL 4.60,
 // 3.6), Vulkan's, glslang's memory model's and per-vertex words, the nonuniformEXT
@@ -180,7 +174,7 @@ std::string still_builds(const VP::Call &call, std::string_view port) {
 std::string named(std::span<const Code> written) {
   std::string text;
   for (const Code &code : written)
-    text.append(text.empty() ? "" : " and ").append(shown(code.file));
+    text.append(text.empty() ? "" : " and ").append(said_path(code.file));
   return text;
 }
 
@@ -218,7 +212,7 @@ std::string node_holding(const VP::View &view, const std::filesystem::path &file
     return std::move(*node);
   throw std::runtime_error(
       std::format("{} is in no node's folder of view {}, which the line goes to",
-                  shown(file),
+                  said_path(file),
                   view.name));
 }
 
@@ -451,7 +445,7 @@ std::optional<Body> class_in(const Code &code, std::string_view name) {
           throw std::runtime_error(std::format(
               "{}:{}: class {} reads as closing here, not at its own }}; (a brace in a "
               "comment over rows?): declare it by hand",
-              shown(code.file),
+              said_path(code.file),
               body->close + 1,
               name));
         return body;
@@ -479,7 +473,7 @@ std::string operator_named(const Code &cpp) {
     throw std::runtime_error(
         std::format("{} registers no operator by VP_OPERATOR(<class>), whose class a "
                     "line declares in",
-                    shown(cpp.file)));
+                    said_path(cpp.file)));
   const std::string_view macro = code_of(*named);
   return std::string(VP::trim(
       macro.substr(operator_macro.size(), macro.find(')') - operator_macro.size())));
@@ -522,7 +516,7 @@ Located located(std::vector<Code> &codes) {
   if (!found.declared)
     throw std::runtime_error(std::format("{} names {}, which no class of it or of a "
                                          "header beside it that it includes is",
-                                         shown(codes.front().file),
+                                         said_path(codes.front().file),
                                          found.name));
   find_bind(found, codes.front());
   return found;
@@ -703,7 +697,7 @@ Binding typed_binding(VP::FilePort &files,
     throw std::runtime_error(
         std::format("{} is no type {} may declare; it may declare {}",
                     type,
-                    shown(file),
+                    said_path(file),
                     VP::joined(field_types(files, file))));
   return binding;
 }
@@ -727,11 +721,11 @@ Binding field_binding(VP::FilePort &files,
         name,
         node,
         free.empty() ? std::string("none") : VP::joined(free),
-        shown(file)));
+        said_path(file)));
   }
   if (!field->taken.empty())
     throw std::runtime_error(
-        std::format("{} may not fill {}: {}", shown(file), name, field->taken));
+        std::format("{} may not fill {}: {}", said_path(file), name, field->taken));
   const std::string &type = field->field.type;
   Binding binding{.name = std::string(name), .said = type};
   if (const auto value = std::ranges::find(value_types, type, &ValueType::glsl);

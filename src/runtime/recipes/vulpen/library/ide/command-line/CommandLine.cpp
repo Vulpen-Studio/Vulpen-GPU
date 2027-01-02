@@ -335,17 +335,6 @@ bool selectable(std::span<const VP::Usage> usages,
   });
 }
 
-// Each line of a text, without its line breaks, as an answer or the log writes them.
-std::vector<std::string_view> lines_of(std::string_view text) {
-  std::vector<std::string_view> lines;
-  for (std::size_t at = 0; at < text.size();) {
-    const std::size_t end = std::min(text.find('\n', at), text.size());
-    lines.push_back(text.substr(at, end - at));
-    at = end + 1;
-  }
-  return lines;
-}
-
 // Where the word at the end of a line begun starts, its end after a blank. A quote not
 // closed yet starts one word whatever blanks follow, as "my f, so a name holding a blank
 // completes as any other.
@@ -460,7 +449,7 @@ std::vector<std::string> projects_for(VP::Call &call, std::string_view begun) {
       typed ? paths(call, begun) : std::vector<std::string>();
   try {
     const std::string listed = call.commands().send("view list projects");
-    for (const std::string_view line : lines_of(listed))
+    for (const std::string_view line : VP::rows_in(listed))
       if (!line.empty() && line.starts_with(beside) == typed) {
         std::erase(names, std::format("{}/", line));
         names.emplace_back(typed ? line : line.substr(line.rfind('/') + 1));
@@ -485,7 +474,7 @@ std::vector<std::string> recipes_for(VP::Call &call, std::string_view begun) {
   std::vector<std::pair<std::string, std::string>> listed; // a group, a name
   try {
     const std::string answer = call.commands().send("recipe list");
-    for (const std::string_view line : lines_of(answer))
+    for (const std::string_view line : VP::rows_in(answer))
       if (const std::size_t first = line.find('/'); first != std::string_view::npos)
         listed.emplace_back(line.substr(0, first), line.substr(line.rfind('/') + 1));
   } catch (const std::runtime_error &) {
@@ -1530,7 +1519,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     std::string_view printed = text.substr(named + node_end.size());
     if (const std::size_t mark = mark_of(printed); mark > 0)
       printed.remove_prefix(std::min(mark + 1, printed.size()));
-    return std::ranges::any_of(lines_of(printed), [](std::string_view row) {
+    return std::ranges::any_of(VP::rows_in(printed), [](std::string_view row) {
       row.remove_prefix(std::min(row.find_first_not_of(' '), row.size()));
       return row.starts_with(step_mark) &&
              row.substr(step_mark.size()).starts_with(done_words);
@@ -2211,7 +2200,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     // returns, not the answer it was given.
     const std::string answer = frame.commands().send(asked);
     std::vector<std::string> names;
-    for (const std::string_view name : lines_of(answer))
+    for (const std::string_view name : VP::rows_in(answer))
       names.emplace_back(name);
     return names;
   }
@@ -2790,7 +2779,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
       // Each from the tab they were typed in, as a line of a conversation shows its tab:
       // the next line goes into that tab's field no more, over a line begun there.
       Tab &typed_in = _kept_tabs.shown();
-      for (const std::string_view each : lines_of(line))
+      for (const std::string_view each : VP::rows_in(line))
         if (each.find_first_not_of(' ') != std::string_view::npos) {
           show_tab(typed_in);
           _field.line = each;
@@ -3297,7 +3286,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
                             : open        ? std::format("\"{}\"", begun)
                                           : std::string(begun))),
         _folder);
-    std::vector<std::string_view> candidates = lines_of(answer);
+    std::vector<std::string_view> candidates = VP::rows_in(answer);
     const std::vector<VP::Usage> usages = frame.commands().usages();
     std::vector<std::string_view> given = VP::words_in(ahead);
     if (!given.empty() && given.front().ends_with(':'))
@@ -3359,7 +3348,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
         address(std::format("{} {}", given[0], conversation_mark)), _folder);
     std::vector<std::string_view> fitting;
     std::vector<std::string> rows;
-    for (const std::string_view row : lines_of(answer)) {
+    for (const std::string_view row : VP::rows_in(answer)) {
       const std::size_t before = fitting.size();
       for (const std::string_view chat : chats_named(row))
         if (chat.starts_with(word))
@@ -3462,7 +3451,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
       return;
     }
     end_band();
-    for (const std::string_view line : lines_of(text)) {
+    for (const std::string_view line : VP::rows_in(text)) {
       Shown row = step_or(line, role);
       row.problem = problem;
       row.block = kind;
@@ -3485,7 +3474,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
       // A column short of the width, so a row as wide never wraps by itself as well.
       const std::size_t columns = std::max<std::size_t>(_terminal->columns(), 2) - 1;
       std::string wrapped;
-      for (const std::string_view line : lines_of(text)) {
+      for (const std::string_view line : VP::rows_in(text)) {
         Shown row = help_row(line);
         row.indent = 0;
         std::deque<Piece> pieces;
@@ -3504,7 +3493,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
       return show(wrapped, VP_VIEW::role("text"));
     }
     end_band();
-    for (const std::string_view line : lines_of(text))
+    for (const std::string_view line : VP::rows_in(text))
       keep(help_row(line));
   }
 
@@ -3576,7 +3565,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
         head > 0 ? VP_VIEW::role("text") : VP_VIEW::role("highlight");
     const std::string lead = hung > 0 ? shown.substr(0, hung).append(prompt_end) : start;
     const std::vector<std::string_view> lines =
-        lines_of(std::string_view(shown).substr(hung));
+        VP::rows_in(std::string_view(shown).substr(hung));
     for (std::size_t at = 0; at < std::max<std::size_t>(lines.size(), 1); ++at) {
       const std::string_view each = at < lines.size() ? lines[at] : std::string_view();
       const bool first = at == 0;
@@ -3619,7 +3608,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     }
     if (printed.empty())
       return output(speaker, printed);
-    for (const std::string_view each : lines_of(printed))
+    for (const std::string_view each : VP::rows_in(printed))
       output(speaker, each);
   }
 
@@ -3649,7 +3638,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
           text.substr(advice + advice_mark.size(), end - advice - advice_mark.size()),
           VP_VIEW::role("accent"));
     if (end < text.size())
-      for (const std::string_view each : lines_of(text.substr(end + 1))) {
+      for (const std::string_view each : VP::rows_in(text.substr(end + 1))) {
         const std::size_t code = code_at(each);
         if (code == 0) {
           row({}, each, role_of(line));
@@ -4518,7 +4507,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
         frame.log(VP::Level::warn, std::format("param ids: {}", failure.what()));
         continue;
       }
-      const std::vector<std::string_view> lines = lines_of(text);
+      const std::vector<std::string_view> lines = VP::rows_in(text);
       for (std::size_t row = 0; row < lines.size(); ++row)
         if (const std::string_view id = defined_id(lines[row]); !id.empty())
           _ids.try_emplace(std::string(id), Defined{file, row + 1});
@@ -5279,7 +5268,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
           line.substr(0, static_cast<std::size_t>(words[at].data() - line.data()));
       const std::string answer = frame.commands().send_typed(
           address(std::format("complete {}{}", untagged(before), words[at])), _folder);
-      const std::vector<std::string_view> offered = lines_of(answer);
+      const std::vector<std::string_view> offered = VP::rows_in(answer);
       const std::string_view typed = VP::unquoted(words[at]);
       if (!offered.empty() && std::ranges::none_of(offered, [&](std::string_view word) {
             word = VP::unquoted(word);
@@ -5491,12 +5480,12 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     // Two blanks past the words, as much of its first line as the row holds.
     if (const auto past = start + static_cast<std::int32_t>(_field.line.size()) + 2;
         !_answer.empty() && past < columns)
-      text.add(
-          {.offset = at + glm::ivec2(past * cell.x, 0),
-           .extent =
-               glm::uvec2(static_cast<std::uint32_t>((columns - past) * cell.x), cell.y),
-           .role = VP_VIEW::role("muted")},
-          lines_of(_answer).front().substr(0, static_cast<std::size_t>(columns - past)));
+      text.add({.offset = at + glm::ivec2(past * cell.x, 0),
+                .extent = glm::uvec2(
+                    static_cast<std::uint32_t>((columns - past) * cell.x), cell.y),
+                .role = VP_VIEW::role("muted")},
+               VP::rows_in(_answer).front().substr(
+                   0, static_cast<std::size_t>(columns - past)));
     const bool typed = !_typed->to(_name).empty();
     if (focused() && _blink.shows(frame.index(), caret.offset, typed))
       rects[count++] = caret;

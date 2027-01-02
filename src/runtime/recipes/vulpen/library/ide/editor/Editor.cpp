@@ -156,11 +156,6 @@ std::vector<std::filesystem::path> held(VP::Call &call, const std::string &name)
   return found;
 }
 
-// A path as the prompt names a folder, from where vulpen started.
-std::string shown(const std::filesystem::path &path) {
-  return VP::named_from(path, std::filesystem::current_path()).generic_string();
-}
-
 // The person's editor: open hands a file or a folder to the program its program param
 // names, or, while the view its window param names runs, a file to the editor there,
 // through that editor's file param, as a seam's drag sets a split's ratio, and while a
@@ -205,7 +200,7 @@ class Editor final : public VP::Operator {
     const auto images = running(call, _images);
     const auto window = running(call, _window);
     const std::string named =
-        shown(path.empty() ? call.view().file : std::filesystem::path(path));
+        said_path(path.empty() ? call.view().file : std::filesystem::path(path));
     if (!path.empty() && listed_folder(call.files(), path) &&
         registered("cd", call.commands().usages())) {
       call.commands().send(std::format("cd {}", VP::quoted(path)));
@@ -231,9 +226,10 @@ class Editor final : public VP::Operator {
       call.reply(std::format("opened {} in the {}", named, kind));
     } else {
       in_program(call, path);
-      call.reply(std::format("opened {} with {}",
-                             path.empty() ? shown(call.view().file.parent_path()) : named,
-                             _program));
+      call.reply(
+          std::format("opened {} with {}",
+                      path.empty() ? said_path(call.view().file.parent_path()) : named,
+                      _program));
     }
   }
 
@@ -248,7 +244,7 @@ class Editor final : public VP::Operator {
         return found.front().string();
       std::string files;
       for (const std::filesystem::path &file : found)
-        files.append(files.empty() ? "" : ", ").append(shown(file));
+        files.append(files.empty() ? "" : ", ").append(said_path(file));
       throw std::runtime_error(
           found.empty()
               ? std::format("the view holds no file named {}; a path names any, as ./{} "
@@ -267,7 +263,8 @@ class Editor final : public VP::Operator {
       throw std::runtime_error(std::format(
           "{} names nothing, as a typed path counts from the folder the prompt shows{}",
           path.string(),
-          there.empty() ? "" : std::format("; the view holds {}", shown(there.front()))));
+          there.empty() ? ""
+                        : std::format("; the view holds {}", said_path(there.front()))));
     }
     return word;
   }
@@ -294,7 +291,7 @@ class Editor final : public VP::Operator {
       throw std::runtime_error(
           std::format("{} is not text: {} at offset {}; the editor in the window opens "
                       "text files",
-                      shown(file),
+                      said_path(file),
                       bytes[*at] == '\0' ? "a zero byte" : "no UTF-8",
                       *at));
   }

@@ -43,17 +43,6 @@ struct Job {
   std::int64_t beat = 0;
 };
 
-// What follows the key on the first line it begins; none where no line does.
-std::string_view after_key(std::string_view text, std::string_view key) {
-  for (std::size_t at = 0; at < text.size();) {
-    const std::size_t end = std::min(text.find('\n', at), text.size());
-    if (const std::string_view line = text.substr(at, end - at); line.starts_with(key))
-      return line.substr(key.size());
-    at = end + 1;
-  }
-  return {};
-}
-
 // Each job of the folder, oldest first; none where no job ever ran.
 std::vector<Job> jobs_in(VP::FilePort &files, const std::filesystem::path &folder) {
   std::vector<Job> jobs;
@@ -76,7 +65,7 @@ std::vector<Job> jobs_in(VP::FilePort &files, const std::filesystem::path &folde
                     .chat = static_cast<std::size_t>(seconds_of(text, "chat ")),
                     .since = seconds_of(text, "since "),
                     .command = std::string(command.substr(0, command.find('\n'))),
-                    .how = std::string(after_key(end, "how ")),
+                    .how = std::string(row_of(end, "how ")),
                     .ended = seconds_of(end, "ended "),
                     .ran = seconds_of(end, "ran "),
                     .beat = seconds_of(

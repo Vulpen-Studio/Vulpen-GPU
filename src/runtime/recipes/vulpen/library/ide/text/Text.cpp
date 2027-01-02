@@ -214,12 +214,6 @@ std::vector<Hunk> unsaved_of(const Document &document) {
                           : std::vector<Hunk>();
 }
 
-// Whether a file is in its folder, as the file port lists it.
-bool there(VP::FilePort &files, const std::filesystem::path &path) {
-  const std::vector<std::string> names = files.list(path.parent_path().string());
-  return std::ranges::find(names, path.filename().string()) != names.end();
-}
-
 // A path from where vulpen started, as the prompt names a folder, so an answer names a
 // file as a person types it, and no home folder shows; one in that folder itself as
 // ./README.md, so the terminal links it, as it links a path with a folder, and a press
@@ -1243,7 +1237,7 @@ void Text::tell_unsaved(VP::Call &call, std::string_view path) {
   follow(call.files(), call.commands());
   const auto found = std::ranges::find(_documents, path, &Document::path);
   if (!found->unnamed && !found->gone && found->changed &&
-      there(call.files(), found->path)) {
+      listed_file(call.files(), found->path)) {
     const std::string disk = call.files().read(found->path);
     const auto at = static_cast<std::size_t>(found - _documents.begin());
     if (!disk.empty() && disk != found->disk && take_disk(*found, disk))
@@ -1796,11 +1790,11 @@ void Text::mark_gone(VP::Cook &frame) {
   for (Document &document : _documents) {
     const bool was = document.gone;
     if (was)
-      document.gone = !there(frame.files(), document.path);
+      document.gone = !listed_file(frame.files(), document.path);
     else if (document.watched.index != 0 && !document.disk.empty())
       try {
         document.gone = frame.files().text(document.watched).empty() &&
-                        !there(frame.files(), document.path);
+                        !listed_file(frame.files(), document.path);
       } catch (const std::runtime_error &) { // one no longer read, which reread names
       }
     named = named && document.gone == was;

@@ -115,7 +115,7 @@ struct Framed {
     }
     // The paths as a person reads them, from where vulpen started, which the cwd
     // context moves: the folder in either form shows as <here>.
-    const std::string shown_folder = shown(place);
+    const std::string shown_folder = said_path(place);
     for (std::size_t at = said.find(shown_folder); at != std::string::npos;
          at = said.find(shown_folder, at))
       said.replace(at, shown_folder.size(), "<here>");

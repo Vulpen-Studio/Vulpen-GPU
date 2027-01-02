@@ -75,11 +75,6 @@ struct Found {
   std::string name;
 };
 
-// A path as an answer names it, from where vulpen started, as the prompt names a folder.
-std::string shown(const std::filesystem::path &path) {
-  return VP::named_from(path, std::filesystem::current_path()).generic_string();
-}
-
 // What a file includes that a drop copies along, each once, in the order found: a
 // contract or shared code by its path from the view's top, and, in a file of those, a
 // file beside it by its name, as a shared header includes its .cpp.

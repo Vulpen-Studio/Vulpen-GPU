@@ -448,11 +448,6 @@ class Projects final : public VP::Operator {
     return {};
   }
 
-  // A path as every answer names it, from where vulpen started.
-  static std::string shown(const std::filesystem::path &path) {
-    return VP::named_from(path, std::filesystem::current_path()).generic_string();
-  }
-
   // The name a view of that file is hosted by: the one the line would give it, or that of
   // any view hosted beside the projects, as a load by a repository's path names a view
   // otherwise than a load by its own folder's; empty where none is. A file is the same as
@@ -583,7 +578,7 @@ class Projects final : public VP::Operator {
     call.reply(std::format(
         "{} {}; lines go to {} now{}",
         fresh ? "made" : "loaded",
-        shown(folder / manifest),
+        said_path(folder / manifest),
         name,
         above.empty()
             ? std::string()
@@ -591,9 +586,9 @@ class Projects final : public VP::Operator {
                           "force and view remove take its files too: a name alone, as "
                           "view new {}, makes a project in {}",
                           above.filename().string(),
-                          shown(above),
+                          said_path(above),
                           name,
-                          shown(_folder))));
+                          said_path(_folder))));
   }
 
   // The folder of the project a folder lies in, the nearest above it holding a view;
@@ -641,7 +636,7 @@ class Projects final : public VP::Operator {
     call.commands().send(std::format("view switch {}", name));
     call.reply(std::format("copied {} to {}, which runs in its place; lines go to {} now",
                            hosted,
-                           shown(to),
+                           said_path(to),
                            name));
   }
 
@@ -671,7 +666,7 @@ class Projects final : public VP::Operator {
         ": view add {} {}", name, VP::quoted((to / file.filename()).string())));
     call.commands().send(std::format("view switch {}", name));
     call.reply(std::format(
-        "saved {} and renamed it {}; lines go to {} now", hosted, shown(to), name));
+        "saved {} and renamed it {}; lines go to {} now", hosted, said_path(to), name));
   }
 
   // By a project's name, or by its folder's path, as view new and view load take one,
@@ -704,11 +699,11 @@ class Projects final : public VP::Operator {
       throw std::runtime_error(std::format(
           "{} is an app's folder beside the library, which stays: view remove removes "
           "a project",
-          shown(folder)));
+          said_path(folder)));
     if (by_path && !holds_view(call, folder))
       throw std::runtime_error(
           std::format("{} holds no {}, so it is no project, and view remove leaves it",
-                      shown(folder),
+                      said_path(folder),
                       manifest));
     // The name its view runs by, which a path does not say: the one hosted from its
     // file, or with none its folder's.
@@ -731,7 +726,7 @@ class Projects final : public VP::Operator {
             "{} is running, and view remove {} ends it and moves its folder into the "
             "trash: the same line again removes it",
             name,
-            by_path ? shown(folder) : name));
+            by_path ? said_path(folder) : name));
       }
       _warned.clear();
       call.commands().send(std::format(": view close force {}", name));
@@ -768,8 +763,8 @@ class Projects final : public VP::Operator {
       throw std::runtime_error(std::format(
           "{}/ holds {}/, view {}'s folder, which stays while the view runs: view close "
           "{} lets it go; {} is left as it was",
-          shown(folder),
-          shown(held),
+          said_path(folder),
+          said_path(held),
           names[at].first,
           names[at].first,
           name));

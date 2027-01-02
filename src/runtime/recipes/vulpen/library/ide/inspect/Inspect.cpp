@@ -3,6 +3,7 @@
 #include "shared/Costs.h"
 #include "shared/Drops.h"
 #include "shared/Ini.h"
+#include "shared/Paths.h"
 
 #include <algorithm>
 #include <array>
@@ -106,11 +107,6 @@ std::string said(const Lines &lines) {
                      lines.code,
                      lines.comment,
                      lines.blank);
-}
-
-// A path as every answer names it, from where vulpen started.
-std::string shown(const std::filesystem::path &path) {
-  return VP::named_from(path, std::filesystem::current_path()).generic_string();
 }
 
 // What the nodes of a view cost, as probe stats prints them: each node's parent, the
@@ -388,7 +384,7 @@ class Inspect final : public VP::Operator {
     for (const VP::Word &word : VP::words_of(*node))
       words.emplace_back(word.key, word.value);
     if (!folder.empty())
-      words.emplace_back("folder", shown(folder) + "/");
+      words.emplace_back("folder", said_path(folder) + "/");
     reply_words(call, words);
     // What keeps it out, or what its box warns of, as the log said it once (A02).
     for (const VP::Cost &cost : call.costs())
@@ -508,7 +504,7 @@ class Inspect final : public VP::Operator {
     const bool folder = std::ranges::find(names, name + '/') != names.end();
     if (!folder && std::ranges::find(names, name) == names.end())
       return false;
-    const std::string where = shown(path) + (folder ? "/" : "");
+    const std::string where = said_path(path) + (folder ? "/" : "");
     if (header)
       call.reply(std::format("[{} \"{}\"]", folder ? "folder" : "file", where));
     call.reply(std::format("path = {}", where));

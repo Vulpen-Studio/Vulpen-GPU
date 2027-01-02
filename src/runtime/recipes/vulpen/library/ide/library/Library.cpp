@@ -675,7 +675,7 @@ class Library final : public VP::Operator {
     Source source{.copy = copy_of(view, node),
                   .recipe = own->recipe,
                   .top = at,
-                  .named = shown(folder)};
+                  .named = said_path(folder)};
     for (Inner &inner : source.copy.nodes) {
       inner.node.folder = at / VP::path_of(outer_name(node, inner.name));
       if (const VP::Node *const listed = read.node(inner.node.name))
@@ -703,7 +703,7 @@ class Library final : public VP::Operator {
     call.reply(std::format(
         "copied {} into {}, as node {}{}{}",
         source.named,
-        shown(view / VP::path_of(name)),
+        said_path(view / VP::path_of(name)),
         name,
         source.recipe.empty() ? "" : std::format(" of recipe {}", source.recipe),
         apart_said(apart)));
@@ -1209,15 +1209,15 @@ class Library final : public VP::Operator {
             throw std::runtime_error(std::format(
                 "{} would be one with {} on Windows and macOS, which read names but for "
                 "case: include it as {}, or name it apart",
-                shown(view / file),
-                shown(there.parent_path() / *as),
+                said_path(view / file),
+                said_path(there.parent_path() / *as),
                 *as));
           if (code_in(files.read(there.string())) !=
               code_in(files.read((view / file).string())))
             throw std::runtime_error(
                 std::format("{} differs from {}, which recipes include: name it apart",
-                            shown(view / file),
-                            shown(there)));
+                            said_path(view / file),
+                            said_path(there)));
           held = true;
         }
       if (!held)

@@ -93,12 +93,6 @@ bool stamped(std::string_view name) {
   return true;
 }
 
-// A path as the prompt shows a folder, from where vulpen started, so an answer names it
-// as the person typed it.
-std::string shown(const std::filesystem::path &path) {
-  return VP::named_from(path, std::filesystem::current_path()).generic_string();
-}
-
 // The name its folder lists that is one with the path's where a system reads names but
 // for case, as listed; none where it lists none such. A name a line makes, or moves to,
 // is taken so on every system, as a project moves between them (F-234).
@@ -120,11 +114,11 @@ void check_free(VP::FilePort &files,
                   bare(*held).string() == own.filename().string()))
       continue;
     if (bare(*held).string() == at.filename().string())
-      throw std::runtime_error(std::format("{} is there already", shown(path)));
+      throw std::runtime_error(std::format("{} is there already", said_path(path)));
     throw std::runtime_error(std::format("{} would be one with {} beside it on Windows "
                                          "and macOS, which read names but for "
                                          "case: name it otherwise",
-                                         shown(at),
+                                         said_path(at),
                                          *held));
   }
 }
@@ -193,7 +187,7 @@ std::string class_named(const std::filesystem::path &file) {
     throw std::runtime_error(std::format("{} names no C++ class: its name before the "
                                          "extension is letters, digits, _ and -, a "
                                          "letter first",
-                                         shown(file)));
+                                         said_path(file)));
   return class_of(stem);
 }
 
@@ -378,12 +372,12 @@ void check_holds(VP::Call &call, const std::filesystem::path &path) {
         hosted.name.empty()
             ? std::format("{}/ holds {}/, the folder of the view vulpen started with, "
                           "which stays while vulpen runs",
-                          shown(path),
-                          shown(hosted.folder))
+                          said_path(path),
+                          said_path(hosted.folder))
             : std::format("{}/ holds {}/, view {}'s folder, which stays while the view "
                           "runs: view close {} lets it go",
-                          shown(path),
-                          shown(hosted.folder),
+                          said_path(path),
+                          said_path(hosted.folder),
                           hosted.name,
                           hosted.name));
   }
@@ -401,7 +395,7 @@ void check_kept(VP::Call &call,
   if (held->inside.empty() || held->inside == manifest)
     throw std::runtime_error(std::format(
         "{} is view {}'s {}, which {}",
-        shown(path),
+        said_path(path),
         held->view->name,
         held->inside.empty() ? "folder" : "manifest",
         renaming
@@ -578,7 +572,7 @@ class Files final : public VP::Operator {
     if (!held)
       throw std::runtime_error(std::format(
           "{} is no view's folder, where new makes nodes; new <path> makes one there",
-          shown(folder)));
+          said_path(folder)));
     const auto node = std::ranges::find_if(held->view->nodes, [&](const VP::Node &each) {
       return VP::path_of(each.name) == held->inside;
     });
@@ -601,7 +595,7 @@ class Files final : public VP::Operator {
     } else {
       throw std::runtime_error(std::format(
           "{} is no node's folder, nor a view's top; new <path> makes one there",
-          shown(folder)));
+          said_path(folder)));
     }
     call.reply(call.commands().send(std::format("new {}", VP::quoted(path))));
   }
@@ -649,7 +643,9 @@ class Files final : public VP::Operator {
       // line was saved into (F-238).
       else if (!listed_path(call.files(), path))
         call.files().make(path.string());
-      names.append(names.empty() ? "" : ", ").append(shown(path)).append(text ? "" : "/");
+      names.append(names.empty() ? "" : ", ")
+          .append(said_path(path))
+          .append(text ? "" : "/");
     }
     call.reply(std::format("made {}{}", names, edit(call, graphs)));
   }
@@ -669,7 +665,7 @@ class Files final : public VP::Operator {
       if (std::ranges::any_of(made, [&](const Made &each) {
             return same_name(each.first.generic_string(), path.generic_string());
           }))
-        throw std::runtime_error(std::format("{} is named twice", shown(path)));
+        throw std::runtime_error(std::format("{} is named twice", said_path(path)));
       const std::optional<Held> held = held_by(call, path);
       Graphed *const graph = held ? &graphed(graphs, held->name) : nullptr;
       for (std::string &node : adopted(call, held, folder, std::nullopt))
@@ -725,7 +721,7 @@ class Files final : public VP::Operator {
             const std::filesystem::path &to,
             bool copy) const {
     if (!listed_path(call.files(), from))
-      throw std::runtime_error(std::format("{} is not there", shown(from)));
+      throw std::runtime_error(std::format("{} is not there", said_path(from)));
     check_free(call.files(), to, copy ? std::filesystem::path() : from);
     if (!copy) {
       const std::optional<Held> left = held_by(call, from);
@@ -769,8 +765,8 @@ class Files final : public VP::Operator {
     }
     call.reply(std::format("{} {} to {}{}{}",
                            copy ? "copied" : "renamed",
-                           shown(from),
-                           shown(to),
+                           said_path(from),
+                           said_path(to),
                            edit(call, graphs),
                            also));
   }
@@ -799,7 +795,7 @@ class Files final : public VP::Operator {
         "of {} would {}: name it otherwise",
         name,
         holds ? "recipe" : "library folder",
-        shown(*other),
+        said_path(*other),
         other->filename() == to.filename()
             ? ""
             : ", but for case, as Windows and macOS read names",
@@ -960,7 +956,7 @@ class Files final : public VP::Operator {
       throw std::runtime_error(std::format(
           "{}/ is node {}'s folder, which a rename moves within view {}; copy brings it "
           "into another",
-          shown(from),
+          said_path(from),
           node,
           held.view->name));
     const std::optional<std::string> name = node_of(into->inside);
@@ -972,7 +968,7 @@ class Files final : public VP::Operator {
       throw std::runtime_error(std::format(
           "{}/ would be no node's folder, as node {}'s must be: a node's name holds "
           "letters, digits, _ and -, and a shared or hidden folder holds no node",
-          shown(to),
+          said_path(to),
           node));
     if (VP::within(*name, node))
       throw std::runtime_error(std::format("{} would be inside {} itself", *name, node));
@@ -993,8 +989,8 @@ class Files final : public VP::Operator {
     graph.then = renames(*held.view, node, *name);
     call.files().rename(from.string(), to.string());
     call.reply(std::format("renamed {}/ to {}/, node {} to {}{}",
-                           shown(from),
-                           shown(to),
+                           said_path(from),
+                           said_path(to),
                            node,
                            *name,
                            edit(call, graphs)));
@@ -1090,7 +1086,7 @@ class Files final : public VP::Operator {
     if (!listed_path(files, path)) {
       const std::optional<std::string> alone = node_at(left);
       if (!alone)
-        throw std::runtime_error(std::format("{} is not there", shown(path)));
+        throw std::runtime_error(std::format("{} is not there", said_path(path)));
       return call.reply(call.commands().send(
           std::format("{}: node remove keep {}", left->name, *alone)));
     }
@@ -1106,7 +1102,7 @@ class Files final : public VP::Operator {
       throw std::runtime_error(
           std::format("{}/ holds {}: remove force {}/ moves them{} into the trash, where "
                       "undo brings them back from",
-                      shown(path),
+                      said_path(path),
                       some,
                       typed(call, path),
                       node ? std::format(" and node {}", *node) : ""));
@@ -1120,15 +1116,16 @@ class Files final : public VP::Operator {
       filled.push_back(kept->trash);
     } else
       remove_all(files, path);
-    call.reply(std::format("{} {}{}{}{}{}{}",
-                           kept ? "removed" : "deleted",
-                           shown(path),
-                           folder ? "/" : "",
-                           link ? ", a link, what it leads to as it was" : "",
-                           held == 0 ? "" : " and " + some,
-                           node ? std::format(", node {}", *node) : "",
-                           saved) +
-               (kept ? std::format(", kept in {}", shown(kept->path)) : std::string()));
+    call.reply(
+        std::format("{} {}{}{}{}{}{}",
+                    kept ? "removed" : "deleted",
+                    said_path(path),
+                    folder ? "/" : "",
+                    link ? ", a link, what it leads to as it was" : "",
+                    held == 0 ? "" : " and " + some,
+                    node ? std::format(", node {}", *node) : "",
+                    saved) +
+        (kept ? std::format(", kept in {}", said_path(kept->path)) : std::string()));
   }
 
   struct Kept {

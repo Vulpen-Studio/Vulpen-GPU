@@ -432,7 +432,7 @@ reader_type(VP::FilePort &files, const Source &source, std::string_view element)
           "{} is declared in no contract a shader of {} may include: a contracts/ folder "
           "holds what two nodes share (RV05)",
           element,
-          shown(source.file.parent_path())));
+          said_path(source.file.parent_path())));
     rows.push_back(
         std::format("#include \"{}/{}\"", contracts, contract->filename().string()));
     for (const std::string &row : rows_of_code(files.read(contract->string())))
@@ -480,8 +480,8 @@ std::vector<Source> siblings(VP::FilePort &files,
   throw std::runtime_error(std::format(
       "{} and {} declare different pass blocks, which their node refuses: make "
       "them alike first, or declare one block in a file both include",
-      shown(one.file),
-      shown(other.file)));
+      said_path(one.file),
+      said_path(other.file)));
 }
 
 // What a declare line writes, all known before a file is written, so a line refused
@@ -508,7 +508,7 @@ std::vector<Source> declaring(VP::FilePort &files,
       had != holds.end())
     throw std::runtime_error(
         std::format("the pass block of {} holds {} already, of type {}",
-                    shown(target.file),
+                    said_path(target.file),
                     field.name,
                     had->type));
   const auto taken_over =
@@ -516,9 +516,9 @@ std::vector<Source> declaring(VP::FilePort &files,
         return std::runtime_error(std::format(
             "{} declares {} in a way {} cannot take over: declare it in a contract "
             "both include (RV05)",
-            shown(from.file),
+            said_path(from.file),
             type,
-            shown(to.file)));
+            said_path(to.file)));
       };
   const std::vector<Declared> copied = mine.empty() ? theirs : std::vector<Declared>();
   declare(target, copied, field, !others.empty());
@@ -527,7 +527,7 @@ std::vector<Source> declaring(VP::FilePort &files,
       throw taken_over(others.front(), each.type, target);
   if (!give_type(files, target, field.type, given))
     throw std::runtime_error(
-        std::format("{} is no type {} may declare", field.type, shown(target.file)));
+        std::format("{} is no type {} may declare", field.type, said_path(target.file)));
   // A type the target declares itself, as a struct and its buffer, the others cannot
   // take: refused, as a copied one is, before a file is written (F-233).
   for (Source &other : others) {
@@ -545,13 +545,13 @@ std::vector<Source> declaring(VP::FilePort &files,
 // The files a line wrote, as its answer names them: the shader's, or the file it includes
 // holding its block, then the other shaders of its node.
 std::string named(std::span<const Source> written, const std::filesystem::path &file) {
-  std::string text = shown(written.front().file);
+  std::string text = said_path(written.front().file);
   for (const Source &other : written.subspan(1))
-    text += std::format(" and {}", shown(other.file));
+    text += std::format(" and {}", said_path(other.file));
   if (written.size() > 1)
     text += ", which share their node's pass block";
   if (written.front().file != file)
-    text += std::format(", which {} includes", shown(file));
+    text += std::format(", which {} includes", said_path(file));
   return text;
 }
 
@@ -563,7 +563,7 @@ std::string through_stage(VP::FilePort &files, const std::filesystem::path &file
     if (const std::filesystem::path stage = file.parent_path() / name; stage_file(stage))
       if (holder(files, stage).file == file)
         return std::format("; {} includes it, and naming that one writes the field here",
-                           shown(stage));
+                           said_path(stage));
   return {};
 }
 
@@ -574,21 +574,21 @@ void check_file(VP::FilePort &files, const std::filesystem::path &file) {
     throw std::runtime_error(
         std::format("{} is no shader or .cpp: a .vert, .tesc, .tese, .geom, .frag or "
                     ".comp declares a pass block, a .cpp a class{}",
-                    shown(file),
+                    said_path(file),
                     through_stage(files, file)));
   if (!listed_file(files, file))
     throw std::runtime_error(
         std::format("{} is not there, as a typed path counts from the folder the prompt "
                     "shows; view switch <view> shows a view's there",
-                    shown(file)));
+                    said_path(file)));
   if (stage_file(file) && lone_fragment(files.list(file.parent_path().string())))
     throw std::runtime_error(std::format(
         "{} is its folder's only draw stage, which reads the pass block of the .vert it "
         "draws with and declares none: declare it there, or new {} makes its node a draw "
         "of its own",
-        shown(file),
-        shown(file.parent_path() /
-              (file.stem().string() + std::string(VP::vertex_stage)))));
+        said_path(file),
+        said_path(file.parent_path() /
+                  (file.stem().string() + std::string(VP::vertex_stage)))));
 }
 
 // A node's param or port added from inside vulpen, by lines a menu sends too (V06): a
@@ -637,14 +637,14 @@ class Declare final : public VP::Operator {
     if (name.empty())
       throw std::runtime_error(std::format(
           "a shader's field takes a type and a name: param declare {} {} <name>",
-          shown(file),
+          said_path(file),
           type));
     const std::vector<std::string> types = field_types(files, file);
     if (std::ranges::find(types, type) == types.end())
       throw std::runtime_error(
           std::format("{} is no type {} may declare; it may declare {}",
                       type,
-                      shown(file),
+                      said_path(file),
                       VP::joined(types)));
     check_name(name);
     const std::vector<Source> written =
