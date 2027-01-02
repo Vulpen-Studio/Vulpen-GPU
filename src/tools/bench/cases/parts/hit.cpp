@@ -464,14 +464,14 @@ void cases(Bench &bench) {
       items.push_back({.label = "end", .command = "end", .end = true});
       frame.node.port<VP_VIEW::Rects>("rects").push_back(
           {.offset = {160, 0}, .extent = {20, 20}});
-      for (const auto &[x, what] : {std::pair<float, std::string_view>{10, "a"},
-                                    {40, "a's close mark"},
-                                    {60, "b, with a key"},
-                                    {110, "c, a path with a blank"},
-                                    {150, "d, which nothing names"},
-                                    {170, "a button at the end"},
-                                    {190, "the strip beside them"},
-                                    {300, "off the strip"}}) {
+      for (const auto &[x, what] : {std::pair<float, std::string_view>{10.0f, "a"},
+                                    {40.0f, "a's close mark"},
+                                    {60.0f, "b, with a key"},
+                                    {110.0f, "c, a path with a blank"},
+                                    {150.0f, "d, which nothing names"},
+                                    {170.0f, "a button at the end"},
+                                    {190.0f, "the strip beside them"},
+                                    {300.0f, "off the strip"}}) {
         const std::string pressed =
             frame.cooked({pointer({x, 10}), button("left", true)}, rows);
         const std::string along =
