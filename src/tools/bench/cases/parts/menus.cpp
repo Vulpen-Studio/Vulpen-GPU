@@ -195,7 +195,7 @@ Event key_down(std::string name) {
 std::string item_text(const VP_VIEW::Item &item) {
   if (item.label.empty() && item.command.empty())
     return "|";
-  std::string text = std::format("{} > {}", item.label, item.command);
+  std::string text = std::format("{} > {}", VP::bench::slashed(item.label), item.command);
   if (item.current)
     text += ", lit";
   if (item.role)

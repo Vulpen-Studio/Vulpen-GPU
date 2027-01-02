@@ -1,0 +1,10 @@
+# The rows on Windows of src/runtime/recipes/vulpen/library/ide/command-line/Canvas.h and src/runtime/recipes/vulpen/library/ide/command-line/CommandLine.cpp and src/runtime/recipes/vulpen/library/ide/command-line/Field.h and src/runtime/recipes/vulpen/library/ide/command-line/Rows.h and src/runtime/recipes/vulpen/library/ide/command-line/Tabs.h, where they differ from part-command-line.rec's (src/tools/bench/bench.py).
+
+## CommandLine.cpp/CommandLine::read_ids
+a file named -> ["warn: param ids: \\node\\one.md: cannot be read"]
+an edit the frame after -> []
+an edit then -> ["warn: param ids: \\node\\one.md: cannot be read"]
+another file named at once -> ["warn: param ids: \\node\\two.md: cannot be read"]
+no edit for long -> []
+no edit since -> []
+two seconds after the first reading -> ["warn: param ids: \\node\\one.md: cannot be read"]

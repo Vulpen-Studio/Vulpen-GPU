@@ -1,0 +1,14 @@
+# The rows on Windows of src/runtime/recipes/vulpen/library/parts/mesh-file/MeshFile.cpp, where they differ from part-mesh-file.rec's (src/tools/bench/bench.py).
+
+## MeshFile.cpp/MeshFile::cook
+a file not there -> wrote 0 triangles; logged ["error: <here>/gone.obj: empty, or not there", "info: <here>/gone.obj: 0 triangles"]
+a file not there, its path from the node's folder -> wrote 0 triangles; logged ["error: \\node\\models\\gone.obj: empty, or not there", "info: \\node\\models\\gone.obj: 0 triangles"]
+and the frame after -> wrote none; logged []
+bound again, the same file -> wrote 1 triangles; (0 0 0)(1 0 0)(0 1 0) normals (0 0 1)(0 0 1)(0 0 1) color (1 1 1); logged ["info: <here>/one.obj: 1 triangles"]
+its version as before -> wrote none; logged []
+its version moved -> wrote 1 triangles; (0 0 0)(1 0 0)(0 1 0) normals (0 0 1)(0 0 1)(0 0 1) color (1 1 1); logged ["info: <here>/one.obj: 1 triangles"]
+most set to 2 -> wrote 2 triangles; (0 0 0)(2 0 0)(0 2 0) normals (0 0 -1)(0 0 -1)(0 0 -1) color (1 1 1); (2 0 0)(2 2 0)(0 2 0) normals (0 0 -1)(0 0 -1)(0 0 -1) color (1 1 1); logged ["info: <here>/square.obj: 2 triangles"]
+no file -> wrote none; logged []
+one.obj named -> wrote 1 triangles; (0 0 0)(1 0 0)(0 1 0) normals (0 0 1)(0 0 1)(0 0 1) color (1 1 1); logged ["info: <here>/one.obj: 1 triangles"]
+saved naming vertex 9 of 3 -> wrote none; logged ["error: <here>/one.obj: a face names vertex 9 of the 3 the file lists"]
+square.obj, most 1 -> wrote none; logged ["error: <here>/square.obj holds 2 triangles, more than most = 1: v: param set n most 2 makes room"]

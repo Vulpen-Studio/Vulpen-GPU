@@ -412,9 +412,14 @@ def slashed(text: str) -> str:
     """A Windows row with each path's \\ as /, in its quoted texts too, however deep: each
     is read back as escaped() wrote it, mended and quoted again, so a \\ of the row's own,
     as a quote's escape, stays. Quotes escaped() did not write, as a typed line's around a
-    path, are plain text, mended as the rest is."""
+    path, are plain text, mended as the rest is. A path its case spelled with / already
+    keeps the \\n after it, a line's end."""
+    def parted(found: re.Match) -> str:
+        path = found.group(0)
+        return re.sub(r"\\+(?![\\n])" if ">/" in path else r"\\+", "/", path)
+
     def mended(plain: str) -> str:
-        return PATH_TEXT.sub(lambda found: re.sub(r"\\+", "/", found.group(0)), plain)
+        return PATH_TEXT.sub(parted, plain)
     out, at = [], 0
     for found in QUOTED.finditer(text):
         out.append(mended(text[at:found.start()]))

@@ -843,3 +843,6 @@
 ([], "d/e/f") -> "done; then [d/, d/e/, d/e/f=new]; undo done; then []; redo done; then [d/, d/e/, d/e/f=new]"
 ([], "d/x") -> "done; then [d/, d/x=new]; undo done; then []; redo done; then [d/, d/x=new]"
 ([], "x") -> "done; then [x=new]; undo done; then []; redo done; then [x=new]"
+
+## Undo.cpp/an undo that fails part way
+saved a=2 d/b=2 / undone, a=1 d/b=1 / refused: "nothing to undo in the view vulpen started with: undo takes back... named, or files" (190 characters, hash 1bff3d16ec8bf42f), a=1 d/b=1

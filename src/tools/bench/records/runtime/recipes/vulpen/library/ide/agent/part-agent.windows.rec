@@ -1,0 +1,20 @@
+# The rows on Windows of src/runtime/recipes/vulpen/library/ide/agent/Agent.cpp and src/runtime/recipes/vulpen/library/ide/agent/Chats.h and src/runtime/recipes/vulpen/library/ide/agent/Conversations.h and src/runtime/recipes/vulpen/library/ide/agent/Forms.h and src/runtime/recipes/vulpen/library/ide/agent/Jobs.h and src/runtime/recipes/vulpen/library/ide/agent/Mailbox.h and src/runtime/recipes/vulpen/library/ide/agent/Said.h and src/runtime/recipes/vulpen/library/ide/agent/Seen.h, where they differ from part-agent.rec's (src/tools/bench/bench.py).
+
+## Agent.cpp/Agent::list_changes
+  starts standing <mailbox>" 1 <root>/t0/bridge.py"
+  starts standing <mailbox>" 1 <root>/t0/bridge.py"
+  starts standing <mailbox>" 1 <root>/t0/bridge.py"
+all committed: ai /diff <root>/t0/bridge.py -> answered ["opened <root>/t0/bridge.py, committed since #1 changed it"], sent ["open <root>/t0/bridge.py"]
+all committed: ai /diff all -> answered ["every line #1 changed is committed"], sent []
+counted anew: ai /diff count -> answered ["counting the lines each conversation changed that are not committed yet"], sent []
+counted: ai /diff /gone/a b.txt -> throws runtime_error: "#1 changed no file \\gone\\a b.txt; `ai #1 /diff all` lists those it did", sent []
+counted: ai /diff /never -> throws runtime_error: "#1 changed no file \\never; `ai #1 /diff all` lists those it did", sent []
+counted: ai /diff <root>/t0/bridge.py -> answered ["opened <root>/t0/bridge.py, +12 -300 in #1"], sent ["open <root>/t0/bridge.py"]
+counted: ai /diff all -> answered ["+12 -300 <root>/t0/bridge.py\n +1   -0 /gone/a b.txt\n +0   -0 /bytes\n#1 changed 3 files, +13 -300 not committed"], sent []
+every turn taken back: ai /diff all -> throws runtime_error: "#1 holds no changes to list: none of its turns changed files in ...tion counts them" (182 characters, hash d27d96c989abe4ee), sent []
+in a window, more than it holds: ai /diff all -> answered ["#1 changed 26 files, +325 -0 not committed; the 24 changed most listed, all in `open <root>/t0/.vulpen/agent/1.changes`"], sent ["menu changed for #1 \"+25 -0 /25\" \"+24 -0 /24\" \"+23 -0 /23\"...\" \" +2 -0 /2\"" (371 characters, hash c7cf259726bfc4c7)]
+in a window: ai /diff all -> answered ["#1 changed 3 files, +13 -300 not committed"], sent ["menu changed for #1 \"+12 -300 <root>/t0/bridge.py\" \" +1   -0 /gone/a b.txt\" \" +0   -0 /bytes\""]
+never counted: ai /diff all -> throws runtime_error: "#1 holds no changes to list: none of its turns changed files in ...tion counts them" (182 characters, hash d27d96c989abe4ee), sent []
+some committed: ai /diff <root>/t0/bridge.py -> answered ["opened <root>/t0/bridge.py, +3 -1 in #1"], sent ["open <root>/t0/bridge.py"]
+some committed: ai /diff all -> answered ["+3 -1 <root>/t0/bridge.py\n#1 changed 1 file, +3 -1 not committed"], sent []
+without the mark: ai diff all -> answered ["\xc2\xb7 asked claude in #1 at <time>, a new conversation"], sent []
