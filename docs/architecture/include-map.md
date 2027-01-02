@@ -22,7 +22,7 @@ Paths are from `src/`. The standard library is left out, since every file may us
 | `baseclasses/Passes.h` | `<vulkan/vulkan.h>` |
 | `baseclasses/Pipelines.cpp` | `baseclasses/Fail.h` `baseclasses/Mechanics.h` `baseclasses/Pipelines.h` `baseclasses/Shader.h` |
 | `baseclasses/Pipelines.h` | `baseclasses/Owned.h` `baseclasses/Resources.h` |
-| `baseclasses/Platform.cpp` | `<cxxabi.h>` `<dlfcn.h>` `<execinfo.h>` `<fcntl.h>` `<io.h>` `<poll.h>` `<signal.h>` `<sokol_audio.h>` `<sys/file.h>` `<sys/ioctl.h>` `<sys/utsname.h>` `<termios.h>` `<time.h>` `<unistd.h>` `<windows.h>` `baseclasses/Fail.h` `baseclasses/Platform.h` `baseclasses/PlatformInput.h` |
+| `baseclasses/Platform.cpp` | `<crtdbg.h>` `<cxxabi.h>` `<dlfcn.h>` `<execinfo.h>` `<fcntl.h>` `<io.h>` `<poll.h>` `<signal.h>` `<sokol_audio.h>` `<sys/file.h>` `<sys/ioctl.h>` `<sys/utsname.h>` `<termios.h>` `<time.h>` `<unistd.h>` `<windows.h>` `baseclasses/Fail.h` `baseclasses/Platform.h` `baseclasses/PlatformInput.h` |
 | `baseclasses/Platform.h` | `<vulkan/vulkan.h>` |
 | `baseclasses/PlatformDesktop.cpp` | `<GLFW/glfw3.h>` `baseclasses/Fail.h` `baseclasses/Platform.h` `baseclasses/PlatformInput.h` |
 | `baseclasses/PlatformInput.h` | — |

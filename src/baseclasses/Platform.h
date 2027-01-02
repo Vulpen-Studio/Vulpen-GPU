@@ -92,7 +92,9 @@ unsigned long process_id();
 
 // Standard output and error from here on carry the bytes the program writes, as a
 // reader that splits lines at \n takes them: Windows' C library would put a \r before
-// each \n. A stream the process has not opened stays as it is.
+// each \n. A stream the process has not opened stays as it is. What a debug build of it
+// finds wrong, as an index past a vector's end, goes to standard error too: it would show
+// that in a box and wait for a press.
 void output_as_written();
 
 // Machine code loaded while running. Only a dev build loads node C++ this way; a

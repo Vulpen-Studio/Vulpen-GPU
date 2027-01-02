@@ -14,6 +14,7 @@
 #ifdef _WIN32
 #define NOMINMAX
 #define WIN32_LEAN_AND_MEAN
+#include <crtdbg.h>
 #include <fcntl.h>
 #include <io.h>
 #include <windows.h>
@@ -349,6 +350,12 @@ void output_as_written() {
       std::fflush(stream);
       _setmode(file, _O_BINARY);
     }
+#ifdef _DEBUG
+  for (const int kind : {_CRT_WARN, _CRT_ERROR, _CRT_ASSERT}) {
+    _CrtSetReportMode(kind, _CRTDBG_MODE_FILE);
+    _CrtSetReportFile(kind, _CRTDBG_FILE_STDERR);
+  }
+#endif
 }
 
 std::filesystem::path Files::executable() {
