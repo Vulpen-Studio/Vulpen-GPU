@@ -809,7 +809,10 @@ void Shell::start(const std::string &program, std::span<const std::string> argum
 }
 
 // The new process takes this one's standard streams, a pipe's too, as handles it
-// inherits.
+// inherits. It starts halted, and goes on in a job that only this process holds open, so
+// the system ends it as this one ends, by a kill too. What it starts itself is in no such
+// job, so a program it opened for a person stays open. Where the system refuses the job,
+// it goes on without one.
 void Shell::replace(const std::filesystem::path &program,
                     std::span<const std::string> arguments) {
   std::wstring line = quoted(program.wstring());
@@ -825,6 +828,12 @@ void Shell::replace(const std::filesystem::path &program,
                        .hStdInput = streams[0],
                        .hStdOutput = streams[1],
                        .hStdError = streams[2]};
+  const HANDLE job = CreateJobObjectW(nullptr, nullptr);
+  JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits{};
+  limits.BasicLimitInformation.LimitFlags =
+      JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE | JOB_OBJECT_LIMIT_SILENT_BREAKAWAY_OK;
+  SetInformationJobObject(
+      job, JobObjectExtendedLimitInformation, &limits, sizeof(limits));
   PROCESS_INFORMATION started{};
   std::fflush(nullptr);
   if (!CreateProcessW(program.c_str(),
@@ -832,12 +841,14 @@ void Shell::replace(const std::filesystem::path &program,
                       nullptr,
                       nullptr,
                       TRUE,
-                      0,
+                      CREATE_SUSPENDED,
                       nullptr,
                       nullptr,
                       &startup,
                       &started))
     throw last_error("CreateProcessW " + program.string());
+  AssignProcessToJobObject(job, started.hProcess);
+  ResumeThread(started.hThread);
   CloseHandle(started.hThread);
   WaitForSingleObject(started.hProcess, INFINITE);
   DWORD code = 1;

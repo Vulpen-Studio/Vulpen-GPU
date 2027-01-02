@@ -130,8 +130,9 @@ public:
   static void start(const std::string &program, std::span<const std::string> arguments);
   // Runs the program in this process's place, each argument one word whatever it holds,
   // with the standard streams it has: on Linux as this very process, which keeps its
-  // terminal; on Windows as a new one, which this one waits for and ends as, so whoever
-  // started it sees one run. Returns only by throwing, naming why it could not.
+  // terminal; on Windows as a new one, which this one waits for and ends as, and which
+  // ends with this one, so whoever started it sees one run. Returns only by throwing,
+  // naming why it could not.
   [[noreturn]] static void replace(const std::filesystem::path &program,
                                    std::span<const std::string> arguments);
 };

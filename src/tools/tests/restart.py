@@ -36,6 +36,11 @@ vulpen restarts, and the new one is sent SIGINT. The stop must put the manifest 
 it was hosted, and set the line aside in the cli's .vulpen folder. A save point lost with
 the restart would leave the change in the file and set nothing aside.
 
+A kill ends the run a restart made too. On Windows alone that is a process of its own, the
+child of the one a person or a script started and kills, so there a run is killed once it
+restarted, and no vulpen may hold its lock a moment on. One that did would run unseen, and
+write the files the next run does.
+
 Usage: python3 src/tools/tests/restart.py VULPEN
 """
 import contextlib
@@ -47,6 +52,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 from pathlib import Path
 
 from harness import BUILDS_ON, EXAMPLES, ROOT, environment, matches, problems, run, unmark
@@ -82,6 +88,7 @@ CRASHED = "did not end by itself"
 STOPPED = "stop asked by SIGINT: the run ends as quit force ends it"
 STOP_S = 60  # for the probe's first line and the stop's end, then the run is killed
 RESTART_S = 120  # for those twice, and a build with nothing to do between them
+KILLED_S = 10  # for what a killed run started to end with it
 TYPED = "wave: param set wave speed 0.04"
 ASIDE = re.compile(r"set aside what no view save kept: --source (\S+) replays it")
 
@@ -178,8 +185,43 @@ def carried(vulpen: str, folder: Path) -> list[str]:
     return [f"{problem}:\n{output}" for problem in found]
 
 
-def restarted(vulpen: str, folder: Path, frames: int) -> tuple[int, str]:
-    """The exit and the output of a run of the script, in a folder of its own."""
+def killed(vulpen: str, folder: Path) -> list[str]:
+    """What a run killed after its restart left running, on Windows, which deletes no file
+    a vulpen holds open, as each does its lock."""
+    process = subprocess.Popen([vulpen, *map(str, staged(folder, FRAMES_BUSY))],
+                               stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                               stderr=subprocess.STDOUT, text=True, errors="replace",
+                               env=environment())
+    stuck = threading.Timer(RESTART_S, process.kill)
+    stuck.start()
+    said, again = [], False
+    assert process.stdout is not None
+    for line in process.stdout:
+        said.append(line)
+        if again := "restarted: replayed" in line:
+            break
+    process.kill()
+    process.wait()
+    stuck.cancel()
+    lock = folder / "host" / ".vulpen" / "running.lock"
+    deadline = time.monotonic() + KILLED_S
+    while lock.exists() and time.monotonic() < deadline:
+        with contextlib.suppress(PermissionError):
+            lock.unlink()
+        time.sleep(0.1)
+    left = lock.exists()
+    said += process.stdout  # until all it started ended, so its folder can go
+    found = []
+    if not again:
+        found.append("the run to kill did not restart")
+    if left:
+        found.append(f"a vulpen ran on {KILLED_S} s after the run that restarted into it "
+                     "was killed")
+    return [f"{problem}:\n{''.join(said)}" for problem in found]
+
+
+def staged(folder: Path, frames: int) -> list:
+    """The arguments of a run of the script, in a folder made for it."""
     folder.mkdir()
     # Named wave, so it finds what the build made for the example.
     shutil.copytree(EXAMPLES / "wave", folder / "wave",
@@ -188,9 +230,13 @@ def restarted(vulpen: str, folder: Path, frames: int) -> tuple[int, str]:
     (folder / "host" / "view.vlp").write_text("[manifest]\nversion = 1\n",
                                               encoding="utf-8")
     (folder / "script.txt").write_text(SCRIPT, encoding="utf-8")
-    return run(vulpen, [folder / "host" / "view.vlp", "--source",
-                        folder / "script.txt", "--frames", frames, "--log", "info"],
-               timeout=300)
+    return [folder / "host" / "view.vlp", "--source", folder / "script.txt",
+            "--frames", frames, "--log", "info"]
+
+
+def restarted(vulpen: str, folder: Path, frames: int) -> tuple[int, str]:
+    """The exit and the output of a run of the script, in a folder of its own."""
+    return run(vulpen, staged(folder, frames), timeout=300)
 
 
 def main() -> None:
@@ -219,8 +265,9 @@ def main() -> None:
                 _, said = run(vulpen, [folder / "host" / "view.vlp", "--frames", 2,
                                        "--log", "info"])
             found.append((CRASHED in said, mark.exists()))
-        stops = []
-        if os.name != "nt":
+        if os.name == "nt":
+            stops = killed(vulpen, Path(temporary) / "killed")
+        else:
             stops = stopped(vulpen, folder / "wave" / "view.vlp") + carried(vulpen, folder)
     frames = [int(frame) for frame in matches(FRAME, output)]
     failures = []
