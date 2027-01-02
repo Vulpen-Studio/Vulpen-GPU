@@ -904,10 +904,8 @@ void Shell::start(const std::string &program, std::span<const std::string> argum
   for (const std::string &argument : arguments)
     line.append(L" ").append(quoted(std::filesystem::path(argument).wstring()));
   PROCESS_INFORMATION started{};
-  if (!spawned(file,
-               std::move(line),
-               CREATE_NEW_PROCESS_GROUP | CREATE_NO_WINDOW,
-               started))
+  if (!spawned(
+          file, std::move(line), CREATE_NEW_PROCESS_GROUP | CREATE_NO_WINDOW, started))
     throw last_error("CreateProcessW " + file.string());
   CloseHandle(started.hThread);
   CloseHandle(started.hProcess);
