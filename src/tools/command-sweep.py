@@ -94,6 +94,10 @@ WALK_FRAMES = 4
 SETTLE_S = 0.4         # between looks at whether the live build is idle
 SETTLE_ROUNDS = 150
 QUIT_S = 5
+# For quit force, which first sets aside the lines that make the ide's view as it is, and
+# unfolds the view after each: 31 seconds on dev for 609 lines, in a debug build of Visual
+# Studio's on a laptop.
+FORCE_S = 180
 # A run that ends while its live build or quit restart's runs ends once the build does:
 # seconds for that, and what the run says of either.
 BUILD_S = 600
@@ -479,11 +483,11 @@ class Vulpen:
         if self.alive():
             try:
                 self.write("quit force\n" if force else "quit\n")
-                self.ends()
+                self.ends(FORCE_S if force else QUIT_S)
             except (Ended, subprocess.TimeoutExpired):
                 try:
                     self.write("quit force\n")
-                    self.ends()
+                    self.ends(FORCE_S)
                 except (Ended, subprocess.TimeoutExpired):
                     self.process.kill()
                     self.process.wait()
@@ -1270,7 +1274,7 @@ def quit_line(copy: Copy, state: State, line: str) -> None:
         vulpen.last = line
         vulpen.write(line + "\n")
         try:
-            vulpen.ends()
+            vulpen.ends(FORCE_S if line == "quit force" else QUIT_S)
             said = vulpen.new()
         except subprocess.TimeoutExpired:
             said = vulpen.frames(FRAMES_A_LINE)
