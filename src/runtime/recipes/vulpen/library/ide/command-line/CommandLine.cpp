@@ -929,6 +929,10 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     // command of another app of it runs, as the ide's graph does in the ide, which the
     // refusal, listing the commands there are, cannot know (apart).
     _apart = node.sets("apart") ? node.param<std::string>("apart") : std::string();
+    // Only while the view they speak of is not hosted, as apart_view names it: with it
+    // there its commands are there too, and such a word is a slip of a key.
+    _apart_view =
+        node.sets("apart_view") ? node.param<std::string>("apart_view") : std::string();
     // A line sent before shows its rest as a ghost only with ghost=yes, none unless set.
     const std::string ghosts =
         node.sets("ghost") ? node.param<std::string>("ghost") : "no";
@@ -2137,7 +2141,9 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
       // Asked before the line runs, as it may register commands or end its view; said
       // once a run, as a warning is, so a slip of a key is not answered with it each
       // time.
-      const bool apart = !_apart.empty() && !_apart_said && starts_none(frame, line);
+      const bool apart = !_apart.empty() && !_apart_said &&
+                         (_apart_view.empty() || !frame.view(_apart_view)) &&
+                         starts_none(frame, line);
       _apart_said = _apart_said || apart;
       answer = piped     ? frame.commands().send_piped(address(line), _folder)
                : _window ? frame.commands().send_typed(address(line), _folder)
@@ -5491,7 +5497,9 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
 
   void command(VP::Call &call) override {
     if (call.is(_help))
-      help(call, _apart);
+      help(call,
+           _apart_view.empty() || !call.view(_apart_view) ? std::string_view(_apart)
+                                                          : std::string_view());
     else if (call.is(_complete))
       complete(call);
     else if (call.is(_clear))
@@ -6263,6 +6271,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // the host.
   std::string _greeting;  // the app's words for what to type first
   std::string _apart;     // and for a first word no command starts, its apart param
+  std::string _apart_view;  // the view those speak of, which hosted keeps them unsaid
   bool _apart_said = false; // they followed such a word this run
   bool _greets = false;   // bound since greet looked whether they show
   bool _greeted = false;  // they had their turn this run
