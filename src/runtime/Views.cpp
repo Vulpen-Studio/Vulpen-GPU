@@ -771,9 +771,7 @@ void Views::show_image(Call &call) {
   }
   const std::string_view image = call.arguments().front();
   if (found->schedule && !found->schedule->image_slot(image)) {
-    std::string names;
-    for (const std::string &name : found->schedule->images())
-      names.append(names.empty() ? "" : ", ").append(name);
+    const std::string names = joined(found->schedule->images());
     fail("{} has no image {}; {}",
          found->name,
          image,

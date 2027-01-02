@@ -78,9 +78,7 @@ void select_named(VP::Call &call, Level &level) {
     if (std::ranges::find(chosen, name) == chosen.end())
       chosen.emplace_back(name);
   }
-  std::string named;
-  for (const std::string &name : chosen)
-    named.append(named.empty() ? "" : ", ").append(name);
+  const std::string named = VP::joined(chosen);
   level.select(std::move(chosen), shown);
   call.reply(named.empty() ? "let go of the selection" : "selected " + named);
 }
@@ -104,9 +102,7 @@ void tell_selected(VP::Call &call, const Level &level) {
 // whose name or a row holds the words is selected, as select does, so the next find goes
 // on past it; the graph stays where it is, as the find bar's search only marks a box.
 void find_box(VP::Call &call, Level &level) {
-  std::string wanted;
-  for (const std::string_view word : call.arguments())
-    wanted.append(wanted.empty() ? "" : " ").append(word);
+  const std::string wanted = VP::joined(call.arguments(), " ");
   const std::vector<Box> &boxes = level.boxes().boxes;
   std::size_t start = 0;
   for (const std::string &name : level.selection())

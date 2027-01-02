@@ -1029,9 +1029,7 @@ void Ports::command(Call &call) {
          .down = call.is(_input.key_down),
          .name = checked_key(words[0])});
   } else if (call.is(_input.text)) {
-    std::string typed;
-    for (const std::string_view word : words)
-      typed.append(typed.empty() ? "" : " ").append(word);
+    std::string typed = joined(words, " ");
     add({.kind = Event::Kind::text, .name = std::move(typed)});
   } else if (call.is(_input.pointer)) {
     add({.kind = Event::Kind::pointer, .at = {number(words[0]), number(words[1])}});

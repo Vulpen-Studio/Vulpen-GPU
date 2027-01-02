@@ -2313,9 +2313,7 @@ void Text::close_inside(VP::Call &call, std::string_view folder) {
 void Text::find(VP::Call &call) {
   if (_documents.empty())
     VP::fail("no file is open");
-  std::string wanted;
-  for (const std::string_view word : call.arguments())
-    wanted.append(wanted.empty() ? "" : " ").append(word);
+  const std::string wanted = VP::joined(call.arguments(), " ");
   Document &document = _documents[_shown];
   const Spot from = selection(document).second;
   const std::size_t rows = document.lines.size();

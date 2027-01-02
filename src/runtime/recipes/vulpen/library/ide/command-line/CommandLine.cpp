@@ -5851,9 +5851,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   }
 
   static std::string line_of(std::span<const std::string_view> words) {
-    std::string text;
-    for (const std::string_view word : words)
-      text.append(text.empty() ? "" : " ").append(word);
+    const std::string text = VP::joined(words, " ");
     return text;
   }
 
@@ -5959,9 +5957,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   }
 
   static std::string asks_answer(std::span<const std::string_view> words) {
-    std::string marks;
-    for (const std::string_view mark : words.empty() ? words : words.subspan(1))
-      marks.append(marks.empty() ? "" : ", ").append(mark);
+    const std::string marks = VP::joined(words.empty() ? words : words.subspan(1));
     if (marks.empty())
       return "no tab reads (asks)";
     return std::format(
@@ -6004,9 +6000,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
              !std::ranges::equal(given, std::span(its).first(given.size()));
     });
     if (usages.empty()) {
-      std::string named;
-      for (const std::string_view word : given)
-        named.append(named.empty() ? "" : " ").append(word);
+      const std::string named = VP::joined(given, " ");
       VP::fail("no command starts with {}; help alone lists them all{}{}",
                named,
                apart.empty() ? "" : ". ",

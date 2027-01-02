@@ -764,9 +764,7 @@ void lines(Edit &edit, const std::string &named) {
         std::format("{} holds all that the panels {} seats hold: no line moves any",
                     panel,
                     edit.desk.docking));
-  std::string text;
-  for (const std::string &line : lines)
-    text.append(text.empty() ? "" : "\n").append(line);
+  const std::string text = VP::joined(lines, "\n");
   edit.call.reply(text);
 }
 
