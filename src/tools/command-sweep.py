@@ -63,8 +63,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "tests"))
-from harness import (BUILD_S, BUILDS_ON, BUILT, ERROR, IDE, LOGGED,  # noqa: E402
-                     QUIT_S, SNAPSHOT, TAIL_LINES, Ended, Live, cli,
+from harness import (BUILD_S, BUILDS_ON, BUILT, ERROR, FORCE_S, IDE,  # noqa: E402
+                     LOGGED, QUIT_S, SNAPSHOT, TAIL_LINES, Ended, Live, cli,
                      hosting_ide)  # the tests' folder is no package
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -1148,7 +1148,7 @@ def quit_line(copy: Copy, state: State, line: str) -> None:
         # It ends before its next frame, so no frame passes to wait for.
         vulpen.type(line)
         try:
-            vulpen.ends()
+            vulpen.ends(FORCE_S if line == "quit force" else QUIT_S)
             said = vulpen.new()
         except subprocess.TimeoutExpired:
             said = vulpen.frames(FRAMES_A_LINE)

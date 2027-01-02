@@ -60,6 +60,10 @@ BUILDS_ON = "a build runs: "
 BUILD_S = 600        # for that build
 ANSWER_S = 60        # for a frame to pass, unless a run says otherwise
 QUIT_S = 10          # for quit to end the run, before quit force or a stop from outside
+# For quit force, which first sets aside the lines that make the ide's view as it is, and
+# unfolds the view after each: 31 seconds for the 609 lines of three desks, in a debug
+# build of Visual Studio's on a laptop.
+FORCE_S = 180
 LEFT_S = 5           # for the last of what a run said, once it ended
 POLL_S = 0.01        # between looks at what no line of the run tells
 SETTLE_S = 0.4       # between looks at whether the live build is idle
@@ -366,15 +370,18 @@ class Live:
 
     def end(self, force: bool = False, within: float = QUIT_S) -> int:
         """Ends it, and gives its exit code: by quit, as a person does, which refuses while
-        a node holds work; then, or at once with force, by quit force, which drops it; and
-        by a stop from outside where neither did, or where it takes no lines."""
-        ways = [lambda: self.type("quit"), lambda: self.type("quit force")][force:]
-        for way in [*(ways if self.process.stdin else []), self.process.terminate]:
+        a node holds work; then, or at once with force, by quit force, which drops it, and
+        has FORCE_S at least; and by a stop from outside where neither did, or where it
+        takes no lines."""
+        ways = [(lambda: self.type("quit"), within),
+                (lambda: self.type("quit force"), max(within, FORCE_S))][force:]
+        for way, wait in [*(ways if self.process.stdin else []),
+                          (self.process.terminate, within)]:
             if not self.alive():
                 break
             try:
                 way()
-                self.ends(within)
+                self.ends(wait)
             except (Ended, subprocess.TimeoutExpired):
                 pass
         if self.alive():
