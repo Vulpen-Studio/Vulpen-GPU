@@ -2679,7 +2679,9 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   // the editor's does, and left goes to its start, right to its end, home and end to the
   // line's. Whether it took the key.
   bool selection_taken(VP::Cook &frame, std::string_view key) {
-    const auto [from, to] = std::minmax(*_field.from, _field.caret);
+    // Of a list, so by value: of two, minmax answers references, and the selection's
+    // end is reset below while both are still read.
+    const auto [from, to] = std::minmax({*_field.from, _field.caret});
     if (_control && (key == "c" || key == "x"))
       frame.input().copy(std::string_view(_field.line).substr(from, to - from));
     const bool cuts = _control && (key == "x" || key == "v");
@@ -2709,8 +2711,10 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   void take_selected() {
     if (!_field.from)
       return;
+    // Of a list, so by value: of two, minmax answers references, here to what exchange
+    // returned, which is gone by the next line.
     const auto [from, to] =
-        std::minmax(*std::exchange(_field.from, std::nullopt), _field.caret);
+        std::minmax({*std::exchange(_field.from, std::nullopt), _field.caret});
     _field.line.erase(from, to - from);
     _field.caret = from;
   }
