@@ -1,5 +1,10 @@
 # The rows on Windows of src/runtime/recipes/vulpen/library/parts/shared/Words.h, where they differ from Words.rec's (src/tools/bench/bench.py).
 
+## Words.h/number_at
+!! exited 3221226505
+!! printed after the last row: "<msvc>/__msvc_string_view.hpp : Assertion failed: string_view subscript out of range\r\n"
+("a", 1) -> none
+
 ## Words.h/wrap_end
 "\xc3\xa9\xc3\xa9" from 0, room 3 -> 2
 "\xe2\x82\xac" from 0, room 1 -> 3

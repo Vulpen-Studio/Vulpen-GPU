@@ -124,6 +124,10 @@ HANDLE_SHOWN = "0x<handle>"
 # names its own way.
 MACHINE = re.compile(r'\{run\} [^"\\]*?; [^"\\]*? with \d+ threads; \d+\.\d GB of memory')
 MACHINE_SHOWN = "{run} <machine>"
+# The header a failed check of MSVC's library names, by where that machine's Visual Studio
+# is, its version and the line.
+MSVC_HEADER = re.compile(r'[A-Za-z]:\\[^\n"]*\\MSVC\\[^\n"]*\\(\w+(?:\.\w+)?)\(\d+\)')
+MSVC_HEADER_SHOWN = r"<msvc>/\1"
 # Past this many characters, a text in a row shows its ends and a hash, so a row stays a
 # line.
 QUOTED = re.compile(r'"((?:\\.|[^"\\])*)"')
@@ -470,7 +474,8 @@ def rows_of(out: str, err: str, context: Context, sandbox: Sandbox,
             if said:
                 text += "; to stderr " + escaped(HANDLE.sub(HANDLE_SHOWN, said))
         rows.append(normal(text, sandbox, preset))
-    after = pieces[-1] + "".join(errors[len(pieces) // 3:])
+    after = MSVC_HEADER.sub(MSVC_HEADER_SHOWN,
+                            pieces[-1] + "".join(errors[len(pieces) // 3:]))
     if after.strip():
         rows.append("!! printed after the last row: " +
                     normal(escaped(CLOCK.sub(CLOCK_SHOWN, after)), sandbox, preset))
