@@ -41,10 +41,9 @@ class SoundRecord final : public VP::Operator {
     _folder = node.folder();
     const float seconds = node.param<float>("seconds");
     if (!(seconds > 0.0f && seconds <= static_cast<float>(longest_seconds)))
-      throw std::runtime_error(std::format(
-          "seconds = {}: above 0, and at most {}, as a WAV file holds no more",
-          seconds,
-          longest_seconds));
+      VP::fail("seconds = {}: above 0, and at most {}, as a WAV file holds no more",
+               seconds,
+               longest_seconds);
     _wanted =
         static_cast<std::size_t>(std::lround(seconds * VP::SoundPort::sample_rate)) *
         VP::SoundPort::channels;

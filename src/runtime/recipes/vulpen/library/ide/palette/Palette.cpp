@@ -72,8 +72,7 @@ Colors colors_of(std::string_view theme) {
   }
   for (std::size_t role = 0; role < roles; ++role)
     if (!given[role])
-      throw std::runtime_error(
-          std::format("{} gives {} no color", theme_file, VP_VIEW::role_names[role]));
+      VP::fail("{} gives {} no color", theme_file, VP_VIEW::role_names[role]);
   return colors;
 }
 

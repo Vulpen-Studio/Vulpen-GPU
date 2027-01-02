@@ -335,13 +335,10 @@ public:
           numbers.push_back(each.number);
       }
       if (found == 0 && first == last)
-        throw std::runtime_error(
-            std::format("no conversation #{} is held here; `ai` lists them", first));
+        VP::fail("no conversation #{} is held here; `ai` lists them", first);
       if (found == 0)
-        throw std::runtime_error(
-            std::format("no conversation from #{} to #{} is held here; `ai` lists them",
-                        first,
-                        last));
+        VP::fail(
+            "no conversation from #{} to #{} is held here; `ai` lists them", first, last);
     }
     return numbers;
   }

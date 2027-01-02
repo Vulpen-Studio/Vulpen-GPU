@@ -56,21 +56,18 @@ Chord chord_of(std::string_view text, const VP::InputPort &input) {
        plus = text.find('+', 1)) {
     const std::optional<Held> bit = modifier(text.substr(0, plus));
     if (!bit)
-      throw std::runtime_error(
-          std::format("{} is no key a chord holds: shift, control, alt or super",
-                      text.substr(0, plus)));
+      VP::fail("{} is no key a chord holds: shift, control, alt or super",
+               text.substr(0, plus));
     chord.held |= *bit;
     text.remove_prefix(plus + 1);
   }
   if (modifier(text))
-    throw std::runtime_error(std::format(
-        "{} only holds: a chord ends in the key it presses, as control+s", text));
+    VP::fail("{} only holds: a chord ends in the key it presses, as control+s", text);
   if (!input.names_key(text))
-    throw std::runtime_error(
-        std::format("{} is no key a chord presses: one named by the character it prints "
-                    "without shift, as l, or as enter, f1 and the like, as the input "
-                    "command names it",
-                    text));
+    VP::fail("{} is no key a chord presses: one named by the character it prints "
+             "without shift, as l, or as enter, f1 and the like, as the input "
+             "command names it",
+             text);
   chord.key = text;
   return chord;
 }
@@ -98,17 +95,16 @@ std::vector<Chord> chords_of(std::string_view keymap,
     const std::size_t equals = equals_of(text);
     try {
       if (equals == std::string_view::npos)
-        throw std::runtime_error("a line is a chord, = and the line it sends");
+        VP::fail("a line is a chord, = and the line it sends");
       Chord chord = chord_of(VP::trim(text.substr(0, equals)), input);
       chord.command = VP::trim(text.substr(equals + 1));
       if (std::ranges::any_of(chords, [&](const Chord &given) {
             return given.held == chord.held && given.key == chord.key;
           }))
-        throw std::runtime_error(
-            std::format("{} is given twice", VP::trim(text.substr(0, equals))));
+        VP::fail("{} is given twice", VP::trim(text.substr(0, equals)));
       chords.push_back(std::move(chord));
     } catch (const std::runtime_error &mistake) {
-      throw std::runtime_error(std::format("{}:{}: {}", file, row.line, mistake.what()));
+      VP::fail("{}:{}: {}", file, row.line, mistake.what());
     }
   }
   return chords;
@@ -270,11 +266,10 @@ class Keys final : public VP::Operator {
         }
         readers += std::format("{}{}", readers.empty() ? "" : ", ", to.node);
       }
-    throw std::runtime_error(
-        std::format("{} reads no keys from {}; {}",
-                    node,
-                    _name,
-                    readers.empty() ? "no node does" : "these do: " + readers));
+    VP::fail("{} reads no keys from {}; {}",
+             node,
+             _name,
+             readers.empty() ? "no node does" : "these do: " + readers);
   }
 
   VP::Command _focus;

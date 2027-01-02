@@ -122,8 +122,8 @@ void show_tab(Edit &edit, const std::string &line, const Seated &seated) {
 void show_beside(Edit &edit, bool previous) {
   edit.call.no_step(); // where a person looks, as a switch
   if (!edit.desk.framed)
-    throw std::runtime_error("no panel has the keys: a press into one gives it them, and "
-                             "so does panel focus");
+    VP::fail("no panel has the keys: a press into one gives it them, and "
+             "so does panel focus");
   const Seated &seated = edit.desk.laid_out[*edit.desk.framed];
   const std::string line =
       edit.desk.tab_beside(edit.view(), *edit.call.view(""), seated.panel, previous);
@@ -180,8 +180,7 @@ void focus(Edit &edit, std::string_view word) {
   }
   edit.call.no_step(); // where a person looks, as a switch
   if (kind.empty())
-    throw std::runtime_error(std::format(
-        "no panel is of the kind {}; those seated are {}", word, VP::joined(kinds)));
+    VP::fail("no panel is of the kind {}; those seated are {}", word, VP::joined(kinds));
   const std::optional<std::size_t> now = edit.desk.framed;
   const auto terminals_in = [&](const Seated &seated) {
     return by_kind && kind_of(seated.panel) == kind_of_chain(edit.desk.terminals);
@@ -207,8 +206,7 @@ void focus(Edit &edit, std::string_view word) {
       send(edit, line);
   const std::string reader = edit.desk.reader_of(edit.view(), panel.panel);
   if (reader.empty())
-    throw std::runtime_error(
-        std::format("{} holds nothing that reads the keys", panel.panel));
+    VP::fail("{} holds nothing that reads the keys", panel.panel);
   if (panel.area.extent.x == 0 || panel.area.extent.y == 0)
     show(edit, panel.panel);
   send(edit, std::format("focus {}", reader));
@@ -381,7 +379,7 @@ void hide_panel(Edit &edit, const std::string &panel) {
   }
   const std::vector<Seating> way = way_up(view, panel + std::string(bar_node));
   if (way.empty())
-    throw std::runtime_error(std::format("{} is no panel a dock seats", panel));
+    VP::fail("{} is no panel a dock seats", panel);
   const std::vector<HeldDock> docks = edit.desk.held_docks(view);
   keep_places(edit, std::span(&panel, 1));
   const std::string seat = panel + std::string(bar_node);
@@ -428,8 +426,8 @@ std::vector<std::string> kinds_closing(Edit &edit, const std::string &panel) {
     if (edit.desk.nested() && std::ranges::find(kinds, kind) != kinds.end())
       going.push_back(kind);
   if (going.empty())
-    throw std::runtime_error(std::format(
-        "{} is no kind its desk's lines add, so it stays: panel hide hides it", panel));
+    VP::fail("{} is no kind its desk's lines add, so it stays: panel hide hides it",
+             panel);
   return going;
 }
 
@@ -514,17 +512,15 @@ void close_panel(Edit &edit, const std::string &panel, bool force) {
         std::ranges::find(panels, kind) != panels.end())
       listed.append(listed.empty() ? "" : ",").append(kind);
   if (listed.empty())
-    throw std::runtime_error(
-        std::format("{} is the last kind of panel its desk holds", VP::joined(going)));
+    VP::fail("{} is the last kind of panel its desk holds", VP::joined(going));
   if (!force && edit.desk.editors &&
       std::ranges::find(going, kind_of_chain(edit.desk.editors)) != going.end())
     for (const VP_VIEW::Editor *const editor : *edit.desk.editors)
       if (edit.desk.owns(editor->name()) && !editor->unsaved().empty())
-        throw std::runtime_error(std::format(
-            "{} stays, as its editor would go with it, and {}; panel close force "
-            "drops them",
-            panel,
-            editor->unsaved()));
+        VP::fail("{} stays, as its editor would go with it, and {}; panel close force "
+                 "drops them",
+                 panel,
+                 editor->unsaved());
   for (const std::string &each : edit.desk.panels_seated(edit.view()))
     if (std::ranges::any_of(edit.desk.kinds_of(edit.view(), each), closes_kind))
       forget_place(edit, each);

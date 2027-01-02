@@ -206,7 +206,7 @@ class Inspect final : public VP::Operator {
   // under one of its own.
   static void info_selected(VP::Call &call) {
     if (!registered("selected", call.commands().usages()))
-      throw std::runtime_error("nothing here selects nodes; info <node> shows one");
+      VP::fail("nothing here selects nodes; info <node> shows one");
     const std::string selected = call.commands().send("selected");
     const VP::View &view = call.view();
     const VP::View &running = call.unfolded();
@@ -232,8 +232,8 @@ class Inspect final : public VP::Operator {
       }
     }
     if (!shown)
-      throw std::runtime_error("nothing is selected; info <node> shows a node, and info "
-                               "<path> a file or a folder");
+      VP::fail("nothing is selected; info <node> shows a node, and info "
+               "<path> a file or a folder");
   }
 
   // Where the graph is, as cd answers it from where vulpen started: the view's own
@@ -374,8 +374,7 @@ class Inspect final : public VP::Operator {
           joins != view.connections.end())
         return info_connection(call, *joins);
       if (!inside(call, view, name) && !info_path(call, view, call.resolved(name), false))
-        throw std::runtime_error(
-            std::format("no node, view, connection, file or folder is named {}", name));
+        VP::fail("no node, view, connection, file or folder is named {}", name);
       return;
     }
     // Its folder as the view runs, which a recipe a node uses unfolds into the library's.
@@ -564,14 +563,13 @@ class Inspect final : public VP::Operator {
   static void stats(VP::Call &call, std::string_view under) {
     const std::span<const VP::Cost> costs = call.costs();
     if (costs.empty())
-      throw std::runtime_error("the view runs no node yet");
+      VP::fail("the view runs no node yet");
     const Tree tree = tree_of(costs);
     std::vector<std::size_t> roots = tree.inside.back();
     if (!under.empty()) {
       const auto found = std::ranges::find(costs, under, &VP::Cost::node);
       if (found == costs.end())
-        throw std::runtime_error(std::format(
-            "no node named {} runs in the view; probe stats lists them", under));
+        VP::fail("no node named {} runs in the view; probe stats lists them", under);
       roots.assign(1, static_cast<std::size_t>(found - costs.begin()));
     }
     Rows rows;

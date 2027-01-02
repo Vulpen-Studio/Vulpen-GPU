@@ -40,8 +40,7 @@ class Split final : public VP::Operator {
     _along = axis == "y" ? 1 : 0;
     _ratio = node.param<float>("ratio");
     if (!(_ratio >= 0.0f && _ratio <= 1.0f)) // NaN too
-      throw std::runtime_error(
-          std::format("param ratio = {}: a share from 0 to 1", _ratio));
+      VP::fail("param ratio = {}: a share from 0 to 1", _ratio);
     const std::string hides = node.param<std::string>(hides_param);
     check_word(hides_param, hides, {hides_none, half_ports[0], half_ports[1]});
     _ratio = _set = laid_ratio(_ratio, hides);

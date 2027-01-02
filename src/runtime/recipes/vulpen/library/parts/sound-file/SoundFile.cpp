@@ -35,7 +35,7 @@ class SoundFile final : public VP::Operator {
       _decoded.reset();
     const std::string loop = node.param<std::string>("loop");
     if (loop != "yes" && loop != "no")
-      throw std::runtime_error(std::format("loop = {} is not yes or no", loop));
+      VP::fail("loop = {} is not yes or no", loop);
     _loop = loop == "yes";
     _volume = node.param<float>("volume");
     _watched = _file.empty() ? VP::File{} : node.file(named);

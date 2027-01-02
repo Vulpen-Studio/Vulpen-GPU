@@ -80,14 +80,14 @@ public:
         _along(flat(ground.along)) {
     const std::size_t points = std::size_t{ground.size.x} * ground.size.y;
     if (points == 0 || ground.heights.size() != points)
-      throw std::runtime_error(std::format("ground: {} heights for a grid of {} by {}",
-                                           ground.heights.size(),
-                                           ground.size.x,
-                                           ground.size.y));
+      VP::fail("ground: {} heights for a grid of {} by {}",
+               ground.heights.size(),
+               ground.size.x,
+               ground.size.y);
     _determinant = glm::dot(_across, _across) * glm::dot(_along, _along) -
                    glm::dot(_across, _along) * glm::dot(_across, _along);
     if (!(_determinant > straight))
-      throw std::runtime_error("ground: across and along span no plane square to up");
+      VP::fail("ground: across and along span no plane square to up");
   }
 
   glm::vec2 at(const glm::vec3 &point) const {
@@ -155,7 +155,7 @@ class Camera final : public VP::Operator {
     const glm::vec3 up = node.param<glm::vec3>("up");
     _lens = node.param<float>("lens");
     if (!(_lens > 0.0f)) // pan divides by it
-      throw std::runtime_error(std::format("param lens = {}: beyond 0", _lens));
+      VP::fail("param lens = {}: beyond 0", _lens);
     const std::string turn = node.param<std::string>("turn");
     check_word("turn", turn, {"ball", "level"});
     _level = turn == "level";
@@ -167,16 +167,16 @@ class Camera final : public VP::Operator {
     _near = node.param<float>("near");
     _far = node.param<float>("far");
     if (!(_near > 0.0f && _far > _near))
-      throw std::runtime_error("near must lie beyond 0, and far beyond near");
+      VP::fail("near must lie beyond 0, and far beyond near");
     _glide_speed = node.param<float>("glide_speed");
     _ground_margin = node.param<float>("ground_margin");
     if (!(_glide_speed >= 0.0f && _ground_margin >= 0.0f))
-      throw std::runtime_error("glide_speed and ground_margin must be 0 or more");
+      VP::fail("glide_speed and ground_margin must be 0 or more");
     _ground = grounded(node) ? &node.input<VP_VIEW::Ground>(ground_port) : nullptr;
     const glm::vec3 ahead = target - eye;
     if (glm::length(ahead) < straight ||
         glm::length(glm::cross(glm::normalize(ahead), up)) < straight)
-      throw std::runtime_error(
+      VP::fail(
           "eye, target and up leave no frame: eye must lie off the target, and up off "
           "the line between them");
     // A node binds again as its view's picture moves between the window and a pane, and

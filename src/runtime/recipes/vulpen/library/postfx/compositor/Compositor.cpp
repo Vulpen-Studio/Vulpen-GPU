@@ -36,7 +36,7 @@ std::uint32_t number_of(std::string_view word) {
   std::string words;
   for (const Operation &each : operations)
     words.append(words.empty() ? "" : ", ").append(each.word);
-  throw std::runtime_error(std::format("param operation = {}: one of {}", word, words));
+  VP::fail("param operation = {}: one of {}", word, words);
 }
 
 // Gives the shader the operation its param names in words. An input no connection brings

@@ -145,18 +145,16 @@ bool glsl_keeps(std::string_view name) {
 
 void check_name(std::string_view name) {
   if (!glsl_name(name))
-    throw std::runtime_error(
-        std::format("{} is no name a field takes: a letter or _ "
-                    "first, then letters, digits and _, no gl_ first",
-                    name));
+    VP::fail("{} is no name a field takes: a letter or _ "
+             "first, then letters, digits and _, no gl_ first",
+             name);
   if (glsl_keeps(name))
-    throw std::runtime_error(std::format(
-        "{} is no name a field takes: GLSL keeps it as a word of its own", name));
+    VP::fail("{} is no name a field takes: GLSL keeps it as a word of its own", name);
   // No word GLSL keeps, and yet no field's: after a dot it is every type's own method,
   // so a block's field of that name declares and then builds nowhere it is read.
   if (name == "length")
-    throw std::runtime_error("length is no name a field takes: after a dot GLSL reads "
-                             "it as its own length(), so pass.length does not build");
+    VP::fail("length is no name a field takes: after a dot GLSL reads "
+             "it as its own length(), so pass.length does not build");
 }
 
 // What a refusal of a port adds while its node waits for the live build: the port comes
@@ -210,10 +208,9 @@ template <class Codes> void save_all(VP::FilePort &files, const Codes &written) 
 std::string node_holding(const VP::View &view, const std::filesystem::path &file) {
   if (std::optional<std::string> node = node_named(view, file))
     return std::move(*node);
-  throw std::runtime_error(
-      std::format("{} is in no node's folder of view {}, which the line goes to",
-                  said_path(file),
-                  view.name));
+  VP::fail("{} is in no node's folder of view {}, which the line goes to",
+           said_path(file),
+           view.name);
 }
 
 std::string indent_of(std::string_view row) {
@@ -442,12 +439,12 @@ std::optional<Body> class_in(const Code &code, std::string_view name) {
     if (opens_class(code_of(code.rows[at]), name))
       if (const std::optional<Body> body = body_from(code.rows, at)) {
         if (!code_of(code.rows[body->close]).ends_with("};"))
-          throw std::runtime_error(std::format(
+          VP::fail(
               "{}:{}: class {} reads as closing here, not at its own }}; (a brace in a "
               "comment over rows?): declare it by hand",
               said_path(code.file),
               body->close + 1,
-              name));
+              name);
         return body;
       }
   return std::nullopt;
@@ -470,10 +467,9 @@ std::string operator_named(const Code &cpp) {
     return code_of(row).starts_with(operator_macro);
   });
   if (named == cpp.rows.end())
-    throw std::runtime_error(
-        std::format("{} registers no operator by VP_OPERATOR(<class>), whose class a "
-                    "line declares in",
-                    said_path(cpp.file)));
+    VP::fail("{} registers no operator by VP_OPERATOR(<class>), whose class a "
+             "line declares in",
+             said_path(cpp.file));
   const std::string_view macro = code_of(*named);
   return std::string(VP::trim(
       macro.substr(operator_macro.size(), macro.find(')') - operator_macro.size())));
@@ -499,8 +495,8 @@ void find_bind(Located &found, Code &cpp) {
         found.bind = *outside;
       }
   if (!found.bound || found.node.empty())
-    throw std::runtime_error(std::format(
-        "{} has no bind(VP::Bind &node) with a body, where a line declares", found.name));
+    VP::fail("{} has no bind(VP::Bind &node) with a body, where a line declares",
+             found.name);
 }
 
 // Refused naming what is missing (A02): no VP_OPERATOR naming the class, no class of the
@@ -514,10 +510,10 @@ Located located(std::vector<Code> &codes) {
       break;
     }
   if (!found.declared)
-    throw std::runtime_error(std::format("{} names {}, which no class of it or of a "
-                                         "header beside it that it includes is",
-                                         said_path(codes.front().file),
-                                         found.name));
+    VP::fail("{} names {}, which no class of it or of a "
+             "header beside it that it includes is",
+             said_path(codes.front().file),
+             found.name);
   find_bind(found, codes.front());
   return found;
 }
@@ -581,8 +577,7 @@ void member_change(const Located &op,
     const std::optional<std::string> held = uncommented(rows[at]);
     const std::optional<std::string> member = member_of(code_of(held.value_or(rows[at])));
     if (!held && member == "_" + binding.name)
-      throw std::runtime_error(
-          std::format("{} holds a member _{} already", op.name, binding.name));
+      VP::fail("{} holds a member _{} already", op.name, binding.name);
     if (!held && member)
       last = at;
     if (held && member && !hinted.empty() && *member == hinted && !hint)
@@ -664,12 +659,12 @@ void type_element(VP::FilePort &files,
       binding.include = std::move(contract.header);
       return;
     }
-  throw std::runtime_error(std::format(
+  VP::fail(
       "{} holds {}, which no C++ contract of its view declares: a header in contracts/ "
       "declaring struct {} member for member as its shaders do lets C++ hold it (RV05)",
       binding.name,
       element,
-      element));
+      element);
 }
 
 // What a type gives a name in a node's C++: a param, a value or a word, read once as it
@@ -694,11 +689,10 @@ Binding typed_binding(VP::FilePort &files,
       binding.include = std::move(contract.header);
     }
   if (binding.type.empty())
-    throw std::runtime_error(
-        std::format("{} is no type {} may declare; it may declare {}",
-                    type,
-                    said_path(file),
-                    VP::joined(field_types(files, file))));
+    VP::fail("{} is no type {} may declare; it may declare {}",
+             type,
+             said_path(file),
+             VP::joined(field_types(files, file)));
   return binding;
 }
 
@@ -715,17 +709,16 @@ Binding field_binding(VP::FilePort &files,
       fields, [&](const CppField &each) { return each.field.name == name; });
   if (field == fields.end()) {
     const std::vector<std::string> free = free_fields(files, file, view);
-    throw std::runtime_error(std::format(
+    VP::fail(
         "{} is no field of the shaders of {} that C++ may fill, which are {}; a param or "
         "an output takes a type and a name: param declare {} <type> <name>",
         name,
         node,
         free.empty() ? std::string("none") : VP::joined(free),
-        said_path(file)));
+        said_path(file));
   }
   if (!field->taken.empty())
-    throw std::runtime_error(
-        std::format("{} may not fill {}: {}", said_path(file), name, field->taken));
+    VP::fail("{} may not fill {}: {}", said_path(file), name, field->taken);
   const std::string &type = field->field.type;
   Binding binding{.name = std::string(name), .said = type};
   if (const auto value = std::ranges::find(value_types, type, &ValueType::glsl);
@@ -747,8 +740,7 @@ Binding field_binding(VP::FilePort &files,
       type_element(files, file, buffer.element, binding);
       return binding;
     }
-  throw std::runtime_error(
-      std::format("{} is a {}, which C++ fills none of", name, type));
+  VP::fail("{} is a {}, which C++ fills none of", name, type);
 }
 
 // What reads a C++ output another node writes: an input of the contract's type it carries
@@ -765,13 +757,13 @@ Binding input_binding(VP::Call &call,
     if (!each.writes || text != port)
       continue;
     if (each.kind != "object")
-      throw std::runtime_error(std::format(
+      VP::fail(
           "{} is {}, which a shader reads and no C++ does: connect declare {} <a .comp, "
           ".vert or .frag> {} declares it there",
           port,
           each.kind == "image" ? "an image" : "a buffer",
           port,
-          name));
+          name);
     const std::size_t scope = each.holds.rfind("::");
     const std::string type =
         each.holds.substr(scope == std::string::npos ? 0 : scope + 2);
@@ -782,17 +774,16 @@ Binding input_binding(VP::Call &call,
                 .name = std::string(name),
                 .include = std::move(contract.header),
                 .said = type};
-    throw std::runtime_error(std::format("{} carries a {}, which no C++ contract of the "
-                                         "view declares, as a C++ input reads one (RV05)",
-                                         port,
-                                         each.holds));
+    VP::fail("{} carries a {}, which no C++ contract of the "
+             "view declares, as a C++ input reads one (RV05)",
+             port,
+             each.holds);
   }
-  throw std::runtime_error(
-      std::format("{} is no C++ output a node of view {} writes; they are {}{}",
-                  port,
-                  call.view().name,
-                  outputs.empty() ? std::string("none") : VP::joined(outputs),
-                  still_builds(call, port)));
+  VP::fail("{} is no C++ output a node of view {} writes; they are {}{}",
+           port,
+           call.view().name,
+           outputs.empty() ? std::string("none") : VP::joined(outputs),
+           still_builds(call, port));
 }
 
 // What uses a binding next, which no line writes, as cook() is the person's own: the line

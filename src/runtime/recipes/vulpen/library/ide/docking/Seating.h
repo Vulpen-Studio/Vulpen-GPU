@@ -461,8 +461,7 @@ void move_beside(Edit &edit,
     return dock_in(edit, panel, target, side);
   }
   if (!rest || !above)
-    throw std::runtime_error(
-        std::format("{} seats {} alone, or has no Rect", split, panel));
+    VP::fail("{} seats {} alone, or has no Rect", split, panel);
   const float ratio = ratio_for(edit, view, target, side);
   const std::string beside =
       split == seat_of(view, target) ? seated_by(rest->to.front().node) : target;
@@ -523,8 +522,7 @@ void leave(Edit &edit, const std::string &panel) {
     return;
   const VP::Connection *const above = feeding(view, split);
   if (!rest || !above)
-    throw std::runtime_error(
-        std::format("{} seats {} alone, or has no Rect", split, panel));
+    VP::fail("{} seats {} alone, or has no Rect", split, panel);
   const VP::Connection seats = *above;
   const VP::Endpoint kept = rest->to.front();
   const std::optional<Seating> was = seating_of(view, panel + std::string(bar_node));
@@ -548,7 +546,7 @@ Content let_go(Edit &edit, const std::string &stack, std::size_t half) {
   const VP::Connection *const tabs =
       connection_from(view, stack + std::string(switch_tabs_node), tabs_port);
   if (!going || !staying || !room || !tabs)
-    throw std::runtime_error(std::format("{} holds no content in a half", stack));
+    VP::fail("{} holds no content in a half", stack);
   const VP::Connection into_room = *room; // copied: each edit replaces the view
   const VP::Connection out_tabs = *tabs;
   send(edit, std::format("node remove keep {}", stack));

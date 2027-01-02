@@ -287,7 +287,7 @@ class Agent final : public VP::Operator {
     _model = node.param<std::string>("model");
     _tools = node.param<std::string>("tools");
     if (std::ranges::find(tool_sets, _tools) == tool_sets.end())
-      throw std::runtime_error(std::format("tools {} is neither lean nor full", _tools));
+      VP::fail("tools {} is neither lean nor full", _tools);
     _home = node.folder();
     _held = Conversations(std::filesystem::path(_home) / mailboxes);
     _name = node.name();
@@ -318,10 +318,9 @@ class Agent final : public VP::Operator {
     if (_other)
       hold(call.files(), seconds_now());
     if (_other)
-      throw std::runtime_error(
-          std::format("ai's conversations in this folder are another run's, started {}; "
-                      "ai works here once that run ends",
-                      clock_at(*_other)));
+      VP::fail("ai's conversations in this folder are another run's, started {}; "
+               "ai works here once that run ends",
+               clock_at(*_other));
     std::vector<std::string_view> words;
     for (std::size_t at = 0; at < options.size(); ++at)
       if (call.is(_options[at]))
@@ -379,8 +378,8 @@ class Agent final : public VP::Operator {
     if (rest.empty() && word == "fork")
       return fork(call, only);
     if (rest.empty() && word == here_word) // go_to takes it after a number
-      throw std::runtime_error("ai /here takes a conversation of another desk by its "
-                               "number, as `ai #3 /here`; `ai` lists them");
+      VP::fail("ai /here takes a conversation of another desk by its "
+               "number, as `ai #3 /here`; `ai` lists them");
     if (word == "remove" && !rest.empty() &&
         std::ranges::all_of(
             rest, [](std::string_view each) { return range_named(each).has_value(); }))
@@ -398,11 +397,10 @@ class Agent final : public VP::Operator {
     const bool setting = word == name_setting ||
                          std::ranges::find(kept_settings, word) != kept_settings.end();
     if (rest.empty() && setting) // alone it could ask claude nothing either
-      throw std::runtime_error(std::format(
-          "{} needs a value, as `ai /{} default`; Tab after `ai /{} ` lists them",
-          word,
-          word,
-          word));
+      VP::fail("{} needs a value, as `ai /{} default`; Tab after `ai /{} ` lists them",
+               word,
+               word,
+               word);
     const bool sets = rest.size() == 1 && (own || offered(word, rest.front()) ||
                                            (word == name_setting && is_name(rest[0])));
     if (sets && word == name_setting)
@@ -598,7 +596,7 @@ class Agent final : public VP::Operator {
   void
   go_to(VP::Call &call, std::size_t number, std::span<const std::string_view> words) {
     if (number == 0)
-      throw std::runtime_error("conversations count from #1; `ai` lists them");
+      VP::fail("conversations count from #1; `ai` lists them");
     const std::string desk = desk_of(call);
     const std::optional<Conversation> found = _held.find(call.files(), number);
     const std::optional<Away> away =
@@ -607,25 +605,23 @@ class Agent final : public VP::Operator {
         words[0].substr(words[0].starts_with(own_mark) ? 1 : 0) == here_word)
       return bring_here(call, number, found, away);
     if (away)
-      throw std::runtime_error(
-          std::format("#{} is {}; `{}` goes there, `{} {}{} {}{}` brings it here",
-                      number,
-                      away->about,
-                      away->line,
-                      ai_word,
-                      conversation_mark,
-                      number,
-                      own_mark,
-                      here_word));
+      VP::fail("#{} is {}; `{}` goes there, `{} {}{} {}{}` brings it here",
+               number,
+               away->about,
+               away->line,
+               ai_word,
+               conversation_mark,
+               number,
+               own_mark,
+               here_word);
     // A number none holds starts one only alone: with words after it, as #12 fails on
     // main typed in a conversation's tab, it is their first word, which would be asked
     // in a conversation made for it, without what they were about (F-405).
     if (!found && !words.empty())
-      throw std::runtime_error(
-          std::format("no conversation is #{}: `ai #{}` alone starts it, and words that "
-                      "begin with a # take a word before them",
-                      number,
-                      number));
+      VP::fail("no conversation is #{}: `ai #{}` alone starts it, and words that "
+               "begin with a # take a word before them",
+               number,
+               number);
     Chat &chat = go_on(call,
                        number,
                        found ? found->session : std::string(),
@@ -689,17 +685,15 @@ class Agent final : public VP::Operator {
                   const std::optional<Conversation> &found,
                   const std::optional<Away> &away) {
     if (!found)
-      throw std::runtime_error(
-          std::format("no conversation #{} is held here; `ai` lists them", number));
+      VP::fail("no conversation #{} is held here; `ai` lists them", number);
     if (!away) {
       begin(call, go_on(call, number, found->session, desk_of(call)).number);
       return call.reply(std::format("#{} is in this desk already", number));
     }
     if (const Chat *const chat = _chats.find(number); chat && chat->answering)
-      throw std::runtime_error(std::format(
-          "claude answers in #{}, {}; it can come here once that turn is done",
-          number,
-          away->about));
+      VP::fail("claude answers in #{}, {}; it can come here once that turn is done",
+               number,
+               away->about);
     refuse_remote(call.files(), number);
     const bool window = takes(call.commands(), begin_usage);
     const bool comes =
@@ -821,20 +815,18 @@ class Agent final : public VP::Operator {
       refuse_remote(call.files(), number);
     for (const std::size_t number : numbers)
       if (const Chat *const chat = _chats.find(number); chat && chat->answering)
-        throw std::runtime_error(std::format(
-            "claude still answers \"{}\" in #{}; `ai #{} /stop` ends it first",
-            chat->asked,
-            number,
-            number));
+        VP::fail("claude still answers \"{}\" in #{}; `ai #{} /stop` ends it first",
+                 chat->asked,
+                 number,
+                 number);
     for (const Job &job : jobs_in(call.files(), _mailbox.parent_path() / jobs_folder))
       if (runs(job, seconds_now()) &&
           std::ranges::find(numbers, job.chat) != numbers.end())
-        throw std::runtime_error(std::format(
-            "job {} of #{} still runs, and asks there once it ends; `ai /jobs "
-            "stop {}` stops it first",
-            job.number,
-            job.chat,
-            job.number));
+        VP::fail("job {} of #{} still runs, and asks there once it ends; `ai /jobs "
+                 "stop {}` stops it first",
+                 job.number,
+                 job.chat,
+                 job.number);
     for (const std::size_t number : numbers)
       _chats.drop(number);
     _held.drop(call.files(), numbers);
@@ -1000,18 +992,17 @@ class Agent final : public VP::Operator {
     // While it asks the person, words typed answer nothing, so the refusal names the
     // lines that do (A02).
     if (chat.answering && !chat.question.empty())
-      throw std::runtime_error(std::format(
+      VP::fail(
           "claude still answers \"{0}\" in #{1}, and asks to {2} first; `ai #{1} /yes` "
           "lets it, `ai #{1} /no` does not, `ai #{1} /stop` ends it",
           chat.asked,
           chat.number,
-          chat.asking));
+          chat.asking);
     if (chat.answering)
-      throw std::runtime_error(
-          std::format("claude still answers \"{}\" in #{}; `ai #{} /stop` ends it",
-                      chat.asked,
-                      chat.number,
-                      chat.number));
+      VP::fail("claude still answers \"{}\" in #{}; `ai #{} /stop` ends it",
+               chat.asked,
+               chat.number,
+               chat.number);
     refuse_missing_bridge();
     if (!retyped) {
       chat.where.folder =
@@ -1104,8 +1095,7 @@ class Agent final : public VP::Operator {
       call.processes().start(
           _program, std::vector<std::string>{_bridge, "usage", _mailbox.string()});
     } catch (const std::runtime_error &failure) {
-      throw std::runtime_error(
-          std::format("{}; `{} program <name>` names another", failure.what(), _set));
+      VP::fail("{}; `{} program <name>` names another", failure.what(), _set);
     }
     call.reply("asked claude code for the plan's use, which shows at the right of each "
                "terminal's line");
@@ -1121,8 +1111,7 @@ class Agent final : public VP::Operator {
   // of the cli without the plugin still runs.
   void refuse_missing_bridge() const {
     if (!has_bridge())
-      throw std::runtime_error(std::format(
-          "bridge {} names no file; `{} bridge <path>` names one", _bridge, _set));
+      VP::fail("bridge {} names no file; `{} bridge <path>` names one", _bridge, _set);
   }
 
   // The bridge, on a turn written into the mailbox for it, which its verb reads.
@@ -1139,8 +1128,7 @@ class Agent final : public VP::Operator {
           std::vector<std::string>{_bridge, std::string(verb), _mailbox.string(), turn});
     } catch (const std::runtime_error &failure) {
       call.files().remove(file);
-      throw std::runtime_error(
-          std::format("{}; `{} program <name>` names another", failure.what(), _set));
+      VP::fail("{}; `{} program <name>` names another", failure.what(), _set);
     }
   }
 
@@ -1207,15 +1195,15 @@ class Agent final : public VP::Operator {
     const std::size_t number = only > 0 ? only : current(call);
     const Chat *const chat = _chats.find(number);
     if (!chat)
-      throw std::runtime_error("no conversation goes on here; `ai <words>` starts one");
+      VP::fail("no conversation goes on here; `ai <words>` starts one");
     const std::vector<std::string_view> answer = answer_rows(chat->said.rows());
     const std::span<const std::string_view> code = last_code(answer);
     const std::span<const std::string_view> rows = code.empty() ? answer : code;
     if (rows.empty())
-      throw std::runtime_error(std::format(
+      VP::fail(
           "claude has answered no words in #{} to copy yet; `ai #{} <words>` asks in it",
           number,
-          number));
+          number);
     _copy = VP::joined(rows, "\n");
     begin(call, number);
     call.reply(std::format("copied {} of #{}'s newest answer, {} row{}",
@@ -1231,15 +1219,14 @@ class Agent final : public VP::Operator {
   void show_changes(VP::Call &call, std::size_t only) {
     const std::size_t number = only > 0 ? only : current(call);
     if (number == 0)
-      throw std::runtime_error("no conversation goes on here; `ai <words>` starts one");
+      VP::fail("no conversation goes on here; `ai <words>` starts one");
     const std::optional<std::string> file =
         _held.file_of(call.files(), number, diff_extension);
     if (!file)
-      throw std::runtime_error(
-          std::format("#{} holds no changes to show: none of its turns changed files "
-                      "in a git repository, each was taken back, or git pruned the "
-                      "snapshot of the newest left",
-                      number));
+      VP::fail("#{} holds no changes to show: none of its turns changed files "
+               "in a git repository, each was taken back, or git pruned the "
+               "snapshot of the newest left",
+               number);
     call.commands().send(std::format("open {}", VP::quoted(*file)));
     call.reply(
         std::format("opened what #{}'s newest turn that changed files changed", number));
@@ -1251,14 +1238,14 @@ class Agent final : public VP::Operator {
                                                           std::size_t only) const {
     const std::size_t number = only > 0 ? only : current(call);
     if (number == 0)
-      throw std::runtime_error("no conversation goes on here; `ai <words>` starts one");
+      VP::fail("no conversation goes on here; `ai <words>` starts one");
     std::vector<Changed> files = _held.changed(call.files(), number);
     if (files.empty())
-      throw std::runtime_error(std::format(
+      VP::fail(
           "#{} holds no changes to list: none of its turns changed files in a git "
           "repository, each was taken back, or they are not counted yet, as the next "
           "answer of any conversation counts them",
-          number));
+          number);
     return {number, std::move(files)};
   }
 
@@ -1270,8 +1257,7 @@ class Agent final : public VP::Operator {
       call.processes().start(
           _program, std::vector<std::string>{_bridge, "count", _mailbox.string()});
     } catch (const std::runtime_error &failure) {
-      throw std::runtime_error(
-          std::format("{}; `{} program <name>` names another", failure.what(), _set));
+      VP::fail("{}; `{} program <name>` names another", failure.what(), _set);
     }
     call.reply("counting the lines each conversation changed that are not committed yet");
   }
@@ -1341,14 +1327,12 @@ class Agent final : public VP::Operator {
             .string();
     const auto found = std::ranges::find(files, path, &Changed::path);
     if (found == files.end())
-      throw std::runtime_error(
-          std::format("#{} changed no file {}; `ai #{} /diff all` lists those it did",
-                      number,
-                      path,
-                      number));
+      VP::fail("#{} changed no file {}; `ai #{} /diff all` lists those it did",
+               number,
+               path,
+               number);
     if (std::error_code none; !std::filesystem::is_regular_file(path, none))
-      throw std::runtime_error(
-          std::format("{} is gone since #{} changed it", path, number));
+      VP::fail("{} is gone since #{} changed it", path, number);
     refuse_missing_bridge();
     call.commands().send(std::format("open {}", VP::quoted(path)));
     try {
@@ -1357,8 +1341,7 @@ class Agent final : public VP::Operator {
           std::vector<std::string>{
               _bridge, "standing", _mailbox.string(), std::to_string(number), path});
     } catch (const std::runtime_error &failure) {
-      throw std::runtime_error(
-          std::format("{}; `{} program <name>` names another", failure.what(), _set));
+      VP::fail("{}; `{} program <name>` names another", failure.what(), _set);
     }
     call.reply(
         found->committed
@@ -1377,10 +1360,9 @@ class Agent final : public VP::Operator {
   void take_back(VP::Call &call, std::size_t only) {
     const std::size_t number = only > 0 ? only : current(call);
     if (number == 0)
-      throw std::runtime_error("no conversation goes on here; `ai <words>` starts one");
+      VP::fail("no conversation goes on here; `ai <words>` starts one");
     if (const Chat *const chat = _chats.find(number); chat && chat->answering)
-      throw std::runtime_error(std::format(
-          "claude answers in #{}; `ai #{} /stop` ends it first", number, number));
+      VP::fail("claude answers in #{}; `ai #{} /stop` ends it first", number, number);
     refuse_remote(call.files(), number);
     refuse_missing_bridge();
     const std::string turn = std::format("{}{}", aside_name, ++_asides);
@@ -1390,8 +1372,7 @@ class Agent final : public VP::Operator {
           std::vector<std::string>{
               _bridge, "revert", _mailbox.string(), turn, std::to_string(number)});
     } catch (const std::runtime_error &failure) {
-      throw std::runtime_error(
-          std::format("{}; `{} program <name>` names another", failure.what(), _set));
+      VP::fail("{}; `{} program <name>` names another", failure.what(), _set);
     }
     _chats.started(turn, number);
     call.reply(std::format(
@@ -1415,8 +1396,7 @@ class Agent final : public VP::Operator {
                                     number,
                                     number));
     if (chat->answering)
-      throw std::runtime_error(std::format(
-          "claude answers in #{}; `ai #{} /stop` ends it first", number, number));
+      VP::fail("claude answers in #{}; `ai #{} /stop` ends it first", number, number);
     refuse_remote(call.files(), number);
     refuse_missing_bridge();
     const std::string turn = std::format("{}{}-{}", aside_name, remote_word, ++_asides);
@@ -1439,16 +1419,13 @@ class Agent final : public VP::Operator {
   void come_back(VP::Call &call, std::size_t only) {
     const std::size_t number = only > 0 ? only : current(call);
     if (number == 0)
-      throw std::runtime_error(
-          "no conversation goes on here; ai /back takes one that goes on remotely");
+      VP::fail("no conversation goes on here; ai /back takes one that goes on remotely");
     if (moves(number))
-      throw std::runtime_error(std::format(
-          "#{} goes remote or comes back now; it says here once it did", number));
+      VP::fail("#{} goes remote or comes back now; it says here once it did", number);
     if (!_held.file_of(call.files(), number, remote_extension))
-      throw std::runtime_error(
-          std::format("#{} goes on here, not remotely; `ai #{} /remote` takes it there",
-                      number,
-                      number));
+      VP::fail("#{} goes on here, not remotely; `ai #{} /remote` takes it there",
+               number,
+               number);
     refuse_missing_bridge();
     const std::string turn = std::format("{}{}-{}", aside_name, back_word, ++_asides);
     try {
@@ -1459,8 +1436,7 @@ class Agent final : public VP::Operator {
                                                       turn,
                                                       std::to_string(number)});
     } catch (const std::runtime_error &failure) {
-      throw std::runtime_error(
-          std::format("{}; `{} program <name>` names another", failure.what(), _set));
+      VP::fail("{}; `{} program <name>` names another", failure.what(), _set);
     }
     _chats.started(turn, number);
     call.reply(std::format(
@@ -1483,15 +1459,13 @@ class Agent final : public VP::Operator {
   // wrote, and a remote one left behind would run on with none to bring it back.
   void refuse_remote(VP::FilePort &files, std::size_t number) const {
     if (moves(number))
-      throw std::runtime_error(std::format(
-          "#{} goes remote or comes back now; it says here once it did", number));
+      VP::fail("#{} goes remote or comes back now; it says here once it did", number);
     if (const std::optional<std::string> record =
             _held.file_of(files, number, remote_extension))
-      throw std::runtime_error(
-          std::format("#{} {}; `ai #{} /back` brings it here, with what it did there",
-                      number,
-                      remote_said(files.read(*record)),
-                      number));
+      VP::fail("#{} {}; `ai #{} /back` brings it here, with what it did there",
+               number,
+               remote_said(files.read(*record)),
+               number);
   }
 
   // Where a conversation goes on remotely and since when, as its record holds them.
@@ -1527,7 +1501,7 @@ class Agent final : public VP::Operator {
     const std::size_t number = number_named(words.back()).value_or(0);
     const auto job = std::ranges::find(all, number, &Job::number);
     if (job == all.end())
-      throw std::runtime_error(std::format("no job {}; `ai /jobs` lists them", number));
+      VP::fail("no job {}; `ai /jobs` lists them", number);
     if (words.size() == 1) {
       call.commands().send(std::format(
           "open {}", VP::quoted((folder / std::format("{}.log", number)).string())));
@@ -1535,7 +1509,7 @@ class Agent final : public VP::Operator {
       return;
     }
     if (!job->how.empty())
-      throw std::runtime_error(std::format("job {} {} already", number, job->how));
+      VP::fail("job {} {} already", number, job->how);
     call.files().save((folder / std::format("{}.stop", number)).string(), "");
     call.reply(std::format("{}asked job {} to stop; its conversation says so once it did",
                            step_mark,
@@ -1548,9 +1522,9 @@ class Agent final : public VP::Operator {
   void end(VP::Call &call, std::size_t only) {
     const std::size_t number = only > 0 ? only : current(call);
     if (number == 0)
-      throw std::runtime_error("no conversation goes on here; ai /end takes one's tab");
+      VP::fail("no conversation goes on here; ai /end takes one's tab");
     if (!takes(call.commands(), end_usage))
-      throw std::runtime_error(
+      VP::fail(
           "no terminal here holds conversations' tabs; ai /end takes one in a window");
     call.reply(call.commands().send(
         std::format("{} {} {}{}", end_usage, ai_word, conversation_mark, number)));
@@ -1600,7 +1574,7 @@ class Agent final : public VP::Operator {
       throw std::runtime_error(refusal);
     const std::size_t number = only != 0 ? only : current(call);
     if (number == 0)
-      throw std::runtime_error(std::format(
+      VP::fail(
           "no conversation goes on here to keep its {}; `ai #<n> /{} {}` sets one's, and "
           "`{} {} {}` the one a new conversation takes",
           key,
@@ -1608,7 +1582,7 @@ class Agent final : public VP::Operator {
           value,
           _set,
           key,
-          value));
+          value);
     _held.keep_setting(
         call.files(), number, key, value == left_default ? std::string_view() : value);
     show_settings(call.files(), call.commands(), number);
@@ -1676,14 +1650,13 @@ class Agent final : public VP::Operator {
   void give_name(VP::Call &call, std::string_view value, std::size_t only) {
     const std::size_t number = only != 0 ? only : current(call);
     if (number == 0)
-      throw std::runtime_error(
-          "no conversation goes on here to name; `ai <words>` starts one");
+      VP::fail("no conversation goes on here to name; `ai <words>` starts one");
     if (!is_name(value)) // default is one too
-      throw std::runtime_error(std::format(
+      VP::fail(
           "a name is a word of at most {} letters, digits and {}, as reddit-post, not {}",
           name_most,
           name_marks,
-          value));
+          value);
     _held.keep_setting(call.files(),
                        number,
                        name_setting,
@@ -1766,21 +1739,18 @@ class Agent final : public VP::Operator {
     const std::size_t number = only > 0 ? only : current(call);
     Chat *const chat = _chats.find(number);
     if (!chat)
-      throw std::runtime_error(
-          "no conversation goes on here to clear; `ai <words>` starts one");
+      VP::fail("no conversation goes on here to clear; `ai <words>` starts one");
     if (chat->answering)
-      throw std::runtime_error(std::format(
-          "claude answers in #{}; `ai #{} /stop` ends it first", number, number));
+      VP::fail("claude answers in #{}; `ai #{} /stop` ends it first", number, number);
     refuse_remote(call.files(), number);
     const std::string session = // a fork not asked in yet holds what its parent held
         chat->session.empty() ? _held.setting(call.files(), number, fork_setting)
                               : std::exchange(chat->session, {});
     if (session.empty())
-      throw std::runtime_error(std::format(
-          "claude holds nothing of #{} yet, so there is nothing to clear; `ai #{} "
-          "<words>` asks in it",
-          number,
-          number));
+      VP::fail("claude holds nothing of #{} yet, so there is nothing to clear; `ai #{} "
+               "<words>` asks in it",
+               number,
+               number);
     chat->turn.clear();
     chat->asked.clear();
     _held.begin_anew(call.files(), number);
@@ -1811,15 +1781,13 @@ class Agent final : public VP::Operator {
     const std::size_t from = only > 0 ? only : current(call);
     const Chat *const parent = _chats.find(from);
     if (!parent)
-      throw std::runtime_error(
-          "no conversation goes on here to fork; `ai <words>` starts one");
+      VP::fail("no conversation goes on here to fork; `ai <words>` starts one");
     refuse_remote(call.files(), from);
     if (parent->session.empty())
-      throw std::runtime_error(std::format(
-          "claude holds nothing of #{} yet, so a fork of it would start empty; "
-          "`ai #{} <words>` asks in it first, and `ai /new` starts an empty one",
-          from,
-          from));
+      VP::fail("claude holds nothing of #{} yet, so a fork of it would start empty; "
+               "`ai #{} <words>` asks in it first, and `ai /new` starts an empty one",
+               from,
+               from);
     const std::string session = parent->session;
     const std::size_t number = _chats.next(_held.next(call.files()));
     std::vector<std::string> rows = rows_known(parent->said.rows());

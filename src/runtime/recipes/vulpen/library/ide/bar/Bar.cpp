@@ -35,9 +35,8 @@ class Bar final : public VP::Operator {
     _far = edge == "bottom" || edge == "right";
     _size = node.param<float>("size");
     if (!(_size >= 0.0f && (_size < 1.0f || _size == std::floor(_size))))
-      throw std::runtime_error(std::format(
-          "param size = {}: whole text cells, or a share of one under 1, as 0.25",
-          _size));
+      VP::fail("param size = {}: whole text cells, or a share of one under 1, as 0.25",
+               _size);
     const std::string seam = node.param<std::string>("seam");
     check_word("seam", seam, {bar_seams[0], bar_seams[1], bar_seams[2]});
     _seam = bar_seam(seam);

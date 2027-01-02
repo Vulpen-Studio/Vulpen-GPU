@@ -66,12 +66,11 @@ Shown layers_of(std::string_view text) {
     while (layer < VP_VIEW::layer_names.size() && VP_VIEW::layer_names[layer] != word)
       ++layer;
     if (layer == VP_VIEW::layer_names.size())
-      throw std::runtime_error(
-          std::format("param relations = {}: {} is no layer; the layers are flow, "
-                      "structure, code, build, docs, engine and runs, joined by commas, "
-                      "or none",
-                      text,
-                      word));
+      VP::fail("param relations = {}: {} is no layer; the layers are flow, "
+               "structure, code, build, docs, engine and runs, joined by commas, "
+               "or none",
+               text,
+               word);
     shown |= Shown{1} << layer;
     at = end + 1;
   }

@@ -61,8 +61,7 @@ class Snapshot final : public VP::Operator {
   void bind(VP::Bind &node) override {
     const std::uint32_t frames = node.param<std::uint32_t>("frames");
     if (frames == 0 || frames > most_frames)
-      throw std::runtime_error(
-          std::format("param frames = {}: from 1 to {}", frames, most_frames));
+      VP::fail("param frames = {}: from 1 to {}", frames, most_frames);
     _frames = frames;
     const std::string file = node.param<std::string>("file", "");
     // A rebuild binds again, naming the same file, which it saved already.

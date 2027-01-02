@@ -54,12 +54,12 @@ float zoom_of(std::string_view text) {
         pair ? numbers_of(pair->second) : std::vector<float>{};
     if (!pair || pair->first != "zoom" || numbers.size() != 1 ||
         !(numbers[0] >= zoom_least && numbers[0] <= zoom_most))
-      throw std::runtime_error(std::format("{}:{}: {} is no zoom = z from {} to {}",
-                                           kept_file,
-                                           row.line,
-                                           row.text,
-                                           zoom_least,
-                                           zoom_most));
+      VP::fail("{}:{}: {} is no zoom = z from {} to {}",
+               kept_file,
+               row.line,
+               row.text,
+               zoom_least,
+               zoom_most);
     zoom = numbers[0];
   }
   return zoom;
@@ -130,17 +130,16 @@ class Font final : public VP::Operator {
     }
     _height = node.param<std::uint32_t>("height");
     if (_height > tallest)
-      throw std::runtime_error(std::format(
-          "param height = {}: at most {} pixels, as its atlas holds cells that tall",
-          _height,
-          tallest));
+      VP::fail("param height = {}: at most {} pixels, as its atlas holds cells that tall",
+               _height,
+               tallest);
     _frame_height = node.param<std::uint32_t>("frame_height", 0);
     _face = node.param<std::string>("face");
     _rebound = true;
     // In its folder, so the font moves with its view (V03).
     if (_face.find_first_of("/\\") != std::string::npos)
-      throw std::runtime_error(std::format(
-          "param face = {}: a file of the node's folder, named without a folder", _face));
+      VP::fail("param face = {}: a file of the node's folder, named without a folder",
+               _face);
     if (!_face.empty()) // the loader names a face left unset
       _file = node.file(_face);
   }
@@ -258,12 +257,11 @@ class Font final : public VP::Operator {
 VP_VIEW::Metrics Font::bake(VP::Cook &frame) const {
   const std::string_view bytes = frame.files().text(_file);
   if (bytes.empty())
-    throw std::runtime_error(
-        std::format("face {} is no file of the node's folder, or an empty one", _face));
+    VP::fail("face {} is no file of the node's folder, or an empty one", _face);
   const auto *const data = reinterpret_cast<const unsigned char *>(bytes.data());
   stbtt_fontinfo font{};
   if (!whole(bytes) || !stbtt_InitFont(&font, data, stbtt_GetFontOffsetForIndex(data, 0)))
-    throw std::runtime_error(std::format("face {} is no font stb_truetype reads", _face));
+    VP::fail("face {} is no font stb_truetype reads", _face);
   const std::uint32_t tall = height();
   const float scale = stbtt_ScaleForPixelHeight(&font, static_cast<float>(tall));
   int ascent = 0, descent = 0, gap = 0, widest = 0;
@@ -287,7 +285,7 @@ VP_VIEW::Metrics Font::bake(VP::Cook &frame) const {
       _sized == 0 ? 0 : std::max(1L, std::lround(static_cast<float>(widest) * unzoomed)),
       _sized);
   if (cell.x <= 0 || cell.y <= 0)
-    throw std::runtime_error(std::format("height = {} makes a cell of no size", tall));
+    VP::fail("height = {} makes a cell of no size", tall);
   const glm::ivec2 size = cell * glm::ivec2(columns, glyph_rows);
   const int baseline = static_cast<int>(std::lround(static_cast<float>(ascent) * scale));
   std::vector<std::uint8_t> pixels(static_cast<std::size_t>(size.x) * size.y);

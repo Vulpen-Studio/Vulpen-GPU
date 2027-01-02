@@ -283,17 +283,17 @@ class Library final : public VP::Operator {
           if (recipe.name == name)
             found.push_back(std::move(recipe));
     if (found.empty())
-      throw std::runtime_error(std::format("no recipe {}; recipe list lists them", word));
+      VP::fail("no recipe {}; recipe list lists them", word);
     if (found.size() > 1)
-      throw std::runtime_error(std::format("{} is a recipe of {} and of {}: {}/{} or "
-                                           "{}/{} names one",
-                                           name,
-                                           found[0].group,
-                                           found[1].group,
-                                           found[0].group,
-                                           name,
-                                           found[1].group,
-                                           name));
+      VP::fail("{} is a recipe of {} and of {}: {}/{} or "
+               "{}/{} names one",
+               name,
+               found[0].group,
+               found[1].group,
+               found[0].group,
+               name,
+               found[1].group,
+               name);
     return std::move(found.front());
   }
 
@@ -320,13 +320,13 @@ class Library final : public VP::Operator {
   std::filesystem::path view_folder(VP::Call &call) const {
     const std::filesystem::path folder = call.view().file.parent_path();
     if (VP::inside(folder, _recipes))
-      throw std::runtime_error(std::format(
+      VP::fail(
           "{} is {}, which holds no nodes of yours; view new <name> starts a project to "
           "make them in",
           from_recipes(folder),
           VP::inside(folder, _library) || !VP::inside(folder, _library.parent_path())
               ? "a recipe"
-              : "an app, vulpen's own"));
+              : "an app, vulpen's own");
     return folder;
   }
 
@@ -382,31 +382,29 @@ class Library final : public VP::Operator {
   static void
   check_new(VP::Call &call, const std::filesystem::path &view, std::string_view name) {
     if (!VP::is_path(name))
-      throw std::runtime_error(std::format("{} is no node's name: names of letters, "
-                                           "digits, _ and -, joined by dots",
-                                           name));
+      VP::fail("{} is no node's name: names of letters, "
+               "digits, _ and -, joined by dots",
+               name);
     const VP::View &graph = call.view();
     if (VP::is_top(graph, name))
-      throw std::runtime_error(std::format(
+      VP::fail(
           "node {} is the project's top folder, which holds no recipe: name the drop "
           "otherwise",
-          name));
+          name);
     // In any case, as Windows and macOS read a folder Shared/ as shared/ (F-194).
     for (const std::string_view kept : {VP::contracts_folder, VP::shared_folder})
       if (same_name(name, kept))
-        throw std::runtime_error(
-            std::format("{}/ holds what the view's nodes share (RV05, RV09), so no node "
-                        "is named {}",
-                        kept,
-                        name));
+        VP::fail("{}/ holds what the view's nodes share (RV05, RV09), so no node "
+                 "is named {}",
+                 kept,
+                 name);
     if (graph.node(name))
-      throw std::runtime_error(std::format("the view has a node {} already", name));
+      VP::fail("the view has a node {} already", name);
     if (std::ranges::find(graph.children, name, &VP::Child::name) != graph.children.end())
-      throw std::runtime_error(std::format("the view hosts a view {} already", name));
+      VP::fail("the view hosts a view {} already", name);
     const std::size_t dot = name.rfind('.');
     if (dot != std::string_view::npos && !graph.node(name.substr(0, dot)))
-      throw std::runtime_error(
-          std::format("{} is inside {}, which is no node", name, name.substr(0, dot)));
+      VP::fail("{} is inside {}, which is no node", name, name.substr(0, dot));
     const std::filesystem::path folder = view / VP::path_of(name);
     // A folder or a file of the name but for case is one on Windows and macOS (F-194).
     if (const std::optional<std::string> as = listed_as(
@@ -427,19 +425,18 @@ class Library final : public VP::Operator {
     const std::string &recipe = found.name;
     const VP::View graph = files.manifest((found.folder / VP::manifest_file).string());
     if (!graph.node(recipe))
-      throw std::runtime_error(
-          std::format("recipe {} has no node {}: a recipe is one node "
-                      "named like its folder, and the nodes inside it",
-                      recipe,
-                      recipe));
+      VP::fail("recipe {} has no node {}: a recipe is one node "
+               "named like its folder, and the nodes inside it",
+               recipe,
+               recipe);
     for (const VP::Node &node : graph.nodes)
       if (!inner_name(recipe, node.name))
-        throw std::runtime_error(std::format(
+        VP::fail(
             "recipe {} holds node {}, which is not inside its node {}: a recipe is one "
             "node, and the nodes inside it",
             recipe,
             node.name,
-            recipe));
+            recipe);
     return copy_of(graph, recipe);
   }
 
@@ -475,11 +472,11 @@ class Library final : public VP::Operator {
                         file.filename().string())) {
         // The view's own but for case, which Windows and macOS would save over (F-194).
         if (*as != file.filename().string())
-          throw std::runtime_error(std::format(
+          VP::fail(
               "the recipe includes {}, which would be one with the view's {} on Windows "
               "and macOS, which read names but for case: name one of them apart",
               file.generic_string(),
-              (file.parent_path() / *as).generic_string()));
+              (file.parent_path() / *as).generic_string());
         continue;
       }
       std::string text = files.read(included_from(files, top, file).string());
@@ -643,12 +640,11 @@ class Library final : public VP::Operator {
     std::filesystem::path at = folder;
     for (; !listed_file(files, at / VP::manifest_file); at = at.parent_path())
       if (at == at.parent_path())
-        throw std::runtime_error(std::format(
-            "{} is in no view: a drop copies a node's folder, or a recipe's", word));
+        VP::fail("{} is in no view: a drop copies a node's folder, or a recipe's", word);
     if (at == folder) {
       if (!VP::inside(folder, _recipes))
-        throw std::runtime_error(std::format(
-            "{} is a view's own folder: a drop copies a node's, or a recipe's", word));
+        VP::fail("{} is a view's own folder: a drop copies a node's, or a recipe's",
+                 word);
       return source_of(call, folder.filename().string());
     }
     std::string node;
@@ -737,12 +733,11 @@ class Library final : public VP::Operator {
                                                     std::string_view root) {
     const VP::Node *const node = view.node(root);
     if (!node)
-      throw std::runtime_error(std::format("no node is named {}", root));
+      VP::fail("no node is named {}", root);
     const std::size_t mark = node->recipe.find(fingerprint_mark);
     if (mark == std::string::npos)
-      throw std::runtime_error(std::format(
-          "node {} was not dropped: it names no recipe and fingerprint to sync with",
-          root));
+      VP::fail("node {} was not dropped: it names no recipe and fingerprint to sync with",
+               root);
     return {node->recipe.substr(0, mark), node->recipe.substr(mark + 1)};
   }
 
@@ -760,13 +755,12 @@ class Library final : public VP::Operator {
     const std::optional<Copy> kept =
         as_dropped(files, copy_in(files, view, folder, root), print);
     if (!kept)
-      throw std::runtime_error(
-          std::format("node {} changed since it was dropped from {}, and a sync would "
-                      "lose that; drop {} beside it to take the recipe's, and make the "
-                      "change there again",
-                      root,
-                      from,
-                      from));
+      VP::fail("node {} changed since it was dropped from {}, and a sync would "
+               "lose that; drop {} beside it to take the recipe's, and make the "
+               "change there again",
+               root,
+               from,
+               from);
     const Copy &mine = *kept;
     const Found found = find(files, from);
     const Copy fresh = recipe(files, found);
@@ -785,13 +779,13 @@ class Library final : public VP::Operator {
       if (std::ranges::none_of(fresh.connections, [&](const VP::Connection &own) {
             return outer_name(root, own.name) == connection.name;
           }))
-        throw std::runtime_error(std::format(
+        VP::fail(
             "{} reads connection {}, which recipe {} no longer holds; drop it beside {} "
             "to take the new one",
             connection.to.front().text(),
             connection.name,
             from,
-            root));
+            root);
     const std::vector<std::string> lines =
         edits(files, root, mine, fresh, from + fingerprint_mark + now, joined);
     const std::string gone = let_go(files, root, mine, fresh);
@@ -872,12 +866,12 @@ class Library final : public VP::Operator {
     const VP::View &graph = call.view();
     const VP::Node *const node = graph.node(root);
     if (!node)
-      throw std::runtime_error(std::format("no node is named {}", root));
+      VP::fail("no node is named {}", root);
     if (VP::is_top(graph, root))
-      throw std::runtime_error(std::format(
+      VP::fail(
           "node {} is the view's top folder, which holds the view's own files: new n/ "
           "and rename its files into n/ make a node recipe make takes",
-          root));
+          root);
     const Copy copy = copy_in(files, graph, view, root);
     const bool part = copy.nodes.size() == 1;
     const std::string named = call.arguments().size() > 1
@@ -976,11 +970,11 @@ class Library final : public VP::Operator {
           word.substr(library.size()).starts_with(folder))
         kind = job;
     if (in_kind && !word.substr(library.size()).starts_with(kind + '/'))
-      throw std::runtime_error(std::format("{} goes in {}{}/, as a {} (RV06)",
-                                           word,
-                                           library,
-                                           kind,
-                                           kind.substr(0, kind.size() - 1)));
+      VP::fail("{} goes in {}{}/, as a {} (RV06)",
+               word,
+               library,
+               kind,
+               kind.substr(0, kind.size() - 1));
     const std::string_view rest =
         in_kind ? word.substr(library.size() + kind.size() + 1) : word;
     const std::size_t slash = rest.find('/');
@@ -989,38 +983,38 @@ class Library final : public VP::Operator {
                                                  : rest.substr(0, slash));
     const std::string name(in_kind || slash == rest.npos ? rest : rest.substr(slash + 1));
     if (!VP::is_name(group) || !VP::is_name(name))
-      throw std::runtime_error(std::format(
+      VP::fail(
           "{} is no recipe's name: letters, digits, _ and -, named for its job (RV07), "
           "which goes in custom/, or a group, a slash and such a name, as vulpen/<name> "
           "for vulpen's library",
-          word));
+          word);
     // Names compared but for case, as Windows and macOS read them, so a recipe made on
     // Linux is one a checkout there holds (F-194).
     for (const std::string_view kept : {VP::contracts_folder, VP::shared_folder})
       if (same_name(name, kept))
-        throw std::runtime_error(std::format(
-            "{}/ is where {} keeps what its recipes share (RV05, RV09)", kept, group));
+        VP::fail(
+            "{}/ is where {} keeps what its recipes share (RV05, RV09)", kept, group);
     const std::vector<std::string> held_groups = groups(files);
     if (const std::optional<std::string> as = listed_as(held_groups, group);
         as && *as != group)
-      throw std::runtime_error(std::format(
+      VP::fail(
           "group {} would be one with group {} on Windows and macOS, which read names "
           "but for case: name it as {}, or otherwise",
           group,
           *as,
-          *as));
+          *as);
     std::vector<Found> same;
     for (const std::string &other : held_groups)
       for (Found &found : recipes_in(files, other))
         if (found.name == name)
           same.push_back(std::move(found));
         else if (same_name(found.name, name))
-          throw std::runtime_error(std::format(
+          VP::fail(
               "recipe {} would be one with recipe {}/{} on Windows and macOS, which read "
               "names but for case: name it otherwise",
               name,
               found.group,
-              found.name));
+              found.name);
     // A name a recipe has is the one in the group a line names, never the first group's
     // found, as when vulpen's library gains a part named like a person's own recipe; a
     // line naming none takes the one group holding it, and of two neither (A02), and
@@ -1042,16 +1036,15 @@ class Library final : public VP::Operator {
                                                     from_recipes(same[1].folder))
                                       : from_recipes(held.folder);
       if (node.recipe.substr(0, node.recipe.find(fingerprint_mark)) != name)
-        throw std::runtime_error(std::format(
-            "recipe {} is there already: recipe drop {}/{} <name> uses it, and "
-            "a drop of it is made a recipe again where it is",
-            from_recipes(held.folder),
-            held.group,
-            name));
+        VP::fail("recipe {} is there already: recipe drop {}/{} <name> uses it, and "
+                 "a drop of it is made a recipe again where it is",
+                 from_recipes(held.folder),
+                 held.group,
+                 name);
       // Both holders named where two hold it, as the node may be a drop of either
       // (F-203), each by its folder, as two kinds of vulpen's library may (F-201).
       if (named_group && named == same.end())
-        throw std::runtime_error(std::format(
+        VP::fail(
             "{} is {}, not {}'s, and a recipe's name is one: recipe make {} {} saves it "
             "there again, and recipe make {} <name> makes a recipe of its own",
             name,
@@ -1062,23 +1055,22 @@ class Library final : public VP::Operator {
                                           from_recipes(same[0].folder),
                                           from_recipes(same[1].folder))
                             : std::format("{}/{}", held.group, name),
-            node.name));
+            node.name);
       if (!named_group && same.size() > 1)
-        throw std::runtime_error(std::format("{} is a recipe of {}: recipe make {} {} or "
-                                             "{} names one",
-                                             name,
-                                             holders,
-                                             node.name,
-                                             from_recipes(same[0].folder),
-                                             from_recipes(same[1].folder)));
+        VP::fail("{} is a recipe of {}: recipe make {} {} or "
+                 "{} names one",
+                 name,
+                 holders,
+                 node.name,
+                 from_recipes(same[0].folder),
+                 from_recipes(same[1].folder));
       if (!named_group && held.group == vulpen_group)
-        throw std::runtime_error(std::format(
-            "recipe {} is vulpen's library's: recipe make {} {}/{} saves the node "
-            "over it, and another name makes it a recipe of its own",
-            name,
-            node.name,
-            vulpen_group,
-            name));
+        VP::fail("recipe {} is vulpen's library's: recipe make {} {}/{} saves the node "
+                 "over it, and another name makes it a recipe of its own",
+                 name,
+                 node.name,
+                 vulpen_group,
+                 name);
       return std::move(held);
     }
     // A new recipe's folder is its own: one there already, holding no recipe, as a
@@ -1098,11 +1090,10 @@ class Library final : public VP::Operator {
     }
     if (const std::optional<std::string> held = listed_as(beside, name);
         held && !empty_folder)
-      throw std::runtime_error(
-          std::format("{} is there already, holding no recipe, and a new recipe's "
-                      "folder is its own: recipe make {} <name> names another",
-                      from_recipes(folder.parent_path() / *held),
-                      node.name));
+      VP::fail("{} is there already, holding no recipe, and a new recipe's "
+               "folder is its own: recipe make {} <name> names another",
+               from_recipes(folder.parent_path() / *held),
+               node.name);
     return {std::move(folder), group, name};
   }
 
@@ -1127,12 +1118,12 @@ class Library final : public VP::Operator {
       nodes = files.as_written((target.folder / VP::manifest_file).string()).nodes;
     } catch (const std::exception &) {
       if (library && listed_file(files, target.folder / VP::manifest_file))
-        throw std::runtime_error(std::format(
+        VP::fail(
             "the manifest of recipe {} does not read, so recipe make cannot count the "
             "nodes a save would cut down: mend it where it is, or recipe make {} <name> "
             "makes a recipe of its own",
             from_recipes(target.folder),
-            root));
+            root);
     }
     bool was_part = part;
     if (library && is_kind(kind.filename().string()))
@@ -1154,22 +1145,22 @@ class Library final : public VP::Operator {
                   std::string_view root) const {
     const auto [was_part, nodes] = made_as(files, target, part, root);
     if (was_part && nodes > 1)
-      throw std::runtime_error(std::format(
+      VP::fail(
           "recipe {} is a part holding nodes, which recipe make saves only as a part of "
           "one node: edit its files where they are, and recipe make {} <name> makes a "
           "recipe of its own",
           from_recipes(target.folder),
-          root));
+          root);
     if (was_part == part)
       return;
-    throw std::runtime_error(std::format(
+    VP::fail(
         "recipe {} is a {} and node {} a {} now, and a recipe stays the kind it was made "
         "(RV06): recipe make {} <name> makes a recipe of its own",
         from_recipes(target.folder),
         was_part ? "part" : "component",
         root,
         part ? "part" : "component",
-        root));
+        root);
   }
 
   // Where a contract or shared code goes in vulpen's library, as a drop finds it (RV05,
@@ -1206,18 +1197,17 @@ class Library final : public VP::Operator {
           // One with a file the library holds but for case, which Windows and macOS
           // would save over (F-194).
           if (*as != there.filename().string())
-            throw std::runtime_error(std::format(
+            VP::fail(
                 "{} would be one with {} on Windows and macOS, which read names but for "
                 "case: include it as {}, or name it apart",
                 said_path(view / file),
                 said_path(there.parent_path() / *as),
-                *as));
+                *as);
           if (code_in(files.read(there.string())) !=
               code_in(files.read((view / file).string())))
-            throw std::runtime_error(
-                std::format("{} differs from {}, which recipes include: name it apart",
-                            said_path(view / file),
-                            said_path(there)));
+            VP::fail("{} differs from {}, which recipes include: name it apart",
+                     said_path(view / file),
+                     said_path(there));
           held = true;
         }
       if (!held)
@@ -1282,21 +1272,21 @@ class Library final : public VP::Operator {
                       std::string_view root,
                       std::string_view name) const {
     if (!copy.nodes.front().node.files.empty())
-      throw std::runtime_error(std::format(
+      VP::fail(
           "{} holds files of its own, and a component holds only the recipes it uses "
           "(RV06): move them into a node inside it",
-          root));
+          root);
     const std::vector<const VP::Node *> uses = uses_of(graph, root);
     for (const Inner &inner : copy.nodes) {
       const std::string full = outer_name(root, inner.name);
       if (!inner.name.empty() && std::ranges::none_of(uses, [&](const VP::Node *use) {
             return VP::within(full, use->name);
           }))
-        throw std::runtime_error(std::format(
+        VP::fail(
             "{} holds code of its own, and a component holds only the recipes it uses "
             "(RV06): recipe make {} <name> makes it one first",
             full,
-            full));
+            full);
     }
     VP::View made{.name = std::string(name),
                   .nodes = {VP::Node{.name = std::string(name),
@@ -1304,23 +1294,23 @@ class Library final : public VP::Operator {
     for (const VP::Node *const use : uses) {
       const std::string from = use->recipe.substr(0, use->recipe.find(fingerprint_mark));
       if (const std::optional<std::string> through = reaching(files, from, name))
-        throw std::runtime_error(std::format(
+        VP::fail(
             "{} is a drop of {}{}, and a recipe that uses itself never loads (RV06): "
             "recipe make {} <name> makes a recipe of its own",
             use->name,
             from,
             through->empty() ? "" : std::format(", which uses {}", *through),
-            root));
+            root);
       if (fingerprint(files,
                       copy_in(files, graph, graph.file.parent_path(), use->name)) !=
           use->recipe.substr(use->recipe.find(fingerprint_mark) + 1))
-        throw std::runtime_error(std::format(
+        VP::fail(
             "{} changed since it was dropped from {}, and a component uses {} as the "
             "library has it: recipe make {} <name> makes the change a recipe of its own",
             use->name,
             from,
             from,
-            use->name));
+            use->name);
       const std::string log = recipe(files, find(files, from)).nodes.front().node.log;
       made.nodes.push_back({.name = outer_name(name, *inner_name(root, use->name)),
                             .recipe = from,

@@ -820,10 +820,9 @@ class Menus final : public VP::Operator {
   void run(VP::CommandPort &commands, const Handing &handing) {
     const bool terminal = registered(type_command, commands.usages());
     if (!handing.begun.empty() && !terminal)
-      throw std::runtime_error(
-          std::format("{} is begun for a terminal to finish, and none registers {}",
-                      handing.line,
-                      type_command));
+      VP::fail("{} is begun for a terminal to finish, and none registers {}",
+               handing.line,
+               type_command);
     const std::string sent = typed_line(handing.line, terminal, commands);
     if (!handing.begun.empty()) // for the view current, whose desk a conversation is in
       commands.send(std::format(
@@ -897,12 +896,12 @@ class Menus final : public VP::Operator {
              each.names_subject() && !each.lists() && !each.wants();
     });
     if (line == _lines.end() || names.empty())
-      throw std::runtime_error(std::format(
+      VP::fail(
           "menu press takes a section, the words of one of its lines that names what it "
           "is for and wants no word more, for and names, as menu press file remove for "
           "./notes.txt; {} gives {}",
           _file_name,
-          sections()));
+          sections());
     _subjects = std::move(names);
     hand(call, *line, std::nullopt);
   }
@@ -926,8 +925,8 @@ class Menus final : public VP::Operator {
           call, {words.begin() + 1, named_for}, named_in({named_for + 1, words.end()}));
     if (words.front() == point_word || words.front() == press_word) {
       if (words.size() < 3 || !_shown)
-        throw std::runtime_error(std::format(
-            "menu {} takes a section and its words, while a menu shows", words.front()));
+        VP::fail("menu {} takes a section and its words, while a menu shows",
+                 words.front());
       std::vector<std::string> path(words.begin() + 2, words.end());
       if (words.front() == press_word)
         return press(call, std::string(words[1]), std::move(path));
@@ -941,10 +940,10 @@ class Menus final : public VP::Operator {
     for (const std::string &section : sections)
       if (std::ranges::none_of(_lines,
                                [&](const Line &line) { return line.section == section; }))
-        throw std::runtime_error(std::format("no section of {} is named {}; it gives {}",
-                                             _file_name,
-                                             section,
-                                             this->sections()));
+        VP::fail("no section of {} is named {}; it gives {}",
+                 _file_name,
+                 section,
+                 this->sections());
     std::string opened = "opened the menu of";
     for (const std::string &section : sections)
       opened.append(" ").append(section);
@@ -953,8 +952,8 @@ class Menus final : public VP::Operator {
       return call.reply(opened);
     }
     if (sections.empty() || named_for + 1 == words.end())
-      throw std::runtime_error("menu takes sections, then for and the names of what it "
-                               "opens for, or no for");
+      VP::fail("menu takes sections, then for and the names of what it "
+               "opens for, or no for");
     _next.emplace(Opening{.sections = std::move(sections),
                           .corner = glm::ivec2(_pointer),
                           .subjects = named_in({named_for + 1, words.end()})});

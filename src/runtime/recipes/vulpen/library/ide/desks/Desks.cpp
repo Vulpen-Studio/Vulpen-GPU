@@ -157,11 +157,11 @@ class Desks final : public VP::Operator {
     for (const std::string &record : split_names(node.param<std::string>("view"))) {
       const std::size_t dot = record.find('.');
       if (dot == std::string::npos || dot == 0 || dot + 1 == record.size())
-        throw std::runtime_error(std::format(
+        VP::fail(
             "{} view {}: a param naming a desk's view is a node of the desk, then its "
             "key, as graph.graph.project",
             _name,
-            record));
+            record);
       _records.push_back({.node = record.substr(0, dot), .key = record.substr(dot + 1)});
     }
     _safe = left_off(node, "safe", "after a crash");
@@ -171,29 +171,27 @@ class Desks final : public VP::Operator {
       for (const std::string &chain : split_names(node.param<std::string>("chains"))) {
         const std::size_t colon = chain.find(':');
         if (colon == std::string::npos || colon == 0 || colon + 1 == chain.size())
-          throw std::runtime_error(std::format(
+          VP::fail(
               "{} chains {}: a chain is a node of a desk and the port it hands the chain "
               "on by, as graph.graph:graphs",
               _name,
-              chain));
+              chain);
         _chains.push_back({chain.substr(0, colon), chain.substr(colon + 1)});
       }
     _seat = node.param<std::string>("seat");
     if (!_seat.ends_with(panel_suffix))
-      throw std::runtime_error(
-          std::format("{} seat {}: the desks sit in a panel, named for its kind, as "
-                      "ide.room.desks-panel",
-                      _name,
-                      _seat));
+      VP::fail("{} seat {}: the desks sit in a panel, named for its kind, as "
+               "ide.room.desks-panel",
+               _name,
+               _seat);
     _room.clear();
     for (const std::string &room : split_names(node.param<std::string>("room"))) {
       const std::size_t dot = room.rfind('.');
       if (dot == std::string::npos || dot == 0 || dot + 1 == room.size())
-        throw std::runtime_error(std::format(
-            "{} room {}: a desk's room goes to a port of one of its nodes, as "
-            "docking.area",
-            _name,
-            room));
+        VP::fail("{} room {}: a desk's room goes to a port of one of its nodes, as "
+                 "docking.area",
+                 _name,
+                 room);
       _room.push_back({.node = room.substr(0, dot), .key = room.substr(dot + 1)});
     }
     _tabs = &node.output<VP_VIEW::Items>(tabs_port);
@@ -261,18 +259,18 @@ class Desks final : public VP::Operator {
   void show_tab(VP::Call &call, std::string_view word) const {
     const std::optional<std::size_t> named = VP::number_in<std::size_t>(word);
     if (!named)
-      throw std::runtime_error(std::format(
+      VP::fail(
           "view tab takes the number of a project tab, counted from 1 at the menubar's "
           "left, or 0 for the start view's: {} is none",
-          word));
+          word);
     const std::size_t number = *named;
     std::vector<const Desk *> tabs;
     for (const Desk &desk : _desks)
       if (project(desk))
         tabs.push_back(&desk);
     if (number != 0 && tabs.empty())
-      throw std::runtime_error("the menubar shows no project tab, as no project is "
-                               "hosted: view load <project> hosts one");
+      VP::fail("the menubar shows no project tab, as no project is "
+               "hosted: view load <project> hosts one");
     if (number > tabs.size())
       throw std::runtime_error(
           tabs.size() == 1
@@ -1063,13 +1061,13 @@ class Desks final : public VP::Operator {
       for (const std::string &each : split_names(node.param<std::string>(param))) {
         const std::size_t dot = each.find('.');
         if (dot == std::string::npos || dot == 0 || dot + 1 == each.size())
-          throw std::runtime_error(std::format(
+          VP::fail(
               "{} {} {}: a param a desk leaves off {} is a node of the desk, then its "
               "key, as graph.graph.previews",
               _name,
               param,
               each,
-              when));
+              when);
         records.push_back({.node = each.substr(0, dot), .key = each.substr(dot + 1)});
       }
     return records;

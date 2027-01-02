@@ -512,16 +512,15 @@ constexpr std::string_view every_tab = "all";
 float share_of(std::string_view word, std::string_view side) {
   const float share = VP::number_in<float>(word).value_or(0.0f);
   if (!(share > 0.0f) || !(share < 1.0f))
-    throw std::runtime_error(std::format(
+    VP::fail(
         "{} is no tab the panel moved holds, as its strip names it, nor {}, for every "
         "tab, nor a share of the room, a number more than 0 and less than 1",
         word,
-        every_tab));
+        every_tab);
   if (side == middle)
-    throw std::runtime_error(
-        std::format("a share {} goes beside, left, right, top or bottom: a move into the "
-                    "middle makes no dock to share",
-                    word));
+    VP::fail("a share {} goes beside, left, right, top or bottom: a move into the "
+             "middle makes no dock to share",
+             word);
   return std::clamp(share, 1.0f / ratio_steps, 1.0f - 1.0f / ratio_steps);
 }
 

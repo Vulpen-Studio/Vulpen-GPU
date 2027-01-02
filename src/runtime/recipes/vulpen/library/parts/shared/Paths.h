@@ -68,7 +68,7 @@ inline std::string said_path(const std::filesystem::path &path) {
 // as / or C:\, which no folder lists, is one while it lists anything.
 inline void must_be_folder(VP::FilePort &files, const std::filesystem::path &path) {
   if (!listed_folder(files, path))
-    throw std::runtime_error(std::format("{} is no folder", said_path(path)));
+    VP::fail("{} is no folder", said_path(path));
 }
 
 // Deletes a folder and all it holds, by the file port, which the last file of a folder

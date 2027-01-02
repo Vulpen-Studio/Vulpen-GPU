@@ -170,7 +170,7 @@ struct Going {
       path = path.parent_path();
     const std::filesystem::path holding = path.parent_path();
     if (!listed_path(call.files(), path))
-      throw std::runtime_error(std::format("{} is no file or folder", typed_path(path)));
+      VP::fail("{} is no file or folder", typed_path(path));
     show_panel(call.commands(), own_view, own_name);
     const bool there = at_level(call, holding);
     if (!there)
@@ -258,7 +258,7 @@ struct Going {
           if (!node.folder.empty() && node.folder.lexically_normal() == path) {
             const std::size_t box = level.find(node.name);
             if (box != no_box && !goes_in(level.box(box)))
-              throw std::runtime_error(std::format("{} holds nothing to go into", to));
+              VP::fail("{} holds nothing to go into", to);
             go();
             if (box == no_box)
               call.commands().send(std::format(
@@ -294,10 +294,9 @@ struct Going {
     } else {
       const std::size_t named = box_named(to);
       if (named == no_box)
-        throw std::runtime_error(
-            std::format("no box the graph shows is named {}; ls lists what is here", to));
+        VP::fail("no box the graph shows is named {}; ls lists what is here", to);
       if (!goes_in(level.box(named)))
-        throw std::runtime_error(std::format("{} holds nothing to go into", to));
+        VP::fail("{} holds nothing to go into", to);
       go();
       enter(call, named);
       call.reply(std::format("went into {}", to));

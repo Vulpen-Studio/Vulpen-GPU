@@ -260,11 +260,11 @@ class Editor final : public VP::Operator {
       const std::filesystem::path path(word);
       const std::vector<std::filesystem::path> there =
           held(call, path.filename().string());
-      throw std::runtime_error(std::format(
+      VP::fail(
           "{} names nothing, as a typed path counts from the folder the prompt shows{}",
           path.string(),
           there.empty() ? ""
-                        : std::format("; the view holds {}", said_path(there.front()))));
+                        : std::format("; the view holds {}", said_path(there.front())));
     }
     return word;
   }
@@ -280,20 +280,18 @@ class Editor final : public VP::Operator {
     try {
       bytes = call.files().first_bytes(file, sniffed_bytes + longest_character);
     } catch (const std::runtime_error &failure) {
-      throw std::runtime_error(
-          std::format("{}; the editor in the window opens files, and `: param unset {} "
-                      "window` sends each to {}",
-                      failure.what(),
-                      _name,
-                      _program));
+      VP::fail("{}; the editor in the window opens files, and `: param unset {} "
+               "window` sends each to {}",
+               failure.what(),
+               _name,
+               _program);
     }
     if (const std::optional<std::size_t> at = not_text_at(bytes))
-      throw std::runtime_error(
-          std::format("{} is not text: {} at offset {}; the editor in the window opens "
-                      "text files",
-                      said_path(file),
-                      bytes[*at] == '\0' ? "a zero byte" : "no UTF-8",
-                      *at));
+      VP::fail("{} is not text: {} at offset {}; the editor in the window opens "
+               "text files",
+               said_path(file),
+               bytes[*at] == '\0' ? "a zero byte" : "no UTF-8",
+               *at);
   }
 
   // A file or a folder handed to a node through its param, after the panel holding the
@@ -382,8 +380,8 @@ class Editor final : public VP::Operator {
     try {
       call.processes().start(_program, arguments);
     } catch (const std::runtime_error &failure) {
-      throw std::runtime_error(std::format(
-          "{}; `: param set {} program <name>` names another", failure.what(), _name));
+      VP::fail(
+          "{}; `: param set {} program <name>` names another", failure.what(), _name);
     }
   }
 

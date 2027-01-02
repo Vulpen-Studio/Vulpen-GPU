@@ -83,8 +83,7 @@ class Still final : public VP::Operator {
     if (const VP::Connection *const held = connection_from(node.view(), _name, held_port);
         held && !held->to.empty())
       return held->to.front().node;
-    throw std::runtime_error(
-        std::format("{} names no host param, nor does its held reach a node", _name));
+    VP::fail("{} names no host param, nor does its held reach a node", _name);
   }
 
   static bool same(const VP::Endpoint &one, const VP::Endpoint &other) {

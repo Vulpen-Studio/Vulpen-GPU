@@ -505,7 +505,7 @@ private:
     const auto [file, rows] = file_entry(entry);
     const VP::View *const view = frame.view(shown);
     if (!view)
-      throw std::runtime_error(std::format("{}: no view shows to read it from", file));
+      VP::fail("{}: no view shows to read it from", file);
     const std::filesystem::path path =
         (std::filesystem::absolute(view->file.parent_path()) / file).lexically_normal();
     const VP::File opened = frame.file(path.string());
@@ -519,7 +519,7 @@ private:
     anew = true;
     const std::string_view text = frame.files().text(opened);
     if (text.empty() && !listed_file(frame.files(), path))
-      throw std::runtime_error(std::format("{}: cannot be read", path.string()));
+      VP::fail("{}: cannot be read", path.string());
     code.rows =
         code_rows(text, file, rows ? std::optional(range_of(*rows)) : std::nullopt);
     _unread.erase(entry);

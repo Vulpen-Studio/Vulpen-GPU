@@ -59,10 +59,9 @@ bool boxed(const VP::View &view, const Level &level, std::string_view name) {
 std::string shown_view(VP::Call &call) {
   std::string shown(call.commands().current());
   if (call.view(shown) != &call.view())
-    throw std::runtime_error(
-        std::format("the graph shows {}, so its lines go there, as {}: select",
-                    VP::view_said(shown),
-                    shown));
+    VP::fail("the graph shows {}, so its lines go there, as {}: select",
+             VP::view_said(shown),
+             shown);
   return shown;
 }
 
@@ -73,10 +72,9 @@ void select_named(VP::Call &call, Level &level) {
   std::vector<std::string> chosen;
   for (const std::string_view name : call.arguments()) {
     if (!boxed(call.view(), level, name))
-      throw std::runtime_error(std::format(
-          "no node, view it hosts or box the graph shows is named {}; ls lists the "
-          "nodes",
-          name));
+      VP::fail("no node, view it hosts or box the graph shows is named {}; ls lists the "
+               "nodes",
+               name);
     if (std::ranges::find(chosen, name) == chosen.end())
       chosen.emplace_back(name);
   }

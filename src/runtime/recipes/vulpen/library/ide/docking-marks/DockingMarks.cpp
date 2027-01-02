@@ -151,8 +151,7 @@ class DockingMarks final : public VP::Operator {
     _frame = split_names(node.param<std::string>(frame_param, ""));
     for (const std::string &side : _frame)
       if (std::ranges::find(frame_sides, side) == frame_sides.end())
-        throw std::runtime_error(
-            std::format("frame side {} is none of top, bottom, left or right", side));
+        VP::fail("frame side {} is none of top, bottom, left or right", side);
     _rects = node.upload<VP_VIEW::Rect>("rects", rect_room);
     _labels = node.upload<VP_VIEW::Label>("labels", mark_room + 1);
     _characters = node.upload<VP_VIEW::Character>("characters", mark_room + tip_room);

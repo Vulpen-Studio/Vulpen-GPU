@@ -125,27 +125,24 @@ Arranged arranged_of(std::string_view text) {
       continue;
     const auto [key, value] = parted(row);
     if (key == "pan" || key == "zoom")
-      throw std::runtime_error(
-          std::format("{}:{}: {}: the graph keeps no pan or zoom, as it starts at home; "
-                      "delete the line",
-                      kept_file,
-                      line,
-                      row));
+      VP::fail("{}:{}: {}: the graph keeps no pan or zoom, as it starts at home; "
+               "delete the line",
+               kept_file,
+               line,
+               row);
     if (key.starts_with(color_key))
-      throw std::runtime_error(
-          std::format("{}:{}: {}: what a box is colors it, as theme.ini names a role "
-                      "for each kind of box; delete the line",
-                      kept_file,
-                      line,
-                      row));
+      VP::fail("{}:{}: {}: what a box is colors it, as theme.ini names a role "
+               "for each kind of box; delete the line",
+               kept_file,
+               line,
+               row);
     const auto kept = numbered(key, value);
     if (!kept)
-      throw std::runtime_error(
-          std::format("{}:{}: {} is no place <box> = x y, size <box> = width height nor "
-                      "preview <box> = rows height",
-                      kept_file,
-                      line,
-                      row));
+      VP::fail("{}:{}: {} is no place <box> = x y, size <box> = width height nor "
+               "preview <box> = rows height",
+               kept_file,
+               line,
+               row);
     (key.starts_with(size_key)      ? arranged.sizes
      : key.starts_with(preview_key) ? arranged.previews
                                     : arranged.places)

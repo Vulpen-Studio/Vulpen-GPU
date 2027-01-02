@@ -163,7 +163,7 @@ Line line_of(std::string_view text, std::string section) {
   Line line{.section = std::move(section), .words = words_of(text)};
   line.first = line.words.front() == address_mark ? 1 : 0;
   if (line.first == line.words.size())
-    throw std::runtime_error(std::format("{} sends no line", text));
+    VP::fail("{} sends no line", text);
   // The files stand alone, as what the menu opened for says which line they end.
   if (const auto changed = std::ranges::find(line.words, changed_kind);
       changed != line.words.end()) {
@@ -191,8 +191,7 @@ Line line_of(std::string_view text, std::string section) {
   }
   const std::size_t listing = !line.lists() ? 0 : line.kind == link_kind ? 2 : 1;
   if (line.path + listing > column_count)
-    throw std::runtime_error(
-        std::format("{} takes more columns than the menu's {}", text, column_count));
+    VP::fail("{} takes more columns than the menu's {}", text, column_count);
   return line;
 }
 
@@ -208,23 +207,22 @@ std::vector<Line> lines_of(std::string_view text, std::string_view file = menu_f
                       ? std::string(VP::trim(row.text.substr(1, row.text.size() - 2)))
                       : std::string();
         if (section.empty())
-          throw std::runtime_error("a section is a kind of thing pressed in brackets, as "
-                                   "[node]");
+          VP::fail("a section is a kind of thing pressed in brackets, as "
+                   "[node]");
         if (section == point_word || section == press_word || section == for_word)
-          throw std::runtime_error(
-              std::format("[{}] is a word the menu command takes itself", section));
+          VP::fail("[{}] is a word the menu command takes itself", section);
         continue;
       }
       if (section.empty())
-        throw std::runtime_error("a line comes under a section, as [node]");
+        VP::fail("a line comes under a section, as [node]");
       Line line = line_of(row.text, section);
       if (std::ranges::any_of(lines, [&](const Line &given) {
             return given.section == line.section && given.words == line.words;
           }))
-        throw std::runtime_error(std::format("[{}] gives {} twice", section, row.text));
+        VP::fail("[{}] gives {} twice", section, row.text);
       lines.push_back(std::move(line));
     } catch (const std::runtime_error &mistake) {
-      throw std::runtime_error(std::format("{}:{}: {}", file, row.line, mistake.what()));
+      VP::fail("{}:{}: {}", file, row.line, mistake.what());
     }
   }
   return lines;

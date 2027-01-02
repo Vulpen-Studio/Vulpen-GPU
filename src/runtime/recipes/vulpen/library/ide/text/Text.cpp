@@ -1287,18 +1287,16 @@ void Text::command(VP::Call &call) {
     const VP_VIEW::Editor *const holding = holder(path);
     VP_VIEW::Editor &writing = acted_on();
     if (holding && (holding != &writing || writing.shown() != path))
-      throw std::runtime_error(
-          std::format("{} is open in an editor: write saves it as its "
-                      "tab shows it, and close closes it",
-                      path));
+      VP::fail("{} is open in an editor: write saves it as its "
+               "tab shows it, and close closes it",
+               path);
     text_of(writing).write_as(call, path, call.is(_write_force));
   } else if (call.is(_new_tab)) {
     VP_VIEW::Editor *const editor =
         call.arguments().empty() ? &acted_on() : holder_named(call.arguments().front());
     if (!editor)
-      throw std::runtime_error(
-          std::format("{} is no editor: tab new takes a text node, as the focus names it",
-                      call.arguments().front()));
+      VP::fail("{} is no editor: tab new takes a text node, as the focus names it",
+               call.arguments().front());
     text_of(*editor).open_unnamed(unnamed_path(call, *editor));
     call.reply(std::format("opened {} in {}, with no name yet: write <file> saves it",
                            std::filesystem::path(editor->shown()).filename().string(),
@@ -1307,8 +1305,7 @@ void Text::command(VP::Call &call) {
     const std::string_view path = call.arguments().front();
     VP_VIEW::Editor *const editor = holder(path);
     if (!editor)
-      throw std::runtime_error(
-          std::format("{} is not open in an editor; open opens a file", path));
+      VP::fail("{} is not open in an editor; open opens a file", path);
     editor->show(call.files(), path, {});
     call.reply(std::format("showed {} in {}",
                            std::filesystem::path(path).filename().string(),
@@ -1323,7 +1320,7 @@ void Text::command(VP::Call &call) {
       return close_inside(call, named);
     VP_VIEW::Editor *const editor = named.empty() ? &acted_on() : holder(named);
     if (!editor)
-      throw std::runtime_error(std::format("{} is not open in an editor", named));
+      VP::fail("{} is not open in an editor", named);
     if (call.is(_close_left) || call.is(_close_right) || call.is(_close_all))
       editor->close_beside(call,
                            named,
@@ -1358,10 +1355,10 @@ void Text::command(VP::Call &call) {
     const std::span<const std::string_view> files = call.arguments();
     VP_VIEW::Editor *const editor = holder(files[0]);
     if (!editor || !editor->holds(files[1]))
-      throw std::runtime_error(std::format("{} and {} are not open in one editor; a tab "
-                                           "moves among its editor's",
-                                           files[0],
-                                           files[1]));
+      VP::fail("{} and {} are not open in one editor; a tab "
+               "moves among its editor's",
+               files[0],
+               files[1]);
     editor->move(files[0], files[1]);
     call.reply(std::format("moved the tab of {} to the place of {}", files[0], files[1]));
   }
@@ -1489,7 +1486,7 @@ std::optional<Source> place_given(VP::Call &call, std::string_view word) {
   const std::filesystem::path path(call.resolved(word));
   const std::vector<std::string> beside = call.files().list(path.parent_path().string());
   if (std::ranges::find(beside, path.filename().string()) == beside.end())
-    throw std::runtime_error(std::format("no file {} is there", word));
+    VP::fail("no file {} is there", word);
   return Source{.file = path.string(),
                 .row = numbers[given - 1] - 1,
                 .column =
@@ -1515,7 +1512,7 @@ void Text::jump(VP::Call &call, VP_VIEW::Editor &editor) {
       return show_source(call, editor, *place);
   const std::string file(editor.shown());
   if (file.empty())
-    throw std::runtime_error("no file is open");
+    VP::fail("no file is open");
   const std::span<const std::string> rows = editor.rows();
   const auto [row, column] = editor.caret();
   const std::string_view line = rows[row];
@@ -1541,7 +1538,7 @@ void Text::jump(VP::Call &call, VP_VIEW::Editor &editor) {
                ? std::string(path_at(line, column))
                : std::string(line.substr(found->first, found->second - found->first));
   } else {
-    throw std::runtime_error("the caret stands in no name and no path");
+    VP::fail("the caret stands in no name and no path");
   }
   const auto at = [&](const Source &source) {
     return source.file == file && source.row == row && source.column <= column &&
@@ -1553,11 +1550,10 @@ void Text::jump(VP::Call &call, VP_VIEW::Editor &editor) {
   }
   const std::vector<Source> &found = _found_last;
   if (found.empty())
-    throw std::runtime_error(std::format(
-        "no place the file, those it includes or those beside it declare {}", name));
+    VP::fail("no place the file, those it includes or those beside it declare {}", name);
   const auto here = std::ranges::find_if(found, at);
   if (here != found.end() && found.size() == 1)
-    throw std::runtime_error(std::format("{} is declared here alone", name));
+    VP::fail("{} is declared here alone", name);
   const bool round = here == found.end() || here + 1 == found.end();
   show_source(call, editor, round ? found.front() : *(here + 1));
 }
@@ -1905,7 +1901,7 @@ std::string Text::show_both(VP::FilePort &files, std::size_t at) {
 void Text::write(VP::Call &call, bool force) {
   follow(call.files(), call.commands());
   if (_documents.empty())
-    throw std::runtime_error("no file is open");
+    VP::fail("no file is open");
   if (_documents[_shown].unnamed)
     return begin_name(call, _documents[_shown]);
   Document &document = _documents[_shown];
@@ -1914,17 +1910,15 @@ void Text::write(VP::Call &call, bool force) {
     const std::filesystem::path path(document.path);
     const std::vector<std::string> names = files.list(path.parent_path().string());
     if (std::ranges::find(names, path.filename().string()) == names.end())
-      throw std::runtime_error(
-          std::format("{} is gone since it was read, moved or deleted: write force "
-                      "makes it again, and close force drops its changes",
-                      label_of(document)));
+      VP::fail("{} is gone since it was read, moved or deleted: write force "
+               "makes it again, and close force drops its changes",
+               label_of(document));
     const std::string disk = files.read(document.path);
     if (disk.empty() && !document.disk.empty()) // or another program is writing it now
-      throw std::runtime_error(
-          std::format("{} is empty on disk since it was read: write force writes over "
-                      "that, and close force drops what was typed, so open reads it "
-                      "anew",
-                      label_of(document)));
+      VP::fail("{} is empty on disk since it was read: write force writes over "
+               "that, and close force drops what was typed, so open reads it "
+               "anew",
+               label_of(document));
     if (disk != document.disk)
       take_disk(document, disk);
     else
@@ -1950,7 +1944,7 @@ void Text::write(VP::Call &call, bool force) {
 void Text::write_as(VP::Call &call, std::string_view path, bool force) {
   follow(call.files(), call.commands());
   if (_documents.empty())
-    throw std::runtime_error("no file is open");
+    VP::fail("no file is open");
   Document &document = _documents[_shown];
   // A file with no name yet named by its stand-in's path takes it, as any name.
   if (path == document.path && !document.unnamed)
@@ -1959,11 +1953,9 @@ void Text::write_as(VP::Call &call, std::string_view path, bool force) {
   const std::filesystem::path named(path);
   const std::vector<std::string> names = files.list(named.parent_path().string());
   if (std::ranges::find(names, named.filename().string() + '/') != names.end())
-    throw std::runtime_error(
-        std::format("{} is a folder: write takes the path of a file in it", path));
+    VP::fail("{} is a folder: write takes the path of a file in it", path);
   if (!force && std::ranges::find(names, named.filename().string()) != names.end())
-    throw std::runtime_error(
-        std::format("a file is at {}: write force {} writes over it", path, path));
+    VP::fail("a file is at {}: write force {} writes over it", path, path);
   const std::string was = document.unnamed
                               ? std::filesystem::path(document.path).filename().string()
                               : from_start(document.path);
@@ -1997,8 +1989,7 @@ void Text::begin_name(VP::Call &call, const Document &document) const {
   const std::vector<VP::Usage> usages = call.commands().usages();
   const std::string name = std::filesystem::path(document.path).filename().string();
   if (!registered(begin_command, usages))
-    throw std::runtime_error(
-        std::format("{} has no name yet: write <file> saves it under one", name));
+    VP::fail("{} has no name yet: write <file> saves it under one", name);
   call.commands().send(std::format("{}: type begin write \"\"", _view));
   if (registered(panel_focus_command, usages))
     call.commands().send(std::format("{}: panel focus terminal", _view));
@@ -2042,20 +2033,19 @@ std::string Text::stand_in(VP::FilePort &files,
 void Text::close(VP::Call &call, std::string_view path, bool force) {
   follow(call.files(), call.commands());
   if (_documents.empty())
-    throw std::runtime_error("no file is open");
+    VP::fail("no file is open");
   std::size_t at = _shown;
   if (!path.empty()) {
     const auto found = std::ranges::find(_documents, path, &Document::path);
     if (found == _documents.end())
-      throw std::runtime_error(std::format("{} is not open in the editor", path));
+      VP::fail("{} is not open in the editor", path);
     at = static_cast<std::size_t>(found - _documents.begin());
   }
   if (_documents[at].changed && !force)
-    throw std::runtime_error(
-        std::format("{} has changes: {}{} saves them, and close force drops them",
-                    label_of(_documents[at]),
-                    at == _shown ? "" : "a press on its tab, then ",
-                    _documents[at].unnamed ? "write <file>" : "write"));
+    VP::fail("{} has changes: {}{} saves them, and close force drops them",
+             label_of(_documents[at]),
+             at == _shown ? "" : "a press on its tab, then ",
+             _documents[at].unnamed ? "write <file>" : "write");
   const std::string closed =
       std::format("closed {}{}",
                   label_of(_documents[at]),
@@ -2229,12 +2219,12 @@ void Text::follow(VP::FilePort &files, VP::CommandPort &commands) {
 // param names that goes unsets it, as close does.
 void Text::close_beside(VP::Call &call, std::string_view path, VP_VIEW::Beside beside) {
   if (_documents.empty())
-    throw std::runtime_error("no file is open");
+    VP::fail("no file is open");
   const auto named = path.empty()
                          ? _documents.begin() + static_cast<std::ptrdiff_t>(_shown)
                          : std::ranges::find(_documents, path, &Document::path);
   if (named == _documents.end())
-    throw std::runtime_error(std::format("{} is not open in the editor", path));
+    VP::fail("{} is not open in the editor", path);
   const auto at = static_cast<std::size_t>(named - _documents.begin());
   const std::string named_path = named->path;
   const std::string named_label = label_of(*named);
@@ -2322,7 +2312,7 @@ void Text::close_inside(VP::Call &call, std::string_view folder) {
 // steps through every place in turn.
 void Text::find(VP::Call &call) {
   if (_documents.empty())
-    throw std::runtime_error("no file is open");
+    VP::fail("no file is open");
   std::string wanted;
   for (const std::string_view word : call.arguments())
     wanted.append(wanted.empty() ? "" : " ").append(word);

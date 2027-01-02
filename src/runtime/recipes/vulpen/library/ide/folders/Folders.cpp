@@ -290,19 +290,17 @@ class Folders final : public VP::Operator, public VP_VIEW::Tree {
                                    const std::filesystem::path &path) const {
     const std::optional<std::filesystem::path> below = VP::below(path, _root);
     if (!below)
-      throw std::runtime_error(std::format("{} is outside {}, the folder the tree shows",
-                                           path.generic_string(),
-                                           _root.generic_string()));
+      VP::fail("{} is outside {}, the folder the tree shows",
+               path.generic_string(),
+               _root.generic_string());
     if (*below == ".")
-      throw std::runtime_error(std::format(
-          "{} is the folder the tree shows, its tab: tree show takes what it holds",
-          path.generic_string()));
+      VP::fail("{} is the folder the tree shows, its tab: tree show takes what it holds",
+               path.generic_string());
     const std::vector<std::string> names = names_in(files, path.parent_path().string());
     const std::string name = path.filename().string();
     if (std::ranges::find(names, name) == names.end() &&
         std::ranges::find(names, name + '/') == names.end())
-      throw std::runtime_error(
-          std::format("{} is no file or folder", path.generic_string()));
+      VP::fail("{} is no file or folder", path.generic_string());
     return *below;
   }
 

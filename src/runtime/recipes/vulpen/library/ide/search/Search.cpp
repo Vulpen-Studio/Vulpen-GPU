@@ -47,8 +47,7 @@ class Search final : public VP::Operator {
   // the words searched.
   void command(VP::Call &call) override {
     if (_run.running())
-      throw std::runtime_error(
-          "a search still runs; the places it finds list here once it ends");
+      VP::fail("a search still runs; the places it finds list here once it ends");
     std::vector<std::string> words{_run.path(found_name),
                                    std::filesystem::current_path().string(),
                                    call.resolved(".")};

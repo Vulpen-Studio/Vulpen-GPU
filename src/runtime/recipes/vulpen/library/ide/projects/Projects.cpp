@@ -44,18 +44,17 @@ constexpr std::string_view beside_from = "../";
 // it, as ./run.sh --name.
 void check_name(std::string_view name) {
   if (!VP::is_name(name))
-    throw std::runtime_error(std::format(
+    VP::fail(
         "{} is no project's name, which is letters, digits, _ and -; a path to a folder "
         "holds a /",
-        name));
+        name);
 }
 
 // A line addresses a hosted view by its name, so no two share one, and one hosted already
 // is named, as its tab names it.
 void check_free(VP::Call &call, std::string_view name) {
   if (const VP::View *const hosted = call.view(name))
-    throw std::runtime_error(std::format(
-        "a view named {} is hosted already, from {}", name, hosted->file.string()));
+    VP::fail("a view named {} is hosted already, from {}", name, hosted->file.string());
 }
 
 // Two paths whose letters differ in case at most, as a name typed small for a folder
@@ -72,10 +71,10 @@ bool alike(const std::filesystem::path &one, const std::filesystem::path &other)
 // here, not by the lines that would follow an answer that it was hosted (A02).
 void check_hostable(std::string_view name) {
   if (!VP::is_name(name))
-    throw std::runtime_error(std::format(
+    VP::fail(
         "{} cannot be hosted: a view takes its folder's name, and a name holds letters, "
         "digits, _ and -",
-        name));
+        name);
 }
 
 // The name the view a command addresses is hosted by beside this one. The start view
@@ -84,16 +83,16 @@ std::string hosted_name(VP::Call &call) {
   const VP::View &view = call.view();
   const VP::View &top = *call.view("");
   if (view.file == top.file)
-    throw std::runtime_error(std::format(
+    VP::fail(
         "{} is the view vulpen started with, which runs until the end; this works on a "
         "view it hosts",
-        view.file.string()));
+        view.file.string());
   for (const VP::Child &child : top.children)
     if (child.file.lexically_normal() == view.file.lexically_normal())
       return child.name;
-  throw std::runtime_error(std::format(
+  VP::fail(
       "{} is hosted by a project, whose folder holds it, so it goes with that project",
-      view.file.string()));
+      view.file.string());
 }
 
 // The projects: views of their own in one folder (V03), or in a folder there that groups
@@ -209,8 +208,7 @@ class Projects final : public VP::Operator {
   // a folder to build elsewhere, as CI does.
   void export_view(VP::Call &call) {
     if (!_result.empty())
-      throw std::runtime_error(
-          std::format("an export runs already, to {}: one at a time", _exporting));
+      VP::fail("an export runs already, to {}: one at a time", _exporting);
     const std::string hosted = hosted_name(call);
     check_project(call, hosted);
     const std::filesystem::path folder = call.view().file.parent_path();
@@ -265,18 +263,16 @@ class Projects final : public VP::Operator {
     for (const auto &[inside, what] :
          {std::pair{view, "the view it exports"}, std::pair{tree, "vulpen's own tree"}})
       if (VP::inside(to, inside))
-        throw std::runtime_error(std::format(
-            "{} is inside {}; an export goes to a folder of its own", to.string(), what));
+        VP::fail(
+            "{} is inside {}; an export goes to a folder of its own", to.string(), what);
     const std::vector<std::string> held = call.files().list(to.string());
     if (held.empty())
       return;
     if (std::ranges::find(held, "export.txt") == held.end())
-      throw std::runtime_error(std::format(
-          "{} holds files and is no export, so view export leaves it", to.string()));
+      VP::fail("{} holds files and is no export, so view export leaves it", to.string());
     const std::string marked = call.files().read((to / "export.txt").string());
     if (!marked.starts_with(std::format("view {}\n", view.filename().string())))
-      throw std::runtime_error(std::format(
-          "{} is an export of another view, so view export leaves it", to.string()));
+      VP::fail("{} is an export of another view, so view export leaves it", to.string());
   }
 
   // A <project> comes resolved when it is a path, and as typed when it names one, which
@@ -309,12 +305,12 @@ class Projects final : public VP::Operator {
         named.append(named.empty() ? "" : ", ").append(inside.back());
       }
     if (inside.size() > 1)
-      throw std::runtime_error(std::format(
+      VP::fail(
           "{} holds no {}, and {} folders in it do: {}; view load takes the path of one",
           folder.string(),
           manifest,
           inside.size(),
-          named));
+          named);
     return inside.empty() ? folder : folder / inside.front();
   }
 
@@ -485,8 +481,7 @@ class Projects final : public VP::Operator {
   static void host_app(VP::Call &call, const std::filesystem::path &folder) {
     const std::string name = folder.filename().string();
     if (call.view("")->file.lexically_normal() == (folder / manifest).lexically_normal())
-      throw std::runtime_error(
-          std::format("{} is the view vulpen started with, which runs already", name));
+      VP::fail("{} is the view vulpen started with, which runs already", name);
     check_free(call, name);
     call.commands().send(
         std::format(": view add {} {}", name, VP::quoted((folder / manifest).string())));
@@ -498,10 +493,10 @@ class Projects final : public VP::Operator {
   // or copied into one.
   void check_project(VP::Call &call, std::string_view hosted) const {
     if (VP::inside(call.view().file, _apps))
-      throw std::runtime_error(std::format(
+      VP::fail(
           "{} is an app beside the library, not a project, so its folder stays as it is; "
           "recipe drop copies a recipe into a project",
-          hosted));
+          hosted);
   }
 
   // The build holds one view of each name, so a new project's name is one no project has,
@@ -522,10 +517,10 @@ class Projects final : public VP::Operator {
 
   void check_unused(VP::Call &call, std::string_view name) const {
     if (const std::filesystem::path there = found(call, name); !there.empty())
-      throw std::runtime_error(std::format("{} holds a project named {} already, and the "
-                                           "build holds one view of each name",
-                                           there.string(),
-                                           name));
+      VP::fail("{} holds a project named {} already, and the "
+               "build holds one view of each name",
+               there.string(),
+               name);
   }
 
   // A folder elsewhere named like a project would run on the code the build made for that
@@ -533,12 +528,11 @@ class Projects final : public VP::Operator {
   void check_named(VP::Call &call, const std::filesystem::path &folder) const {
     if (const std::filesystem::path there = found(call, folder.filename().string());
         !there.empty() && there.lexically_normal() != folder.lexically_normal())
-      throw std::runtime_error(
-          std::format("{} is named like the project in {}, and the build holds one view "
-                      "of each name, "
-                      "so it would run that project's code: rename its folder to load it",
-                      folder.string(),
-                      there.string()));
+      VP::fail("{} is named like the project in {}, and the build holds one view "
+               "of each name, "
+               "so it would run that project's code: rename its folder to load it",
+               folder.string(),
+               there.string());
   }
 
   void host(VP::Call &call,
@@ -556,13 +550,11 @@ class Projects final : public VP::Operator {
     check_free(call, name);
     const bool exists = holds_view(call, folder);
     if (fresh && exists)
-      throw std::runtime_error(
-          std::format("{} holds a view already; view load hosts it", folder.string()));
+      VP::fail("{} holds a view already; view load hosts it", folder.string());
     if (fresh)
       check_unused(call, name);
     if (!fresh && !exists)
-      throw std::runtime_error(std::format(
-          "{} holds no {}; view new starts a view there", folder.string(), manifest));
+      VP::fail("{} holds no {}; view new starts a view there", folder.string(), manifest);
     if (!fresh)
       check_named(call, folder);
     call.commands().send(
@@ -620,12 +612,12 @@ class Projects final : public VP::Operator {
     const std::filesystem::path folder = view.file.parent_path();
     for (const VP::Child &child : view.children)
       if (VP::inside(child.file, folder))
-        throw std::runtime_error(std::format(
+        VP::fail(
             "{} hosts {} from its folder, whose copy would be a second view named {}, "
             "and the build holds one view of each name",
             view.name,
             child.name,
-            child.name));
+            child.name);
     const std::filesystem::path to = _folder / name;
     call.files().copy(folder.string(), to.string());
     call.files().save(view, (to / manifest).string());
@@ -657,8 +649,7 @@ class Projects final : public VP::Operator {
     // Refused before the view is saved and closed, so it stays hosted: the move refuses a
     // name taken where it is, as a folder that holds no view.
     if (listed_path(call.files(), to))
-      throw std::runtime_error(std::format(
-          "{} exists already; view rename takes a name free there", to.string()));
+      VP::fail("{} exists already; view rename takes a name free there", to.string());
     call.commands().send(std::format("{}: view save", hosted));
     call.commands().send(std::format(": view close {}", hosted));
     call.files().rename(file.parent_path().string(), to.string());
@@ -684,27 +675,25 @@ class Projects final : public VP::Operator {
     const std::string_view word = call.arguments().front();
     const bool by_path = std::filesystem::path(word).is_absolute();
     if (!by_path && !VP::is_name(word))
-      throw std::runtime_error(std::format(
-          "{} is no project's name, which is letters, digits, _ and -, as view list "
-          "shows it; a path to its folder holds a /",
-          word));
+      VP::fail("{} is no project's name, which is letters, digits, _ and -, as view list "
+               "shows it; a path to its folder holds a /",
+               word);
     const std::filesystem::path folder =
         by_path ? folder_of(call, word) : found(call, word);
     if (!by_path && folder.empty())
-      throw std::runtime_error(std::format("no project is named {}: {} holds no {}",
-                                           word,
-                                           (_folder / word).string(),
-                                           manifest));
+      VP::fail("no project is named {}: {} holds no {}",
+               word,
+               (_folder / word).string(),
+               manifest);
     if (by_path && VP::inside(folder, _apps))
-      throw std::runtime_error(std::format(
+      VP::fail(
           "{} is an app's folder beside the library, which stays: view remove removes "
           "a project",
-          said_path(folder)));
+          said_path(folder));
     if (by_path && !holds_view(call, folder))
-      throw std::runtime_error(
-          std::format("{} holds no {}, so it is no project, and view remove leaves it",
-                      said_path(folder),
-                      manifest));
+      VP::fail("{} holds no {}, so it is no project, and view remove leaves it",
+               said_path(folder),
+               manifest);
     // The name its view runs by, which a path does not say: the one hosted from its
     // file, or with none its folder's.
     const std::string runs =
@@ -722,11 +711,11 @@ class Projects final : public VP::Operator {
       if (call.commands().asks_again() && (_warned != name || _warned_at != done)) {
         _warned = name;
         _warned_at = done;
-        throw std::runtime_error(std::format(
+        VP::fail(
             "{} is running, and view remove {} ends it and moves its folder into the "
             "trash: the same line again removes it",
             name,
-            by_path ? said_path(folder) : name));
+            by_path ? said_path(folder) : name);
       }
       _warned.clear();
       call.commands().send(std::format(": view close force {}", name));
@@ -760,14 +749,14 @@ class Projects final : public VP::Operator {
       if (const std::optional<std::filesystem::path> inside = VP::below(held, whole);
           closes || names[at].first.empty() || !inside || *inside == ".")
         continue;
-      throw std::runtime_error(std::format(
+      VP::fail(
           "{}/ holds {}/, view {}'s folder, which stays while the view runs: view close "
           "{} lets it go; {} is left as it was",
           said_path(folder),
           said_path(held),
           names[at].first,
           names[at].first,
-          name));
+          name);
     }
   }
 

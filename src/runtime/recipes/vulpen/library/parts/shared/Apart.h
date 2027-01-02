@@ -51,11 +51,10 @@ public:
   // start, is refused, naming the param that names another (A02).
   void start(VP::Call &call, std::vector<std::string> words) {
     if (std::error_code none; !std::filesystem::is_regular_file(_script, none))
-      throw std::runtime_error(std::format(
-          "script {} names no file; `{}: param set {} script <path>` names one",
-          _script,
-          _view,
-          _name));
+      VP::fail("script {} names no file; `{}: param set {} script <path>` names one",
+               _script,
+               _view,
+               _name);
     if (std::error_code none; !std::filesystem::is_directory(_kept, none))
       call.files().make(_kept.string());
     _taken = call.files().version(_last);
@@ -63,11 +62,10 @@ public:
     try {
       call.processes().start(_program, words);
     } catch (const std::runtime_error &failure) {
-      throw std::runtime_error(
-          std::format("{}; `{}: param set {} program <name>` names another",
-                      failure.what(),
-                      _view,
-                      _name));
+      VP::fail("{}; `{}: param set {} program <name>` names another",
+               failure.what(),
+               _view,
+               _name);
     }
     _asked = Clock::now();
   }

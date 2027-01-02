@@ -23,7 +23,7 @@ version = 1
 # every frames_per_turn frames, and 0 holds it still; in perform mode a drag turns it
 # too. lens, how far the picture is from the eye, so the longer, the narrower the view.
 [node "camera"]
-recipe = camera@e6c8aa24
+recipe = camera@5d1bdf1a
 param  = target=0,0.8,0
 param  = eye=13,2.6,0
 param  = up=0,1,0

@@ -116,11 +116,10 @@ std::vector<OldPlace> places_of(std::string_view text) {
       left = left.substr(0, colon == left.npos ? 0 : colon);
     }
     if (!whole || left.empty())
-      throw std::runtime_error(
-          std::format("param {} = {}: a panel and where it lay, as "
-                      "tree-panel:0:0.125:0:0.65, each apart by a comma",
-                      places_param,
-                      each));
+      VP::fail("param {} = {}: a panel and where it lay, as "
+               "tree-panel:0:0.125:0:0.65, each apart by a comma",
+               places_param,
+               each);
     places.push_back(
         {.panel = std::string(left),
          .spans = {std::pair(ends[0], ends[1]), std::pair(ends[2], ends[3])}});

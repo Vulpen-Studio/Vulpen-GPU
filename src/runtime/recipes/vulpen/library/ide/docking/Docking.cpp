@@ -701,10 +701,9 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
       if (&docking == this && !shown() && panel.find('.') == std::string::npos &&
           std::ranges::none_of(
               _desk.laid_out, [&](const Seated &seated) { return seated.kind == panel; }))
-        throw std::runtime_error(
-            std::format("no {} panel takes the keys while the dock has no room, as in "
-                        "perform mode: mode edit shows the dock again",
-                        panel));
+        VP::fail("no {} panel takes the keys while the dock has no room, as in "
+                 "perform mode: mode edit shows the dock again",
+                 panel);
       docking.focus(call, panel);
     } else if (call.is(_tab_next) || call.is(_tab_previous)) {
       docking.show_beside(call, call.is(_tab_previous));
@@ -721,9 +720,9 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
   void list_kind(VP::Call &call, const VP_VIEW::Docking &docking, std::string_view kind) {
     VP_VIEW::Items panels = docking.listed(kind);
     if (panels.empty())
-      throw std::runtime_error(std::format(
+      VP::fail(
           "the desk shown holds less than two {} panels; its button shows or hides one",
-          kind));
+          kind);
     const std::size_t count = panels.size();
     if (!_list.open(kind,
                     std::move(panels),
@@ -862,8 +861,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     const std::optional<Holder> holder = holding(view, node);
     const std::string &panel = holder ? holder->panel : node;
     if (std::ranges::find(_desk.laid_out, panel, &Seated::panel) == _desk.laid_out.end())
-      throw std::runtime_error(std::format(
-          "{} is in no panel {} seats; ls lists the nodes", node, _desk.docking));
+      VP::fail("{} is in no panel {} seats; ls lists the nodes", node, _desk.docking);
     const std::optional<Content> held = content_of(view, panel);
     const std::vector<std::string> tabs =
         held && !holder ? _desk.words_of(view, top, *held) : std::vector<std::string>();
@@ -871,8 +869,7 @@ class Docking final : public VP::Operator, public VP_VIEW::Docking {
     if (call.arguments().size() > 1)
       word = VP::unquoted(call.arguments()[1]);
     if (!word.empty() && std::ranges::find(tabs, word) == tabs.end())
-      throw std::runtime_error(
-          std::format("{} holds no tab {}; it holds {}", panel, word, VP::joined(tabs)));
+      VP::fail("{} holds no tab {}; it holds {}", panel, word, VP::joined(tabs));
     const bool one = !word.empty() && tabs.size() > 1;
     _given = {.panel = panel,
               .node = node,

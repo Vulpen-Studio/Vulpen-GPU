@@ -25,8 +25,7 @@ std::uint32_t mip_levels(std::string_view text) {
     return VP::all_mip_levels;
   const std::uint32_t count = VP::number_in<std::uint32_t>(text).value_or(0);
   if (count == 0)
-    throw std::runtime_error(
-        std::format("mip_levels = {} is no count of levels, nor {}", text, all_levels));
+    VP::fail("mip_levels = {} is no count of levels, nor {}", text, all_levels);
   return count;
 }
 

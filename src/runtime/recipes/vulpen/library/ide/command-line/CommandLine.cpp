@@ -984,7 +984,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     if (node.sets("rows"))
       _set_rows = node.param<std::uint32_t>("rows");
     if (_set_rows == 0u)
-      throw std::runtime_error("param rows = 0: the field keeps one row at least");
+      VP::fail("param rows = 0: the field keeps one row at least");
     _tabs = &node.output<VP_VIEW::Items>("tabs");
     // The conversations it holds a tab of, as 3,5, which its lines name as they change,
     // so a desk's file and a replay bring their tabs back.
@@ -5616,10 +5616,10 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     if (std::ranges::none_of(usages, [](const VP::Usage &usage) {
           return usage.usage.starts_with(panel_move);
         }))
-      throw std::runtime_error(std::format(
+      VP::fail(
           "no panel seats {}, so none comes beside it: cli new adds a terminal where a "
           "docking seats them, as in the ide",
-          terminal));
+          terminal);
     const VP::View *const view = call.view(_own_view);
     std::string held(terminal);
     while (view && held.find('.') != std::string::npos &&
@@ -5639,8 +5639,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     if (std::ranges::none_of(*_terminals, [&](const VP_VIEW::Terminal *each) {
           return each->name() == word;
         }))
-      throw std::runtime_error(
-          std::format("{} is no terminal: cli link takes one's node", word));
+      VP::fail("{} is no terminal: cli link takes one's node", word);
     return std::string(word);
   }
 
@@ -5651,7 +5650,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
   void link(VP::Call &call) {
     const std::span<const std::string_view> words = call.arguments();
     if (words.size() > 2)
-      throw std::runtime_error("cli link takes a terminal and a graph, no more");
+      VP::fail("cli link takes a terminal and a graph, no more");
     const std::string terminal =
         terminal_named(call, words.empty() ? std::string_view() : words.front());
     const auto view = [&]() -> const VP::View & { return *call.view(_own_view); };
@@ -5669,8 +5668,7 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
                             graph));
     const std::string desk(held_param(view(), graph, project_param));
     if (desk != held_param(view(), terminal, project_param))
-      throw std::runtime_error(std::format(
-          "{} is in another desk than {}, and a link stays in one", graph, terminal));
+      VP::fail("{} is in another desk than {}, and a link stays in one", graph, terminal);
     std::string let_go;
     for (const std::string &other : graphs_linked(view(), terminal, desk, graph)) {
       call.commands().send(param_line(other, linked_param, {}));
@@ -5754,8 +5752,8 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     const std::size_t chat =
         words[0].starts_with(conversation_mark) ? number_in(words[0].substr(1)) : 0;
     if (chat == 0)
-      throw std::runtime_error(std::format(
-          "{} names no conversation; type name takes one's mark first, as #3", words[0]));
+      VP::fail("{} names no conversation; type name takes one's mark first, as #3",
+               words[0]);
     const std::string name = line_of(words.subspan(1));
     for (VP_VIEW::Terminal *const terminal : *_terminals)
       if (auto *const each = dynamic_cast<CommandLine *>(terminal)) {
@@ -5784,10 +5782,9 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     const std::optional<std::size_t> added = count(1);
     const std::optional<std::size_t> removed = count(2);
     if (chat == 0 || !added || !removed || words.size() != 3)
-      throw std::runtime_error(
-          std::format("type changed takes a conversation's mark, the lines it added and "
-                      "those it removed, as #3 120 4, not {}",
-                      line_of(words)));
+      VP::fail("type changed takes a conversation's mark, the lines it added and "
+               "those it removed, as #3 120 4, not {}",
+               line_of(words));
     const std::pair now(*added, *removed);
     const bool none = *added + *removed == 0;
     for (VP_VIEW::Terminal *const terminal : *_terminals)
@@ -5813,10 +5810,9 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
     const std::string line = line_of(call.arguments());
     const std::size_t chat = chat_begun(line);
     if (chat == 0)
-      throw std::runtime_error(
-          std::format("{} names no conversation; type end takes one's line, as {}",
-                      line,
-                      chat_line(1)));
+      VP::fail("{} names no conversation; type end takes one's line, as {}",
+               line,
+               chat_line(1));
     std::string from;
     for (VP_VIEW::Terminal *const each : *_terminals) {
       // Read again for each: a line sent replaced the view.
@@ -6011,11 +6007,10 @@ class CommandLine final : public VP::Operator, public VP_VIEW::Terminal {
       std::string named;
       for (const std::string_view word : given)
         named.append(named.empty() ? "" : " ").append(word);
-      throw std::runtime_error(
-          std::format("no command starts with {}; help alone lists them all{}{}",
-                      named,
-                      apart.empty() ? "" : ". ",
-                      apart));
+      VP::fail("no command starts with {}; help alone lists them all{}{}",
+               named,
+               apart.empty() ? "" : ". ",
+               apart);
     }
     std::ranges::sort(usages, {}, &VP::Usage::usage);
     std::map<std::string_view, std::size_t> begun; // usages a head starts, by its words

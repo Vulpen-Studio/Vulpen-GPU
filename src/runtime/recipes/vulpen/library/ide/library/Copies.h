@@ -226,13 +226,12 @@ void check_outside(const VP::View &view,
     for (const VP::Endpoint *const end : ends)
       if (const std::optional<std::string> name = inner_name(root, end->node);
           outside && name && !fresh.find(*name))
-        throw std::runtime_error(
-            std::format("connection {} reaches {}, which recipe {} no longer holds; "
-                        "drop it beside {} to take the new one",
-                        connection.name,
-                        end->node,
-                        recipe,
-                        root));
+        VP::fail("connection {} reaches {}, which recipe {} no longer holds; "
+                 "drop it beside {} to take the new one",
+                 connection.name,
+                 end->node,
+                 recipe,
+                 root);
   }
 }
 

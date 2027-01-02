@@ -70,10 +70,9 @@ void add_tab(Edit &edit, const std::string &panel) {
     const std::string project(param_value(*view.node(kept), project_param));
     add_pins(edit, project, {}, panel, panel, middle);
   } else {
-    throw std::runtime_error(std::format(
-        "{} takes no new tab: a panel holding a graph, a terminal, an editor, a "
-        "deck or pins takes one",
-        panel));
+    VP::fail("{} takes no new tab: a panel holding a graph, a terminal, an editor, a "
+             "deck or pins takes one",
+             panel);
   }
 }
 
@@ -89,11 +88,10 @@ void check_target(Edit &edit,
   const bool empty = !dock && holds_nothing(view, target);
   if (!feeding(view, seat_of(view, target)) ||
       (!dock && !empty && !content_of(view, target)))
-    throw std::runtime_error(
-        std::format("{} moves beside or into another panel a dock seats, or beside a "
-                    "dock, not {}; ls lists the nodes",
-                    panel,
-                    target));
+    VP::fail("{} moves beside or into another panel a dock seats, or beside a "
+             "dock, not {}; ls lists the nodes",
+             panel,
+             target);
   // Beside a hidden panel, or a dock a hide gives none, the seam would take a share of
   // no room, and that half get none as it shows (F-366); a dock holding no panel, as
   // one whose panels a close let go, has none to show.
@@ -115,21 +113,21 @@ void check_target(Edit &edit,
   if (side != middle || panel == target || empty)
     return;
   if (dock)
-    throw std::runtime_error(std::format("{} is a dock, which holds no tabs: {} goes "
-                                         "beside it, left, right, top or bottom",
-                                         target,
-                                         panel));
+    VP::fail("{} is a dock, which holds no tabs: {} goes "
+             "beside it, left, right, top or bottom",
+             target,
+             panel);
   // A manifest that reads not leaves each panel its name's kind, as start names it.
   const std::string kind = VP::joined(edit.desk.kinds_of(view, panel));
   const std::string into = VP::joined(edit.desk.kinds_of(view, target));
   if (!kind.empty() && kind != into)
-    throw std::runtime_error(std::format("{} holds {} and {} holds {}, and a panel "
-                                         "holds one kind: it goes beside, left, "
-                                         "right, top or bottom, not into it",
-                                         panel,
-                                         kind,
-                                         target,
-                                         into));
+    VP::fail("{} holds {} and {} holds {}, and a panel "
+             "holds one kind: it goes beside, left, "
+             "right, top or bottom, not into it",
+             panel,
+             kind,
+             target,
+             into);
 }
 
 // What a test finds last in what the target's middle holds, which a tab dropped there
@@ -224,8 +222,7 @@ void merge(Edit &edit, const std::string &panel, const std::string &target) {
   const VP::View &view = edit.view();
   const std::optional<Content> held = content_of(view, panel);
   if (!held || (!content_of(view, target) && !holds_nothing(view, target)))
-    throw std::runtime_error(
-        std::format("{} holds nothing to merge into {}", panel, target));
+    VP::fail("{} holds nothing to merge into {}", panel, target);
   const Content going = *held;
   if (fold(edit, going, target))
     return;
@@ -309,8 +306,7 @@ void move_file(Edit &edit,
                const std::string &target,
                std::string_view side) {
   if (editor.changed() && file == editor.shown())
-    throw std::runtime_error(
-        std::format("{} has changes: write saves them before it moves", file));
+    VP::fail("{} has changes: write saves them before it moves", file);
   const bool typed_here = has_keys(edit, editor.name());
   const bool listed = listed_file(edit.call.files(), file);
   VP_VIEW::Editor *const into = editor_taking(edit, target, side);
@@ -452,7 +448,7 @@ void move_view(Edit &edit,
                const std::string &target,
                std::string_view side) {
   if (moved.empty())
-    throw std::runtime_error(std::format("{} shows no view to move", deck));
+    VP::fail("{} shows no view to move", deck);
   // Copied first: each edit replaces the view these point into.
   const VP::View &view = edit.view();
   std::vector<std::string> left = split_names(param_value(*view.node(deck), holds_param));
@@ -563,12 +559,12 @@ void move_tab(Edit &edit,
     return move_view(edit, deck, word, panel, target, side);
   if (const std::string pins = holding(pins_recipe); !pins.empty())
     return move_pin(edit, pins, word, panel, target, side);
-  throw std::runtime_error(std::format(
+  VP::fail(
       "{} shows the picture file open in {}, and stays there: {} as the last word moves "
       "the panel whole",
       word,
       panel,
-      every_tab));
+      every_tab);
 }
 
 // A line's last word named a tab of the panel, or every tab: that one goes alone, and the
@@ -581,19 +577,17 @@ std::string move_named(Edit &edit,
   const VP::View &view = edit.view();
   const std::optional<Content> held = content_of(view, panel);
   if (!held || !seating_of(view, panel + std::string(bar_node)))
-    throw std::runtime_error(
-        std::format("{} is no panel a dock seats; ls lists the nodes", panel));
+    VP::fail("{} is no panel a dock seats; ls lists the nodes", panel);
   const std::optional<TabAt> from =
       edit.desk.listing(view, *edit.call.view(""), {.content = *held}, word);
   const bool whole =
       !from || edit.desk.words_of(view, *edit.call.view(""), *held).size() < 2;
   if (panel == target && (whole || side == middle))
-    throw std::runtime_error(std::format(
-        "{} is in {} already, which {}",
-        word,
-        panel,
-        whole ? "holds nothing beside it: it goes beside or into another"
-              : "it leaves for a panel beside it, left, right, top or bottom"));
+    VP::fail("{} is in {} already, which {}",
+             word,
+             panel,
+             whole ? "holds nothing beside it: it goes beside or into another"
+                   : "it leaves for a panel beside it, left, right, top or bottom");
   check_target(edit, panel, target, side);
   if (!whole)
     move_tab(edit, *from, word, panel, target, side);
@@ -620,8 +614,7 @@ std::string move(Edit &edit) {
   std::string target(edit.call.arguments()[1]);
   const std::string side(edit.call.arguments()[2]);
   if (side != middle && std::ranges::find(sides, side) == sides.end())
-    throw std::runtime_error(
-        std::format("side {}: left, right, top, bottom or middle of {}", side, target));
+    VP::fail("side {}: left, right, top, bottom or middle of {}", side, target);
   // A target a panel holds, as a desk, is that panel; a dock inside it, as a desk's
   // outermost, stays a dock, beside which a drop at the desk's edge goes.
   if (const VP::View &view = edit.view(); !dock_named(view, target))
@@ -630,12 +623,11 @@ std::string move(Edit &edit) {
   // Only among its own, so no panel sits in another docking's tree, as one desk's in
   // another's, which a close of either would cut out of the middle.
   if (!edit.desk.owns(target))
-    throw std::runtime_error(
-        std::format("{} moves beside or into a panel {} seats, or beside one of its "
-                    "docks, not {}; ls lists the nodes",
-                    panel,
-                    edit.desk.docking,
-                    target));
+    VP::fail("{} moves beside or into a panel {} seats, or beside one of its "
+             "docks, not {}; ls lists the nodes",
+             panel,
+             edit.desk.docking,
+             target);
   if (edit.call.arguments().size() > 3) {
     const VP::View &view = edit.view();
     const std::string word(VP::unquoted(edit.call.arguments()[3]));
@@ -710,14 +702,13 @@ std::string move(Edit &edit) {
   // more beside it, as a graph gains a copy.
   const bool more = terminal && panel == target && !chat_shown && alone;
   if (panel == target && !graph && !terminal && alone)
-    throw std::runtime_error(std::format(
+    VP::fail(
         "{} splits beside itself only holding several, the one it shows leaving it, "
         "holding a graph or a terminal, one more coming beside it, a terminal showing "
         "a conversation's tab, as ai #3, handing that over, or holding a deck or pins",
-        panel));
+        panel);
   if (!into || !into->from.node.ends_with(split_node) || !held)
-    throw std::runtime_error(
-        std::format("{} is no panel a dock seats; ls lists the nodes", panel));
+    VP::fail("{} is no panel a dock seats; ls lists the nodes", panel);
   if (VP_VIEW::Editor *const editor = edit.desk.editor_of(*held);
       editor && editor->count() > 1) {
     move_file(edit, *editor, std::string(editor->shown()), panel, target, side);
@@ -751,10 +742,9 @@ void lines(Edit &edit, const std::string &named) {
   const VP::Endpoint start{panel + std::string(bar_node), std::string(area_port)};
   const VP::Connection *const root = edit.desk.room_of(view);
   if (!own || own->recipe != panel_recipe || !feeding(view, start.node) || !root)
-    throw std::runtime_error(
-        std::format("{} is no panel {} seats, nor a node one holds; ls lists the nodes",
-                    named,
-                    edit.desk.docking));
+    VP::fail("{} is no panel {} seats, nor a node one holds; ls lists the nodes",
+             named,
+             edit.desk.docking);
   std::vector<std::string> kept;
   if (holder)
     kept.push_back(named);

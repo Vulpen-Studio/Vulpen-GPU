@@ -21,8 +21,7 @@ class Fill final : public VP::Operator {
     const std::string role = node.param<std::string>("role");
     const auto found = std::ranges::find(VP_VIEW::role_names, role);
     if (found == VP_VIEW::role_names.end())
-      throw std::runtime_error(
-          std::format("param role = {}: no role of theme.ini has that name", role));
+      VP::fail("param role = {}: no role of theme.ini has that name", role);
     _role = static_cast<std::uint32_t>(found - VP_VIEW::role_names.begin());
     _area = &node.input<VP_VIEW::Rect>("area");
     _rects = node.upload<VP_VIEW::Rect>("rects", 1);

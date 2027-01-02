@@ -1,5 +1,6 @@
 #pragma once
 
+#include "baseclasses/Fail.h"
 #include "baseclasses/Log.h"
 #include "runtime/Text.h"
 

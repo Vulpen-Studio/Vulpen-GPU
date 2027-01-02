@@ -69,12 +69,11 @@ Heat heat_of(std::string_view text, bool tabled) {
     fits = fits && heat.budget > 0.0f && heat.on != Heat::On::steps;
   }
   if (!fits)
-    throw std::runtime_error(
-        std::format("param heat = {}: the heat is gpu or cpu, against the costliest box "
-                    "beside each, or either with a budget in milliseconds after a colon, "
-                    "as gpu:2.5; or steps, which step of the frame each runs in; with a "
-                    "table param, a column of the table too, by its name or its number",
-                    text));
+    VP::fail("param heat = {}: the heat is gpu or cpu, against the costliest box "
+             "beside each, or either with a budget in milliseconds after a colon, "
+             "as gpu:2.5; or steps, which step of the frame each runs in; with a "
+             "table param, a column of the table too, by its name or its number",
+             text);
   return heat;
 }
 
@@ -290,11 +289,10 @@ private:
         const std::vector<std::string> beside =
             names_in(frame.files(), whole.parent_path().string());
         if (std::ranges::find(beside, whole.filename().string()) == beside.end())
-          throw std::runtime_error(
-              std::format("table {}: no file {}; its path counts from the top of the "
-                          "repository shown, and outside one from the view's folder",
-                          table,
-                          whole.generic_string()));
+          VP::fail("table {}: no file {}; its path counts from the top of the "
+                   "repository shown, and outside one from the view's folder",
+                   table,
+                   whole.generic_string());
         _file = frame.file(whole.generic_string());
       }
       if (_file && (_stale || frame.files().version(*_file) != _read)) {
@@ -365,11 +363,10 @@ private:
         title = cell != 0 && cell <= cells ? titles[cell - 1] : column;
       }
       if (cell == 0)
-        throw std::runtime_error(
-            std::format("table {}: it names no column {}; a column is named in its "
-                        "first row, or by its number, the first after the path 1",
-                        table,
-                        column));
+        VP::fail("table {}: it names no column {}; a column is named in its "
+                 "first row, or by its number, the first after the path 1",
+                 table,
+                 column);
       values.clear();
       for (std::size_t at = 1; at <= cells; ++at)
         values.push_back(VP::number_in<float>(cell_in(row, at)));
@@ -395,9 +392,8 @@ private:
           add(box);
     }
     if (!any)
-      throw std::runtime_error(std::format(
-          "table {}: no row in it; a row is a path and its numbers, tabs between",
-          table));
+      VP::fail("table {}: no row in it; a row is a path and its numbers, tabs between",
+               table);
   }
 
   // The start view first, every other after the view hosting it.

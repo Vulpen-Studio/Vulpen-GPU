@@ -115,10 +115,9 @@ file_shown(VP::Call &call,
     if (from && !from->empty() && listed_file(call.files(), whole))
       return {whole, entry_path(*from)};
   }
-  throw std::runtime_error(
-      std::format("{} is no file in the folder of {}, nor one whose box the graph shows",
-                  word,
-                  base.generic_string()));
+  VP::fail("{} is no file in the folder of {}, nor one whose box the graph shows",
+           word,
+           base.generic_string());
 }
 
 // The pins of the desk keeping the image, else the first holding none, as an output
@@ -175,13 +174,12 @@ void send_previews(VP::CommandPort &commands,
 void pin_image(VP::Call &call, const Own &graph) {
   const std::string image(call.arguments().front());
   if (graph.pins.empty())
-    throw std::runtime_error("this graph keeps no pins: it is in no desk's panel");
+    VP::fail("this graph keeps no pins: it is in no desk's panel");
   const std::string_view shown = showing(call, graph);
   if (!makes(call, graph.panes, shown, image))
-    throw std::runtime_error(
-        std::format("{} is no image a node of {} makes; info <node> lists a node's ports",
-                    image,
-                    VP::view_said(shown)));
+    VP::fail("{} is no image a node of {} makes; info <node> lists a node's ports",
+             image,
+             VP::view_said(shown));
   const VP::View *const own = call.view(graph.view);
   const std::string pins = own ? pins_for(*own, graph.pins, image) : graph.pins;
   const VP::Node *const node = own ? own->node(pins) : nullptr;
@@ -210,8 +208,8 @@ void preview_code(VP::Call &call, const Own &graph) {
   const std::span<const std::string_view> words = call.arguments();
   const VP::View *const view = call.view(showing(call, graph));
   if (!view || view->file.empty())
-    throw std::runtime_error(std::format(
-        "{} is no file of a node: the graph shows no view with a folder", words.front()));
+    VP::fail("{} is no file of a node: the graph shows no view with a folder",
+             words.front());
   const std::filesystem::path folder = view->file.parent_path();
   const auto [whole, file] = file_shown(call, graph.level, folder, words.front());
   const std::size_t own = graph.level.file_box(whole);
@@ -220,20 +218,18 @@ void preview_code(VP::Call &call, const Own &graph) {
                         std::ranges::none_of(view->nodes, [&](const VP::Node &each) {
                           return each.name == node;
                         })))
-    throw std::runtime_error(std::format(
+    VP::fail(
         "{} is no file of a node: a node's files are in its folder, as tone/Tone.comp",
-        words.front()));
+        words.front());
   if (call.files().first_bytes(whole.string(), sniffed_bytes).find('\0') !=
       std::string::npos)
-    throw std::runtime_error(std::format(
-        "{} is not text: it holds a zero byte; open shows a picture", words.front()));
+    VP::fail("{} is not text: it holds a zero byte; open shows a picture", words.front());
   std::string entry = file;
   if (words.size() > 1) {
     const RowRange range = range_of(words[1]);
     if (const std::size_t rows = row_count(call.files().read(whole.string()));
         range.first > rows)
-      throw std::runtime_error(std::format(
-          "{} has {} rows, so {} shows none of them", words.front(), rows, words[1]));
+      VP::fail("{} has {} rows, so {} shows none of them", words.front(), rows, words[1]);
     std::format_to(
         std::back_inserter(entry), "{}{}-{}", range_mark, range.first, range.last);
   }
@@ -273,22 +269,21 @@ void preview_image(VP::Call &call, const Own &graph) {
     return preview_code(call, graph);
   const std::string image(call.arguments().front());
   if (call.arguments().size() > 1)
-    throw std::runtime_error(std::format("{} is an image; rows go with a file of a node, "
-                                         "as graph preview tone/Tone.comp 3-8",
-                                         image));
+    VP::fail("{} is an image; rows go with a file of a node, "
+             "as graph preview tone/Tone.comp 3-8",
+             image);
   const std::string_view shown = showing(call, graph);
   const std::string_view named = VP::view_said(shown);
   if (shown == graph.view)
-    throw std::runtime_error(std::format(
+    VP::fail(
         "the graph runs in {}, whose images only its own connections take; a box shows "
         "another view's, as the output panel does",
-        named));
+        named);
   if (!makes(call, graph.panes, shown, image))
-    throw std::runtime_error(
-        std::format("{} is no picture a node of {} makes, as a depth is none; info "
-                    "<node> lists a node's ports",
-                    image,
-                    named));
+    VP::fail("{} is no picture a node of {} makes, as a depth is none; info "
+             "<node> lists a node's ports",
+             image,
+             named);
   // One a box at a time: the box of the level shown holding the node, or the node's own,
   // as at another level.
   const std::size_t at = graph.level.holding(VP::port_node(image));

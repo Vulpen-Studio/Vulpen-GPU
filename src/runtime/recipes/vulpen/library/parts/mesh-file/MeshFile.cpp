@@ -49,8 +49,7 @@ glm::vec3
 row(const std::vector<tinyobj::real_t> &list, int index, std::string_view what) {
   const std::size_t rows = list.size() / components;
   if (index < 0 || static_cast<std::size_t>(index) >= rows)
-    throw std::runtime_error(std::format(
-        "a face names {} {} of the {} the file lists", what, index + 1, rows));
+    VP::fail("a face names {} {} of the {} the file lists", what, index + 1, rows);
   const std::size_t at = static_cast<std::size_t>(index) * components;
   return {list[at], list[at + 1], list[at + 2]};
 }
@@ -87,10 +86,10 @@ VP_VIEW::Triangle triangle(const tinyobj::attrib_t &attrib,
 // there as no text, so no text is named as either, not as a mesh of no faces.
 std::vector<VP_VIEW::Triangle> triangles_of(std::string_view text) {
   if (text.empty())
-    throw std::runtime_error("empty, or not there");
+    VP::fail("empty, or not there");
   tinyobj::ObjReader reader;
   if (!reader.ParseFromString(std::string(text), ""))
-    throw std::runtime_error(std::format("no OBJ tinyobj reads: {}", reader.Error()));
+    VP::fail("no OBJ tinyobj reads: {}", reader.Error());
   std::vector<VP_VIEW::Triangle> triangles;
   for (const tinyobj::shape_t &shape : reader.GetShapes()) {
     const std::span<const tinyobj::index_t> indices = shape.mesh.indices;

@@ -253,12 +253,12 @@ public:
         numbers.push_back(chat->number);
       }
     if (numbers.size() > 1)
-      throw std::runtime_error(std::format("{} {}; `ai #{} /{}` acts in #{} alone",
-                                           named(numbers),
-                                           verb,
-                                           numbers.front(),
-                                           word,
-                                           numbers.front()));
+      VP::fail("{} {}; `ai #{} /{}` acts in #{} alone",
+               named(numbers),
+               verb,
+               numbers.front(),
+               word,
+               numbers.front());
     return found;
   }
 

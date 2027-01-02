@@ -466,16 +466,15 @@ void check_room(const Edit &edit, const std::string &panel, std::string_view sid
                                                edit.share.value_or(even)) /
                     desk.font->font.cell[along];
   if (room < least_copy[along])
-    throw std::runtime_error(
-        std::format("{} has no room for one more at its {}: it would be {} {} {}, and {} "
-                    "is the least it can be read in; widen the panel or the window, or "
-                    "close one first",
-                    panel,
-                    side,
-                    room,
-                    along == 0 ? "letters" : "rows",
-                    along == 0 ? "wide" : "tall",
-                    least_copy[along]));
+    VP::fail("{} has no room for one more at its {}: it would be {} {} {}, and {} "
+             "is the least it can be read in; widen the panel or the window, or "
+             "close one first",
+             panel,
+             side,
+             room,
+             along == 0 ? "letters" : "rows",
+             along == 0 ? "wide" : "tall",
+             least_copy[along]);
 }
 
 // A graph splits beside itself into a copy showing what it shows from where it is, in
@@ -488,10 +487,9 @@ void split(Edit &edit,
   if (std::ranges::count_if(*edit.desk.graphs, [&](const VP_VIEW::Graph *seated) {
         return edit.desk.owns(seated->name());
       }) >= static_cast<std::ptrdiff_t>(most_graphs))
-    throw std::runtime_error(
-        std::format("{} seats {} graphs at most; panel close takes an added one away",
-                    edit.desk.nested() ? "a desk" : "a view",
-                    most_graphs));
+    VP::fail("{} seats {} graphs at most; panel close takes an added one away",
+             edit.desk.nested() ? "a desk" : "a view",
+             most_graphs);
   check_room(edit, panel, side);
   const Copy copy = add_copy(edit,
                              graph,
@@ -511,10 +509,9 @@ add_terminal(Edit &edit, const VP_VIEW::Terminal &terminal, const Seat &seat) {
   if (std::ranges::count_if(*edit.desk.terminals, [&](const VP_VIEW::Terminal *seated) {
         return edit.desk.owns(seated->name());
       }) >= static_cast<std::ptrdiff_t>(most_terminals))
-    throw std::runtime_error(
-        std::format("{} seats {} terminals at most; panel close takes an added one away",
-                    edit.desk.nested() ? "a desk" : "a view",
-                    most_terminals));
+    VP::fail("{} seats {} terminals at most; panel close takes an added one away",
+             edit.desk.nested() ? "a desk" : "a view",
+             most_terminals);
   // Copied first: each edit replaces the view these point into.
   const std::string name = terminal.name();
   const VP::Connection *const place = connection_into(edit.view(), name, place_port);

@@ -65,8 +65,7 @@ class Changes final : public VP::Operator {
   // the files the line names, from there.
   void run_diff(VP::Call &call) {
     if (_diff_run.running())
-      throw std::runtime_error(
-          "diff still runs; the files it changed list here once it ends");
+      VP::fail("diff still runs; the files it changed list here once it ends");
     std::vector<std::string> words{_diff_run.path(diff_name),
                                    std::filesystem::current_path().string(),
                                    call.resolved(".")};
@@ -80,8 +79,7 @@ class Changes final : public VP::Operator {
   // prompt's folder and the line whole, which the part keeps to name it.
   void run_git(VP::Call &call) {
     if (_git_run.running())
-      throw std::runtime_error(std::format(
-          "git {} still runs; what it says prints here once it ends", _git_words));
+      VP::fail("git {} still runs; what it says prints here once it ends", _git_words);
     _git_words = VP::joined(call.arguments(), " ");
     _git_run.start(call,
                    {"git",
