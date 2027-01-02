@@ -1,20 +1,17 @@
 <p align="center"><i>"And God said, Let there be light: and there was light."</i> Genesis 1:3</p>
-<br />
-<p align="center"><picture>
-  <source srcset="docs/images/logo.avif" type="image/avif" />
-  <img src="src/runtime/icon/vulpen.png" alt="Vulpen's logo: a white V on a disc, a low light behind it running from gold to night blue in dots, swelling and sinking" width="96" />
-</picture></p>
-<h1 align="center">Vulpen-GPU</h1>
 
+<h1 align="center"><picture>
+  <source srcset="docs/images/logo.avif" type="image/avif" />
+  <img src="src/runtime/icon/vulpen.png" alt="Vulpen's logo: a white V on a disc, a low light behind it running from gold to night blue in dots, swelling and sinking" height="80" align="absmiddle" />
+</picture><br />Vulpen-GPU</h1>
 
 <p align="center">
-  <img src="docs/images/logos/vulkan.svg" alt="Vulkan" height="80" align="middle" />
-  &nbsp;&nbsp;&nbsp;
-  <img src="docs/images/logos/cplusplus.svg" alt="C++" height="34" align="middle" />
-  &nbsp;&nbsp;&nbsp;
-  <img src="docs/images/logos/cmake.svg" alt="CMake" height="34" align="middle" />
-  &nbsp;&nbsp;&nbsp;
-  <img src="docs/images/logos/GLSL_Logo_(Unofficial).svg" alt="GLSL" height="34" align="middle" />
+  <img src="https://img.shields.io/badge/Vulkan%201.1-4D1C75?logo=vulkan&logoColor=white" alt="Vulkan 1.1" />
+  <img src="https://img.shields.io/badge/C%2B%2B20-4D1C75?logo=cplusplus&logoColor=white" alt="C++20" />
+  <img src="https://img.shields.io/badge/GLSL-4D1C75?logo=opengl&logoColor=white" alt="GLSL" />
+  <img src="https://img.shields.io/badge/CMake%203.24-4D1C75?logo=cmake&logoColor=white" alt="CMake 3.24" />
+  <a href="https://github.com/Vulpen-Studio/Vulpen-GPU/actions/workflows/ci.yml"><img src="https://github.com/Vulpen-Studio/Vulpen-GPU/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI: Linux x64 and arm64 tests on lavapipe, Windows build" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="License: Apache-2.0" /></a>
 </p>
 
 <picture>
@@ -36,11 +33,6 @@
   <a href="#run">Run</a> ·
   <a href="#how-it-is-made">How it is made</a> ·
   <a href="#license">License</a>
-</p>
-
-<p align="center">
-  <a href="https://github.com/Vulpen-Studio/Vulpen-GPU/actions/workflows/ci.yml"><img src="https://github.com/Vulpen-Studio/Vulpen-GPU/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI: Linux x64 and arm64 tests on lavapipe, Windows build" /></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="License: Apache-2.0" /></a>
 </p>
 
 <a id="quick-start"></a>
@@ -364,7 +356,7 @@ Copyright 2026 Vulpen Studio, to the glory of Jesus Christ our Lord.
 <details>
 <summary><b>Apache License 2.0</b></summary>
 
-Vulpen is licensed under the [Apache License 2.0](LICENSE): use it in any project, open or closed source, changed or not. Whoever passes Vulpen on, or a program built with it, gives its license and its [NOTICE](NOTICE) with it, and marks the files they changed; `view export` puts both beside the program. Versions before 0.2.0 were released under the Mozilla Public License 2.0. The libraries in [`src/external-libraries/`](src/external-libraries) keep their own licenses, listed in [`docs/licenses/`](docs/licenses/README.md). The Vulkan, C++ and CMake logos above are [Simple Icons](https://simpleicons.org/) drawings, CC0 1.0; the GLSL logo is [GLSL Logo (Unofficial)](https://commons.wikimedia.org/wiki/File:GLSL_Logo_(Unofficial).svg) by Jim McKeeth, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), unchanged. Vulkan and the Vulkan logo are registered trademarks of the Khronos Group Inc.
+Vulpen is licensed under the [Apache License 2.0](LICENSE): use it in any project, open or closed source, changed or not. Whoever passes Vulpen on, or a program built with it, gives its license and its [NOTICE](NOTICE) with it, and marks the files they changed; `view export` puts both beside the program. Versions before 0.2.0 were released under the Mozilla Public License 2.0. The libraries in [`src/external-libraries/`](src/external-libraries) keep their own licenses, listed in [`docs/licenses/`](docs/licenses/README.md). Vulkan and the Vulkan logo are registered trademarks of the Khronos Group Inc.
 
 </details>
 
