@@ -15,6 +15,7 @@ on its file would refuse a node added twice; any refusal fails the test.
 
 Usage: python3 src/tools/tests/restart.py VULPEN
 """
+import os
 import re
 import shutil
 import sys
