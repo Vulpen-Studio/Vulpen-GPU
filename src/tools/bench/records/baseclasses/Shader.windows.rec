@@ -1,0 +1,4 @@
+# The rows on Windows of src/baseclasses/Shader.h and src/baseclasses/Shader.cpp, where they differ from Shader.rec's (src/tools/bench/bench.py).
+
+## Shader.cpp/Shader::Shader a folder in place of the file
+a folder in place of the file -> throws runtime_error: "<root> cannot be read"
