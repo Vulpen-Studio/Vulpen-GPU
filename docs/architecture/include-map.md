@@ -81,7 +81,7 @@ A file of the recipes (`src/runtime/recipes/`: vulpen's library and each other g
 | `baseclasses/Both.h` | a contract's struct, written once for C++ and GLSL (RV05) |
 | `<glm/*>` | GLSL's vectors and matrices in C++, name for name |
 | `<stb_truetype.h>` | the glyph atlas the `font` part bakes |
-| `<stb_image.h>` | the picture files `shared/Picture.h` decodes, for the `picture` and `image-file` parts |
+| `<stb_image.h>` | the picture files `shared/Picture.h` decodes, for the `picture` part |
 | `<stb_image_write.h>` | the PNG files the `snapshot` part saves |
 | `<tiny_obj_loader.h>` | the OBJ files the `mesh-file` part reads |
 

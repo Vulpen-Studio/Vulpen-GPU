@@ -1,11 +1,11 @@
-# The image-file part: one node whose operator is ImageFile; it fills its picture with the
-# image file its file param names, as stb_image reads a PNG, a JPEG, a BMP, a TGA or a GIF,
-# for a node a connection takes the picture to, as an image part shows it, again as the
-# file changes on disk, and hands on a tab naming it, a preview, whose close mark unsets the
-# param. Its switch param names the switch whose second half shows the picture, which it
-# shows as a file opens and leaves as it closes. Its project param, which it may go
-# without, names the view a desk holding it is for, : the start view alone, by which the
-# editor part's open hands a picture to the one of the desk shown.
+# The image-file part: one node whose operator is ImageFile; it hands on a tab naming the
+# image file its file param names, a preview, whose close mark unsets the param, and
+# hands the file to the picture part its picture param names, which decodes it for a node
+# a connection takes the picture to, as an image part shows it. Its switch param names
+# the switch whose second half shows the picture, which it shows as a file opens and
+# leaves as it closes. Its project param, which it may go without, names the view a desk
+# holding it is for, : the start view alone, by which the editor part's open hands a
+# picture to the one of the desk shown.
 [manifest]
 version = 1
 
@@ -13,4 +13,3 @@ version = 1
 # Son, that he might be the firstborn among many brethren." Romans 8:29
 
 [node "image-file"]
-image = picture=R8G8B8A8_SRGB

@@ -1,14 +1,9 @@
 #include "contracts/Item.h"
 #include "runtime/Operator.h"
-#include "shared/Picture.h"
 #include "shared/Strip.h"
 
-#include <cstddef>
-#include <cstdint>
 #include <filesystem>
 #include <format>
-#include <optional>
-#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -23,29 +18,24 @@ namespace {
 // says it is a preview.
 constexpr std::string_view preview_label = "{} (preview)";
 
-// The image file its file param names, decoded by stb_image into its picture, sRGB as a
-// file holds its colors, for the node a connection takes the picture to: read again once
-// it changes on disk, so an image edited elsewhere shows anew, a preview of it. Its tab
-// names the file, a preview, and its close mark lets go of the file, as param unset,
-// which clears the picture, so its pixels go with it (A03). Its switch param names the
-// switch whose second half shows the picture, set to it as a file opens and back as it
-// closes, so a preview takes the place of what the first half shows while it is open, and
-// the person is shown the file opened. A file it cannot read or decode is named in the
-// log; one just opened in another's place clears the picture too, so no other file's
-// pixels show under its name.
+// The tab of the image file its file param names, a preview, whose close mark lets go of
+// the file, as param unset. The file it hands to the picture part its picture param
+// names, by that part's file param, which decodes it and reads it again once it changes
+// on disk, and with none named clears its picture, so the pixels go with the file (A03).
+// Its switch param names the switch whose second half shows the picture, set to it as a
+// file opens and back as it closes, so a preview takes the place of what the first half
+// shows while it is open, and the person is shown the file opened.
 class ImageFile final : public VP::Operator {
   void bind(VP::Bind &node) override {
     const std::string file =
         std::string(VP::unquoted(node.param<std::string>("file", "")));
     _opened = std::exchange(_file, file) != file;
     _switch = node.param<std::string>("switch");
+    _picture = node.param<std::string>("picture");
     // The view a desk holding it is for, which the editor part's open reads from the
     // view, as a desk's lines give it, to hand a picture to the one of the desk shown.
     node.sets("project");
-    _name = node.name();
     _view = node.view_name();
-    _picture = node.texture<glm::u8vec4>("picture");
-    _watched = _file.empty() ? VP::File{} : node.file(_file);
     _tabs = &node.output<VP_VIEW::Items>("tabs");
     _tabs->clear();
     if (!_file.empty())
@@ -53,46 +43,27 @@ class ImageFile final : public VP::Operator {
           {.label = std::format(preview_label,
                                 std::filesystem::path(_file).filename().string()),
            .current = true,
-           .close = std::format("{}: param unset {} file", _view, _name),
-           .key = std::string(tab_key(_name))});
+           .close = std::format("{}: param unset {} file", _view, node.name()),
+           .key = std::string(tab_key(node.name()))});
   }
 
   void cook(VP::Cook &frame) override {
-    const bool opened = std::exchange(_opened, false);
-    if (opened) {
-      _decoded.reset();
-      if (_file.empty())
-        frame.commands().send(std::format("{}: image clear {}.picture", _view, _name));
-      frame.commands().send(std::format("{}: param set {} shown {}",
-                                        _view,
-                                        _switch,
-                                        _file.empty() ? "first" : "second"));
-    }
-    if (_file.empty())
+    if (!std::exchange(_opened, false))
       return;
-    const std::uint64_t read = frame.files().version(_watched);
-    if (_decoded == read)
-      return;
-    _decoded = read; // decoded once, whether it decodes or not, until it changes
-    try {
-      const Pixels pixels = decoded(frame.files().text(_watched), _file);
-      frame.upload(_picture, pixels.rgba, pixels.size);
-    } catch (const std::runtime_error &failure) {
-      frame.log(VP::Level::error, failure.what());
-      if (opened)
-        frame.commands().send(std::format("{}: image clear {}.picture", _view, _name));
-    }
+    frame.commands().send(
+        _file.empty()
+            ? std::format("{}: param unset {} file", _view, _picture)
+            : std::format(
+                  "{}: param set {} file {}", _view, _picture, VP::quoted(_file)));
+    frame.commands().send(std::format(
+        "{}: param set {} shown {}", _view, _switch, _file.empty() ? "first" : "second"));
   }
 
   std::string _file;    // the param's, as an absolute path; empty for none
   bool _opened = false; // another file, or none, since the frame before
   std::string _switch;
-  std::string _name;
-  std::string _view; // the one it runs in, where its lines go
-  VP::Texture<glm::u8vec4> _picture;
-  VP::File _watched;
-  // The file's version the picture holds; none until one decoded.
-  std::optional<std::uint64_t> _decoded;
+  std::string _picture; // the picture part that decodes the file
+  std::string _view;    // the one it runs in, where its lines go
   VP_VIEW::Items *_tabs = nullptr;
 };
 

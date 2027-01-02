@@ -42,7 +42,7 @@ ALLOWED = {
     # context either (src/baseclasses/Platform.cpp): Ctrl+C, a logout or a shutdown.
     "VP::(anonymous namespace)::stop_asked",
     "VmaBufferImageUsage::UNKNOWN",  # vk_mem_alloc.h, compiled into Resources.cpp
-    # stb_image.h, compiled into the image-file part's ImageFile.cpp: its settings, which
+    # stb_image.h, compiled into the picture part's Picture.cpp: its settings, which
     # the part never changes, its failure's reason, a thread's own, and its tables.
     "stbi__g_failure_reason",
     "stbi__vertically_flip_on_load_global",

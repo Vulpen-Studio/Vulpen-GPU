@@ -18,9 +18,8 @@
 #include <vector>
 
 // The library's shared/Picture.h: a picture file's bytes decoded to 8-bit RGBA, as the
-// picture and image-file parts upload them. The files are written here by stb_image_write
-// from a picture of 3 by 2 pixels: red, green, blue over white, half see-through gray,
-// black.
+// picture part uploads them. The files are written here by stb_image_write from a
+// picture of 3 by 2 pixels: red, green, blue over white, half see-through gray, black.
 
 namespace VP::bench {
 

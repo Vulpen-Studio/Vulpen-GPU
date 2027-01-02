@@ -21,10 +21,10 @@
 #              editor.log             panel + text-area + find-bar
 #              graph.log              panel + find-bar + graph-editor
 #              output.log             panel + switch + switch-tabs + deck + panes + image
-#                                     + image-file + bar + list + hit: a project's window
-#                                     by its tab, a frame of each held still, or a
-#                                     preview; a panel more for each split; a button a
-#                                     setting along its bottom
+#                                     + image-file + picture + bar + list + hit: a
+#                                     project's window by its tab, a frame of each
+#                                     held still, or a preview; a panel more for each
+#                                     split; a button a setting along its bottom
 #              terminal.log           panel + terminal
 #              start.log              the start view's desk's: the last of each chain
 #              project.log            a project's desk's: its deck holds the project

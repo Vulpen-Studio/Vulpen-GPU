@@ -24,8 +24,11 @@ node add ide.desks.{desk}.output-tabs recipe=switch-tabs
 node add ide.desks.{desk}.projects recipe=deck param=project={view} param=kind=output
 # An image file open opens, as a preview: it shows in the output panel in place of the
 # view presented, never in perform mode, under a tab of its own, whose close mark closes
-# it, the view presented showing again.
-node add ide.desks.{desk}.preview-file recipe=image-file param=switch=ide.desks.{desk}.output param=project={view}
+# it, the view presented showing again. The picture part decodes the file the tab's part
+# hands it; with none open it holds none, which is no mistake here, so it logs only what
+# it cannot read.
+node add ide.desks.{desk}.preview-picture recipe=picture log=error
+node add ide.desks.{desk}.preview-file recipe=image-file param=switch=ide.desks.{desk}.output param=picture=ide.desks.{desk}.preview-picture param=project={view}
 node add ide.desks.{desk}.preview recipe=image param=moves=yes
 # The images its project's nodes make that a person pinned, by graph pin, a tab each
 # after the picture file's, the one shown at the panel's size, live, in the same half.
@@ -63,7 +66,7 @@ connect {desk}.output-shown ide.desks.{desk}.output.first ide.desks.{desk}.proje
 connect {desk}.preview-shown ide.desks.{desk}.output.second ide.desks.{desk}.pins.area
 connect {desk}.preview-area ide.desks.{desk}.pins.file-area ide.desks.{desk}.preview.area
 connect {desk}.pin-previews ide.desks.{desk}.pins.previews ide.desks.{desk}.pin-previews.previews
-connect {desk}.preview ide.desks.{desk}.preview-file.picture ide.desks.{desk}.preview.picture
+connect {desk}.preview ide.desks.{desk}.preview-picture.picture ide.desks.{desk}.preview.picture
 connect {desk}.output-tabs ide.desks.{desk}.projects.tabs ide.desks.{desk}.output-tabs.first-tabs
 connect {desk}.preview-tabs ide.desks.{desk}.preview-file.tabs ide.desks.{desk}.pins.file-tabs
 connect {desk}.pin-tabs ide.desks.{desk}.pins.tabs ide.desks.{desk}.output-tabs.second-tabs

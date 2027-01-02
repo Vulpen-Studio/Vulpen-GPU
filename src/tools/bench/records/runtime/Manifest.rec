@@ -62,7 +62,7 @@ src/runtime/recipes/vulpen/library/ide/glyphs/view.vlp: 1 nodes, 0 connections, 
 src/runtime/recipes/vulpen/library/ide/graph-editor/view.vlp: 16 nodes, 20 connections, words #6bde092c9424f626; kept [bar curves glyphs graph hit list previews rects relations tooltip], read from 26 files; 0 folders no node's
 src/runtime/recipes/vulpen/library/ide/graph/view.vlp: 1 nodes, 0 connections, words #2d790de87bd5d532; kept [], read from 0 files; 0 folders no node's
 src/runtime/recipes/vulpen/library/ide/hit/view.vlp: 1 nodes, 0 connections, words #c0207322b4c5bafa; kept [], read from 0 files; 0 folders no node's
-src/runtime/recipes/vulpen/library/ide/image-file/view.vlp: 1 nodes, 0 connections, words #7fe8839e95227066; kept [], read from 0 files; 0 folders no node's
+src/runtime/recipes/vulpen/library/ide/image-file/view.vlp: 1 nodes, 0 connections, words #5a73a1329fc10a0e; kept [], read from 0 files; 0 folders no node's
 src/runtime/recipes/vulpen/library/ide/image/view.vlp: 1 nodes, 0 connections, words #756c74e8e12de445; kept [], read from 0 files; 0 folders no node's
 src/runtime/recipes/vulpen/library/ide/inspect/view.vlp: 1 nodes, 0 connections, words #1d38d36ea747e1a2; kept [], read from 0 files; 0 folders no node's
 src/runtime/recipes/vulpen/library/ide/join/view.vlp: 1 nodes, 0 connections, words #abe57d8a8a066e44; kept [], read from 0 files; 0 folders no node's
