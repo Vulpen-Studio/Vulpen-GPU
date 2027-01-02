@@ -422,13 +422,14 @@ private:
   // Where the view running whose folder holds this one is, the innermost of several, as a
   // project's in its own folder and in those of its nodes; no_box for none.
   std::size_t view_over(VP::Cook &frame, std::string_view folder) const {
+    const std::string shown = std::filesystem::path(folder).generic_string();
     std::size_t over = no_box;
     std::size_t longest = 0;
     for (std::size_t walked = 0; walked < _walked.size(); ++walked)
       if (const VP::View *const view = frame.view(_walked[walked].name)) {
         const std::string its =
             view->file.parent_path().lexically_normal().generic_string();
-        if (its.size() > longest && holds(its, folder, '/')) {
+        if (its.size() > longest && holds(its, shown, '/')) {
           longest = its.size();
           over = walked;
         }
