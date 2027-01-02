@@ -1,0 +1,9 @@
+# The rows of src/runtime/recipes/vulpen/library/ide/git-status/GitStatus.cpp, a call each (src/tools/bench/bench.py).
+
+## GitStatus.cpp/GitStatus::take
+01 left by the run before -> changed /r/a.cpp, sent ["v: git marks"], logged []
+02 git marks -> started git on the repositories holding 0 views; the last reading found 1 files and folders changed, 0 untracked
+03 the same, read anew -> changed /r/a.cpp, sent [], logged ["error: git marks: /r: no git"]
+04 and again -> changed /r/a.cpp, sent [], logged []
+05 no error, a file more -> changed /r/a.cpp, untracked /r/b.cpp, sent [], logged []
+06 the error back -> changed /r/a.cpp, sent [], logged ["error: git marks: /r: no git"]

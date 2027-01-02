@@ -24,7 +24,7 @@ namespace {
 // secret, but that it should come abroad." Mark 4:22
 
 // The folder a reading is written in, by the node's name.
-constexpr std::string_view kept = ".vulpen/git-status";
+constexpr std::string_view kept_folder = ".vulpen/git-status";
 // Beside it, by the node's name and this ending, the files open in an editor, which the
 // script reads.
 constexpr std::string_view opened_ending = ".open";
@@ -40,7 +40,7 @@ constexpr std::string_view files_param = "files";
 constexpr auto written_within = std::chrono::seconds(30);
 constexpr auto given_up_after = 2 * written_within;
 // Not git status, which the changes part's git runs as typed, git printing it.
-constexpr std::string_view usage = "git marks";
+constexpr std::string_view marks_line = "git marks";
 // What a row of a reading starts with, as the script writes them.
 constexpr std::string_view changed_word = "changed";
 constexpr std::string_view untracked_word = "untracked";
@@ -62,10 +62,10 @@ class GitStatus final : public VP::Operator {
   void bind(VP::Bind &node) override {
     _name = node.name();
     _view = node.view_name();
-    _run.bind(node, kept, _name);
+    _run.bind(node, kept_folder, _name);
     _status = &node.output<VP_VIEW::GitStatus>(status_port);
     _read = node.command(
-        usage,
+        marks_line,
         "reads git anew, apart, for the files a remote lacks in the repositories holding "
         "the views vulpen hosts: changed, as edited, staged or committed since a remote "
         "took them, or untracked; and what the last commit holds of the files open in an "
@@ -98,6 +98,7 @@ class GitStatus final : public VP::Operator {
     _stopped = true;
     _run.start(call, std::move(folders));
     _stopped = false;
+    _started = true;
     const auto marked = [&](VP_VIEW::GitMark mark) {
       return std::ranges::count(_status->marked, mark, &Marked::value_type::second);
     };
@@ -120,8 +121,9 @@ class GitStatus final : public VP::Operator {
       if (_run.stop_waiting())
         _poll.read(seconds);
       if (std::exchange(_late, false))
-        frame.log(VP::Level::info,
-                  std::format("{}: the late reading came, so the marks go on", usage));
+        frame.log(
+            VP::Level::info,
+            std::format("{}: the late reading came, so the marks go on", marks_line));
     }
     if (const auto running = _run.running(); running >= given_up_after) {
       _run.stop_waiting();
@@ -130,10 +132,10 @@ class GitStatus final : public VP::Operator {
       frame.log(VP::Level::error,
                 std::format("{}; its reading is taken if it comes, and given up in {} s, "
                             "for another; run it by hand to see why",
-                            _run.wrote_nothing(usage, written_within),
+                            _run.wrote_nothing(marks_line, written_within),
                             (given_up_after - written_within).count()));
     if (!_run.running() && !_stopped && _poll.due(seconds))
-      frame.commands().send(std::format("{}: {}", _view, usage));
+      frame.commands().send(std::format("{}: {}", _view, marks_line));
   }
 
   using Marked = std::vector<std::pair<std::string, VP_VIEW::GitMark>>;
@@ -191,8 +193,10 @@ class GitStatus final : public VP::Operator {
       _status->marked = std::move(marked);
       ++_status->changes;
     }
-    if (std::exchange(_errors, errors) != errors && !errors.empty())
-      frame.log(VP::Level::error, std::format("{}: {}", usage, errors));
+    // One a run before left shows its marks, but what it could not read may be over: the
+    // first this run started says it.
+    if (_started && std::exchange(_errors, errors) != errors && !errors.empty())
+      frame.log(VP::Level::error, std::format("{}: {}", marks_line, errors));
   }
 
   // An open file's row past its first word, and its text after it, taken off what is
@@ -238,9 +242,10 @@ class GitStatus final : public VP::Operator {
   std::optional<std::string> _opened;
   VP_VIEW::GitStatus *_status = nullptr;
   VP::Command _read;
-  // The errors the last reading named; whether one was late since a reading last came;
-  // when the next is due; whether the readings stopped.
+  // The errors the last reading named; whether this node started one yet; whether one was
+  // late since a reading last came; when the next is due; whether the readings stopped.
   std::string _errors;
+  bool _started = false;
   bool _late = false;
   Poll _poll;
   bool _stopped = false;
