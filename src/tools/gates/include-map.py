@@ -138,7 +138,7 @@ def included(folder: Path) -> dict[str, set[str]]:
     edges = {}
     for file in sorted(folder.rglob("*")):
         # Not a run's .vulpen/, as the copies of the files it set aside (RA04).
-        if (file.suffix in SUFFIXES and VENDORED not in file.parents
+        if (file.suffix in SUFFIXES and file.is_file() and VENDORED not in file.parents
                 and ".vulpen" not in file.parts):
             text = file.read_text(encoding="utf-8")
             names = (resolve(file, quote, name) for quote, name in INCLUDE.findall(text))

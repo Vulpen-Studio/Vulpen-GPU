@@ -29,7 +29,8 @@ F-378, F-393).
 
 With --view FOLDER it checks the lines in that view's folder against the usages of
 src/runtime and the view, as a view runs on the library and the engine; without, the
-lines and usages of src/runtime and projects/.
+lines and usages of src/runtime alone, as each project's own build checks its folder
+(gates.py), so a file in a person's project never stops the start.
 
 Usage: python3 src/tools/gates/sent-lines.py [BUILD_DIR] [--view FOLDER]
 """
@@ -39,7 +40,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 RUNTIME = ROOT / "src" / "runtime"
-PROJECTS = ROOT / "projects"
 CODE = (".cpp", ".h")
 LINE_FILES = (".log",)
 ANY = "\0"  # a word the gate cannot read, which matches any
@@ -242,7 +242,7 @@ def bare_paths(text: str, usages: list[list[str]]) -> list[tuple[int, str]]:
 
 def files_under(folders: list[Path], kinds: tuple[str, ...]) -> list[Path]:
     return sorted(file for folder in folders if folder.is_dir()
-                  for file in folder.rglob("*") if file.suffix in kinds
+                  for file in folder.rglob("*") if file.suffix in kinds and file.is_file()
                   and ".vulpen" not in file.parts and "out" not in file.parts)
 
 
@@ -270,10 +270,10 @@ def problems(senders: list[Path], usages: list[list[str]]) -> list[str]:
 def main() -> None:
     view = (Path(sys.argv[sys.argv.index("--view") + 1]).resolve()
             if "--view" in sys.argv else None)
-    readers = [RUNTIME] + ([view] if view else [PROJECTS])
+    readers = [RUNTIME] + ([view] if view else [])
     usages = [usage for file in files_under(readers, CODE)
               for usage in usages_in(file.read_text(encoding="utf-8", errors="replace"))]
-    senders = files_under([view] if view else [RUNTIME, PROJECTS], CODE + LINE_FILES)
+    senders = files_under([view] if view else [RUNTIME], CODE + LINE_FILES)
     if found := problems(senders, usages):
         sys.exit("lines no command takes, refused only once they run:\n  "
                  + "\n  ".join(found) + "\n  (A02, V06, RV05)")
