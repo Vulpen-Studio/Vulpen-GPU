@@ -156,7 +156,10 @@ private:
   // A stack one of whose halves holds nothing any more, as a desk's nodes went with its
   // project, folds: what the other half holds takes the stack's place, its room and its
   // tabs, as a stack in a stack's half does too. A half's room reaching only what went
-  // is read as gone, so no fold names a node that went.
+  // is read as gone, so no fold names a node that went. One stack a sweep: a fold's lines
+  // are written from the view as it is, and those of a second, as for two projects closed
+  // in one frame, would name what the first's took, a stack in a stack's half being named
+  // by both. The rebuild the first brings sweeps again, and the next folds then.
   static void fold_emptied(VP::Cook &frame, const Desk &desk) {
     const VP::View &view = frame.view();
     std::vector<std::string> lines;
@@ -184,6 +187,7 @@ private:
       for (const VP::Endpoint &to : tabs->to)
         line += ' ' + to.reader_text();
       lines.push_back(std::move(line));
+      break;
     }
     for (const std::string &line : lines)
       frame.commands().send(std::format("{}: {}", desk.view_name, line));
