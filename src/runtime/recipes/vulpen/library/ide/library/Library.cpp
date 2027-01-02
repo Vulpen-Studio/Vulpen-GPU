@@ -627,7 +627,7 @@ class Library final : public VP::Operator {
 
   Source source_of(VP::Call &call, std::string_view word) const {
     VP::FilePort &files = call.files();
-    if (word.find('/') == std::string_view::npos || grouped(files, word)) {
+    if (!std::filesystem::path(word).has_parent_path() || grouped(files, word)) {
       const Found found = find(files, word);
       Copy copy = recipe(files, found);
       std::string print = fingerprint(files, copy);
