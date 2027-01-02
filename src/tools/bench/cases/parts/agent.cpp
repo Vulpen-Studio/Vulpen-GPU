@@ -163,7 +163,7 @@ void cases(Bench &bench) {
   // with its view, which it now runs alone. The clocks are given, but the steady one,
   // which moves less here than a beat may stand still.
   bench.check("Mailbox.h/Holder::other", [](Rows &rows) {
-    constexpr std::int64_t now = 1000;
+    static constexpr std::int64_t now = 1000;
     const auto asked = [&](std::string_view what,
                            const std::vector<std::string> &tree,
                            const LoneRun &alone = {}) {

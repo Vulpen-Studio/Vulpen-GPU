@@ -328,7 +328,7 @@ void cases(Bench &bench) {
   // library's, which the log read before it, and the files' is the one a file just
   // written is stamped by, as a build's files are told from older ones.
   bench.check("Platform.h/Clocks", [](Rows &rows) {
-    const auto near = [](auto span) {
+    const auto told = [](auto span) {
       return std::chrono::abs(span) <= std::chrono::seconds(2) ? "within two seconds"
                                                                : "apart";
     };
@@ -337,12 +337,12 @@ void cases(Bench &bench) {
                          Clocks::steady() < steady ? "earlier" : "no earlier"));
     rows.row(std::format(
         "system, beside the C library's -> {}",
-        near(std::chrono::seconds(std::chrono::system_clock::to_time_t(Clocks::system()) -
+        told(std::chrono::seconds(std::chrono::system_clock::to_time_t(Clocks::system()) -
                                   std::time(nullptr)))));
     const std::filesystem::path file = rows.root() / "stamped";
     Files::save(file, "1");
     rows.row(std::format("the files', beside a file just written -> {}",
-                         near(Clocks::file() - std::filesystem::last_write_time(file))));
+                         told(Clocks::file() - std::filesystem::last_write_time(file))));
   });
 
   // The lock each run of a view holds while it lives, as a start reads it: alone with

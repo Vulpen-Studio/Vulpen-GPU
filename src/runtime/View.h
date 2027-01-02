@@ -63,8 +63,8 @@ inline std::optional<std::filesystem::path> below(const std::filesystem::path &p
 // than the path and names it worse (RV10).
 inline std::filesystem::path named_from(const std::filesystem::path &path,
                                         const std::filesystem::path &folder) {
-  if (std::optional<std::filesystem::path> near = below(path, folder))
-    return std::move(*near);
+  if (std::optional<std::filesystem::path> way = below(path, folder))
+    return std::move(*way);
   return path;
 }
 

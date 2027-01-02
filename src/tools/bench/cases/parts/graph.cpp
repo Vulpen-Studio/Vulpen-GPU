@@ -1,3 +1,6 @@
+// The engine's Commands first: MSVC takes its friend line for the graph's own Commands.
+#include "runtime/Commands.h"
+
 #include "graph/Graph.cpp"
 
 // The part that reads what links the files shown, as the ide runs it beside the graph, so
