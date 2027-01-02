@@ -1323,7 +1323,9 @@ void Text::command(VP::Call &call) {
              call.is(_close_right) || call.is(_close_all)) {
     const std::string_view named =
         call.arguments().empty() ? std::string_view() : call.arguments().front();
-    if (call.is(_close_all) && named.ends_with('/'))
+    // A folder, whose closing / comes as \ on Windows.
+    if (call.is(_close_all) && !named.empty() &&
+        !std::filesystem::path(named).has_filename())
       return close_inside(call, named);
     VP_VIEW::Editor *const editor = named.empty() ? &acted_on() : holder(named);
     if (!editor)
